@@ -1505,4 +1505,306 @@ input::placeholder {
   transform: rotate(var(--name-rotation, 0deg));
 }
 
+/* =========================================
+   HITSTER DIGITAL – NEUES SPIELBRETT
+   ========================================= */
+
+/* Das Spielbrett nutzt den gesamten Bildschirm */
+.arena-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding: clamp(8px, 1.5vw, 22px);
+  overflow: hidden;
+
+  background:
+    radial-gradient(ellipse at 50% 42%,
+      rgba(111, 111, 255, 0.48),
+      transparent 55%),
+    radial-gradient(ellipse at 15% 85%,
+      rgba(25, 180, 190, 0.22),
+      transparent 45%),
+    linear-gradient(135deg,
+      #11143b 0%,
+      #292d83 48%,
+      #11143b 100%);
+
+  animation: arena-background 18s ease-in-out infinite alternate;
+}
+
+@keyframes arena-background {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+/* Kopf- und Fußbereich */
+.arena-header,
+.arena-footer {
+  flex-shrink: 0;
+}
+
+/* Spielfeld passt sich an den verfügbaren Platz an */
+.arena-board {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  margin: 4px 0;
+  overflow: hidden;
+  perspective: 1200px;
+}
+
+/* Tischfläche */
+.arena-board::before {
+  left: 5%;
+  right: 5%;
+  top: 7%;
+  bottom: 3%;
+
+  border-radius: 48%;
+
+  background:
+    radial-gradient(ellipse at 50% 38%,
+      #6264c5 0%,
+      #41439e 48%,
+      #292c72 100%);
+
+  border: 3px solid rgba(255,255,255,0.2);
+
+  box-shadow:
+    0 30px 65px rgba(0,0,0,0.42),
+    inset 0 8px 25px rgba(255,255,255,0.15),
+    inset 0 -18px 35px rgba(0,0,0,0.3);
+
+  transform:
+    perspective(1000px)
+    rotateX(48deg)
+    scale(1.08, 1.18);
+}
+
+/* Spielerpositionen */
+.arena-player {
+  max-width: 290px;
+  width: 28%;
+}
+
+.arena-player--active {
+  width: 82%;
+  max-width: 1200px;
+}
+
+/* Namen */
+.arena-player-name {
+  font-size: clamp(11px, 1.2vw, 16px);
+  text-align: center;
+}
+
+.arena-player--active .arena-player-name {
+  font-size: clamp(14px, 1.5vw, 20px);
+}
+
+/* Kartenreihen: niemals horizontal scrollen */
+.arena-player-cards {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  gap: clamp(2px, 0.45vw, 7px);
+  padding: 4px;
+  overflow: hidden;
+}
+
+/* Quadratische Karten */
+.arena-song-card,
+.arena-card-slot {
+  position: relative;
+  flex: 0 1 clamp(32px, 5.2vw, 65px);
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+  padding: 4px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+/* Karten des aktiven Spielers */
+.arena-player--active .arena-song-card,
+.arena-player--active .arena-card-slot {
+  flex: 1 1 0;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  max-width: 105px;
+  aspect-ratio: 1 / 1;
+  border-radius: 9px;
+}
+
+/* Schrift skaliert mit den Karten */
+.arena-player--active .arena-card-artist,
+.arena-player--active .arena-card-title {
+  font-size: clamp(5px, 0.65vw, 9px);
+  line-height: 1.1;
+}
+
+.arena-player--active .arena-card-year {
+  font-size: clamp(12px, 1.5vw, 22px);
+}
+
+/* Farben der aufgedeckten Karten */
+.arena-player--active .arena-song-card:nth-child(5n + 1) {
+  background: linear-gradient(145deg, #f3c7d7, #d98eaa);
+}
+
+.arena-player--active .arena-song-card:nth-child(5n + 2) {
+  background: linear-gradient(145deg, #c8d8f4, #829fce);
+}
+
+.arena-player--active .arena-song-card:nth-child(5n + 3) {
+  background: linear-gradient(145deg, #c8e7d0, #82b997);
+}
+
+.arena-player--active .arena-song-card:nth-child(5n + 4) {
+  background: linear-gradient(145deg, #f4dfaa, #d5b45f);
+}
+
+.arena-player--active .arena-song-card:nth-child(5n) {
+  background: linear-gradient(145deg, #d9c9f1, #a58acb);
+}
+
+/* Verdeckte Karten – schwarzer Hitster-Look */
+.arena-song-card--hidden {
+  border: 2px solid rgba(255,255,255,0.85);
+  background:
+    radial-gradient(circle at center,
+      transparent 0 13%,
+      #ed4e77 14% 20%,
+      #111 21% 25%,
+      #f2c94c 26% 32%,
+      #111 33% 38%,
+      #4fc4bd 39% 45%,
+      #111 46% 52%,
+      #7866d8 53% 59%,
+      #111 60% 100%);
+  color: white;
+  box-shadow:
+    0 7px 15px rgba(0,0,0,0.45),
+    inset 0 0 10px rgba(255,255,255,0.12);
+}
+
+/* Zentrales Feld auf der Kartenrückseite.
+   Der QR-Code wird im nächsten Schritt in die HTML-Struktur integriert. */
+.arena-card-back-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40%;
+  height: 40%;
+  padding: 0;
+  border: 2px solid white;
+  border-radius: 3px;
+  background:
+    repeating-conic-gradient(
+      #111 0% 25%,
+      white 0% 50%
+    ) 0 0 / 6px 6px;
+  color: transparent;
+  font-size: 0;
+}
+
+/* Kartenschlitz */
+.arena-card-slot {
+  border: 2px dashed #d9ff85;
+  background: rgba(200,255,85,0.18);
+  color: #e4ffad;
+  font-size: clamp(15px, 2vw, 25px);
+}
+
+/* Kartenstapel in der Mitte */
+.arena-deck {
+  width: clamp(54px, 7vw, 82px);
+  height: auto;
+  aspect-ratio: 1 / 1;
+}
+
+.arena-deck-card {
+  border-radius: 9px;
+}
+
+/* Aufgedeckte Karte in der Mitte */
+.arena-revealed-card {
+  width: clamp(100px, 14vw, 170px);
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+  padding: 8px;
+  border-radius: 9px;
+}
+
+/* Kleinere Bildschirme */
+@media (max-width: 900px) {
+  .arena-screen {
+    padding: 7px;
+  }
+
+  .arena-board {
+    min-height: 0;
+  }
+
+  .arena-player {
+    width: 32%;
+  }
+
+  .arena-player--active {
+    width: 88%;
+  }
+
+  .arena-player--active .arena-song-card,
+  .arena-player--active .arena-card-slot {
+    max-width: 78px;
+  }
+
+  .arena-deck {
+    width: 54px;
+  }
+}
+
+/* Sehr flache Bildschirme */
+@media (max-height: 600px) {
+  .arena-screen {
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+
+  .arena-header {
+    min-height: 25px;
+  }
+
+  .arena-footer {
+    min-height: 18px;
+  }
+
+  .arena-board {
+    margin: 2px 0;
+  }
+
+  .arena-player-content {
+    gap: 3px;
+  }
+
+  .arena-player-name {
+    min-height: 18px;
+  }
+}
+
 
