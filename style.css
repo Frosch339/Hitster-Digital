@@ -1926,6 +1926,8 @@ input::placeholder {
 
 /* Bunte konzentrische Ringe */
 .hitster-card-rings {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2000,7 +2002,9 @@ input::placeholder {
     flex-basis: 180px;
     width: 180px;
   }
-  /* Offene, farbige Ringe */
+  
+}
+/* Offene, farbige Ringe */
 .open-ring {
   position: absolute;
   inset: 0;
@@ -2046,6 +2050,4 @@ input::placeholder {
   position: relative;
   z-index: 10;
 }
-}
-
 
