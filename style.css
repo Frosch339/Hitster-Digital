@@ -1401,6 +1401,7 @@ input::placeholder {
     width: 65px;
     height: 90px;
   }
+}
   
 /* =========================================
    3D-SPIELTISCH
@@ -1472,6 +1473,36 @@ input::placeholder {
 .arena-center {
   z-index: 3;
 }
-
+  /* Gegnerkarten: Rückseite statt Songinformationen */
+.arena-song-card--hidden {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      #f2c94c 0 7px,
+      #ed6557 7px 14px,
+      #4fc4bd 14px 21px,
+      #7866d8 21px 28px
+    );
+  color: #25234d;
 }
+
+.arena-card-back-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  border-radius: 3px;
+  background: #fff;
+  font-size: 7px;
+  font-weight: 950;
+  letter-spacing: 0.3px;
+}
+
+/* Spielernamen bleiben immer aufrecht lesbar */
+.arena-player-name {
+  transform: rotate(var(--name-rotation, 0deg));
+}
+
 
