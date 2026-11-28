@@ -670,7 +670,7 @@ function renderTabletGame() {
   const seatCount = orderedPlayers.length;
 
   // Karten einer Zeitleiste erzeugen.
-  // Karten einer Zeitleiste erzeugen.
+  
 function createTimelineHtml(player, isActive) {
   const timeline = timelines[player.id] || [];
 
@@ -714,8 +714,9 @@ function createTimelineHtml(player, isActive) {
          justify-content: space-between;
          align-items: center;
          width: 65px;
-         min-width: 65px;
-         aspect-ratio: 1 / 1;
+          height: 65px;
+          min-width: 65px;
+          aspect-ratio: 1 / 1;
          box-sizing: border-box;
          padding: 6px 4px;
          background: linear-gradient(145deg, #f3c7d7, #d98eaa);
