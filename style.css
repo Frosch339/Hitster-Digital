@@ -1890,20 +1890,30 @@ input::placeholder {
   background: linear-gradient(145deg, #d9c9f1, #a58acb);
 }
 
-/* Interpret und Songtitel */
-.hitster-card-artist,
-.hitster-card-title {
+/* Interpret – oben, fett */
+.hitster-card-artist {
   width: 100%;
-  font-size: clamp(7px, 0.7vw, 10px);
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: clamp(12px, 1.1vw, 17px);
+  font-weight: 900;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
-/* Erscheinungsjahr */
+/* Jahreszahl – mittig und dominant */
 .hitster-card-year {
-  font-size: clamp(15px, 1.5vw, 22px);
+  font-size: clamp(30px, 2.5vw, 42px);
   font-weight: 950;
+  line-height: 1;
+}
+
+/* Songtitel – unten und kursiv */
+.hitster-card-title {
+  width: 100%;
+  font-size: clamp(12px, 1.1vw, 17px);
+  font-weight: 600;
+  font-style: italic;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 /* Kartenrückseite */
