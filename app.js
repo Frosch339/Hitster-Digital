@@ -61,10 +61,11 @@ function escapeHtml(text) {
 // HITSTER – KARTENRÜCKSEITE
 // ==========================================
 
+
 function renderCardBackDesign(song) {
-  const spotifyUrl = song?.spotifyId
+  const qrContent = song?.spotifyId
     ? `https://open.spotify.com/track/${song.spotifyId}`
-    : "";
+    : "HITSTER DIGITAL";
 
   return `
     <div class="hitster-card-rings">
@@ -80,12 +81,13 @@ function renderCardBackDesign(song) {
 
       <div
         class="hitster-card-qr"
-        data-qr-url="${escapeHtml(spotifyUrl)}"
+        data-qr-url="${escapeHtml(qrContent)}"
       ></div>
 
     </div>
   `;
 }
+
 
 function shuffleArray(array) {
   const result = [...array];
@@ -809,7 +811,7 @@ function createTimelineHtml(player, isActive) {
   let centerContent = `
   <div class="arena-deck">
     <div class="arena-deck-card arena-deck-card--back">
-      ${renderCardBackDesign()}
+      ${renderCardBackDesign(currentCard?.song)}
     </div>
     <div class="arena-deck-count">${remainingCards}</div>
   </div>
