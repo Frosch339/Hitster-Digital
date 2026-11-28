@@ -712,7 +712,7 @@ function createTimelineHtml(player, isActive) {
  if (!isActive) {
   return timeline.map(song => `
     <div class="hitster-card hitster-card--back">
-      ${renderCardBackDesign(song)}
+      ${renderCardBackDesign()}
     </div>
   `).join("");
 }
