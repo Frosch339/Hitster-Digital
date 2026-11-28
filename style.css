@@ -1807,11 +1807,10 @@ input::placeholder {
     min-height: 18px;
   }
 }
-  
-/* =========================================
-   HITSTER DIGITAL – NEUES KARTENDESIGN
-   ========================================= */
 
+/* =========================================
+   HITSTER DIGITAL – KARTENDESIGN
+   ========================================= */
 
 
 /* =========================================
@@ -1835,9 +1834,10 @@ input::placeholder {
 .hitster-card,
 .arena-card-slot {
   position: relative;
-  flex: 0 1 180px;
-  width: 180px;
-  max-width: 180px;
+  display: flex;
+  flex: 0 1 clamp(32px, 5.2vw, 65px);
+  width: auto;
+  max-width: 65px;
   min-width: 0;
   height: auto;
   aspect-ratio: 1 / 1;
@@ -1854,7 +1854,6 @@ input::placeholder {
   flex: 0 1 180px;
   width: 180px;
   max-width: 180px;
-  height: auto;
   aspect-ratio: 1 / 1;
 }
 
@@ -1890,7 +1889,7 @@ input::placeholder {
   background: linear-gradient(145deg, #d9c9f1, #a58acb);
 }
 
-/* Interpret – oben, fett */
+/* Interpret */
 .hitster-card-artist {
   width: 100%;
   font-size: clamp(12px, 1.1vw, 17px);
@@ -1899,14 +1898,14 @@ input::placeholder {
   overflow-wrap: anywhere;
 }
 
-/* Jahreszahl – mittig und dominant */
+/* Jahreszahl */
 .hitster-card-year {
   font-size: clamp(30px, 2.5vw, 42px);
   font-weight: 950;
   line-height: 1;
 }
 
-/* Songtitel – unten und kursiv */
+/* Songtitel */
 .hitster-card-title {
   width: 100%;
   font-size: clamp(12px, 1.1vw, 17px);
@@ -1916,7 +1915,7 @@ input::placeholder {
   overflow-wrap: anywhere;
 }
 
-/* Kartenrückseite */
+/* Schwarze Kartenrückseite */
 .hitster-card--back {
   display: flex;
   align-items: center;
@@ -1925,12 +1924,81 @@ input::placeholder {
   background: #080808;
 }
 
+/* Bunte konzentrische Ringe */
+.hitster-card-rings {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center,
+      #080808 0 12%,
+      #ed4e77 13% 20%,
+      #080808 21% 27%,
+      #f2c94c 28% 35%,
+      #080808 36% 42%,
+      #4fc4bd 43% 51%,
+      #080808 52% 58%,
+      #7866d8 59% 68%,
+      #080808 69% 100%);
+}
+
+/* Weißes QR-Code-artiges Mittelfeld */
+.hitster-card-qr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46%;
+  aspect-ratio: 1 / 1;
+  border: 2px solid white;
+  border-radius: 3px;
+  background:
+    repeating-conic-gradient(
+      #111 0% 25%,
+      white 0% 50%
+    ) 0 0 / 5px 5px;
+  box-shadow: 0 0 5px #000;
+}
+
+.hitster-card-qr span {
+  display: grid;
+  place-items: center;
+  width: 42%;
+  aspect-ratio: 1 / 1;
+  border-radius: 2px;
+  background: white;
+  color: #111;
+  font-size: clamp(8px, 1vw, 18px);
+  font-weight: 900;
+}
+
+/* Kartenrückseite im mittleren Stapel */
+.arena-deck-card--back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  border: 3px solid white;
+  background: #080808;
+}
+
+/* Ausgewählte Karte in der Timeline */
+.arena-card-slot.hitster-card--back {
+  flex: 0 1 180px;
+  width: 180px;
+  max-width: 180px;
+  padding: 5px;
+  border: 2px solid white;
+  background: #080808;
+}
+
 /* Kleine Displays */
 @media (max-width: 900px) {
   .hitster-card,
   .arena-card-slot {
     flex-basis: 48px;
-    width: 48px;
   }
 
   .arena-player--active .hitster-card,
