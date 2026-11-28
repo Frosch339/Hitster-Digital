@@ -1618,7 +1618,8 @@ input::placeholder {
   align-items: center;
   width: 100%;
   max-width: 100%;
-  gap: clamp(2px, 0.45vw, 7px);
+  min-width: 0;
+  gap: 5px;
   padding: 4px;
   overflow: hidden;
 }
@@ -1811,33 +1812,122 @@ input::placeholder {
    HITSTER DIGITAL – NEUES KARTENDESIGN
    ========================================= */
 
+
 /* Gemeinsame quadratische Kartenbasis */
+/* =========================================
+   HITSTER DIGITAL – KARTENDESIGN
+   ========================================= */
+
+/* Kartenreihe */
+.arena-player-cards {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  gap: 5px;
+  padding: 4px;
+  overflow: hidden;
+}
+
 /* Gemeinsame quadratische Kartenbasis */
 .hitster-card,
 .arena-card-slot {
   position: relative;
-  box-sizing: border-box;
-  flex: 0 1 calc((100% - 45px) / 10);
-  width: calc((100% - 45px) / 10);
+  flex: 0 1 80px;
+  width: 80px;
   max-width: 80px;
   min-width: 0;
   height: auto;
   aspect-ratio: 1 / 1;
+  box-sizing: border-box;
   overflow: hidden;
-  border-radius: 8px;
+  border: 2px solid rgba(255,255,255,0.9);
+  border-radius: 9px;
+  box-shadow: 0 5px 12px rgba(0,0,0,0.4);
 }
 
 /* Karten des aktiven Spielers */
 .arena-player--active .hitster-card,
 .arena-player--active .arena-card-slot {
-  flex: 0 1 calc((100% - 45px) / 10);
-  width: calc((100% - 45px) / 10);
+  flex: 0 1 80px;
+  width: 80px;
   max-width: 80px;
-  min-width: 0;
   height: auto;
   aspect-ratio: 1 / 1;
 }
 
+/* Kartenvorderseite */
+.hitster-card--front {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 4px;
+  color: #17202b;
+  text-align: center;
+}
 
+/* Kartenfarben */
+.hitster-card--front.card-color-0 {
+  background: linear-gradient(145deg, #f3c7d7, #d98eaa);
+}
+
+.hitster-card--front.card-color-1 {
+  background: linear-gradient(145deg, #c8d8f4, #829fce);
+}
+
+.hitster-card--front.card-color-2 {
+  background: linear-gradient(145deg, #c8e7d0, #82b997);
+}
+
+.hitster-card--front.card-color-3 {
+  background: linear-gradient(145deg, #f4dfaa, #d5b45f);
+}
+
+.hitster-card--front.card-color-4 {
+  background: linear-gradient(145deg, #d9c9f1, #a58acb);
+}
+
+/* Interpret und Songtitel */
+.hitster-card-artist,
+.hitster-card-title {
+  width: 100%;
+  font-size: clamp(7px, 0.7vw, 10px);
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+/* Erscheinungsjahr */
+.hitster-card-year {
+  font-size: clamp(15px, 1.5vw, 22px);
+  font-weight: 950;
+}
+
+/* Kartenrückseite */
+.hitster-card--back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  background: #080808;
+}
+
+/* Kleine Displays */
+@media (max-width: 900px) {
+  .hitster-card,
+  .arena-card-slot {
+    flex-basis: 48px;
+    width: 48px;
+  }
+
+  .arena-player--active .hitster-card,
+  .arena-player--active .arena-card-slot {
+    flex-basis: 60px;
+    width: 60px;
+  }
+}
 
 
