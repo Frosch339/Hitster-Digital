@@ -1805,6 +1805,133 @@ input::placeholder {
   .arena-player-name {
     min-height: 18px;
   }
+  
+/* =========================================
+   HITSTER DIGITAL – NEUES KARTENDESIGN
+   ========================================= */
+
+/* Gemeinsame quadratische Kartenbasis */
+.hitster-card {
+  position: relative;
+  flex: 0 1 65px;
+  width: 65px;
+  min-width: 0;
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 2px solid rgba(255,255,255,0.9);
+  border-radius: 8px;
+  box-shadow: 0 5px 12px rgba(0,0,0,0.4);
 }
+
+/* Kartenrückseite */
+.hitster-card--back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  background: #080808;
+}
+
+/* Farbige konzentrische Ringe */
+.hitster-card-rings {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle,
+      #080808 0 13%,
+      #ed4e77 14% 21%,
+      #080808 22% 27%,
+      #f2c94c 28% 36%,
+      #080808 37% 42%,
+      #4fc4bd 43% 52%,
+      #080808 53% 59%,
+      #7866d8 60% 70%,
+      #080808 71% 100%);
+}
+
+/* Weißes QR-Feld */
+.hitster-card-qr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38%;
+  height: 38%;
+  border: 2px solid white;
+  border-radius: 3px;
+  background:
+    repeating-conic-gradient(#111 0% 25%, white 0% 50%)
+    0 0 / 5px 5px;
+  color: transparent;
+}
+
+/* Kartenvorderseite */
+.hitster-card--front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 4px;
+  color: #17202b;
+  text-align: center;
+}
+
+/* Unterschiedliche Kartenfarben */
+.hitster-card--front.card-color-0 {
+  background: linear-gradient(145deg, #f3c7d7, #d98eaa);
+}
+
+.hitster-card--front.card-color-1 {
+  background: linear-gradient(145deg, #c8d8f4, #829fce);
+}
+
+.hitster-card--front.card-color-2 {
+  background: linear-gradient(145deg, #c8e7d0, #82b997);
+}
+
+.hitster-card--front.card-color-3 {
+  background: linear-gradient(145deg, #f4dfaa, #d5b45f);
+}
+
+.hitster-card--front.card-color-4 {
+  background: linear-gradient(145deg, #d9c9f1, #a58acb);
+}
+
+.hitster-card-artist,
+.hitster-card-title {
+  width: 100%;
+  font-size: clamp(5px, 0.65vw, 8px);
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.hitster-card-year {
+  font-size: clamp(12px, 1.5vw, 20px);
+  font-weight: 950;
+}
+
+/* Aktive Zeitleiste */
+.arena-player--active .hitster-card {
+  flex: 1 1 0;
+  max-width: 105px;
+}
+
+/* Kleine Displays */
+@media (max-width: 900px) {
+  .hitster-card {
+    flex-basis: 48px;
+  }
+
+  .arena-player--active .hitster-card {
+    max-width: 78px;
+  }
+}
+
+
 
 
