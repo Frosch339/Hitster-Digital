@@ -1946,7 +1946,7 @@ input::placeholder {
 }
 
 /* Weißes QR-Code-artiges Mittelfeld */
-./* Echter QR-Code */
+/* QR-Code */
 .hitster-card-qr {
   display: block;
   width: 72%;
