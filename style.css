@@ -1946,32 +1946,26 @@ input::placeholder {
 }
 
 /* Weißes QR-Code-artiges Mittelfeld */
+./* Echter QR-Code */
 .hitster-card-qr {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 46%;
+  display: block;
+  width: 72%;
   aspect-ratio: 1 / 1;
-  border: 2px solid white;
-  border-radius: 3px;
-  background:
-    repeating-conic-gradient(
-      #111 0% 25%,
-      white 0% 50%
-    ) 0 0 / 5px 5px;
-  box-shadow: 0 0 5px #000;
+  padding: 5px;
+  box-sizing: border-box;
+  background: #fff;
+  border: 3px solid #fff;
+  border-radius: 4px;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
 }
 
-.hitster-card-qr span {
-  display: grid;
-  place-items: center;
-  width: 42%;
-  aspect-ratio: 1 / 1;
-  border-radius: 2px;
-  background: white;
-  color: #111;
-  font-size: clamp(8px, 1vw, 18px);
-  font-weight: 900;
+.hitster-card-qr canvas,
+.hitster-card-qr img {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  image-rendering: pixelated;
 }
 
 /* Kartenrückseite im mittleren Stapel */
