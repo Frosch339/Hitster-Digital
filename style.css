@@ -1925,40 +1925,116 @@ input::placeholder {
 }
 
 /* Bunte konzentrische Ringe */
+/* =========================================
+   HITSTER – ORIGINAL KARTENRÜCKSEITE
+   ========================================= */
+
 .hitster-card-rings {
   position: relative;
-  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
   height: 100%;
+  overflow: hidden;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at center,
-      #080808 0 12%,
-      #ed4e77 13% 20%,
-      #080808 21% 27%,
-      #f2c94c 28% 35%,
-      #080808 36% 42%,
-      #4fc4bd 43% 51%,
-      #080808 52% 58%,
-      #7866d8 59% 68%,
-      #080808 69% 100%);
+  background: #080808;
 }
 
-/* Weißes QR-Code-artiges Mittelfeld */
-/* QR-Code */
-.hitster-card-qr {
-  display: block;
-  width: 72%;
-  aspect-ratio: 1 / 1;
-  padding: 5px;
+/* Geschlossene Ringe */
+.ring,
+.open-ring {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 50%;
   box-sizing: border-box;
-  background: #fff;
-  border: 3px solid #fff;
-  border-radius: 4px;
-  box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+/* Türkis */
+.ring1 {
+  width: 96%;
+  height: 96%;
+  border: 2px solid #00b8a9;
+  opacity: 0.85;
+}
+
+/* Rot */
+.ring2 {
+  width: 83.6%;
+  height: 83.6%;
+  border: 2px solid #ff5c5c;
+  opacity: 0.85;
+}
+
+/* Gelb */
+.ring3 {
+  width: 71.3%;
+  height: 71.3%;
+  border: 2px solid #ffc857;
+  opacity: 0.9;
+}
+
+/* Violett */
+.ring4 {
+  width: 58.8%;
+  height: 58.8%;
+  border: 2px solid #8b6cff;
+  opacity: 0.9;
+}
+
+/* Offene Farbbögen */
+.open-ring {
+  border-style: solid;
+}
+
+/* Orange */
+.open1 {
+  width: 92.9%;
+  height: 92.9%;
+  border-width: 2px;
+  border-color: #ff8a3d;
+  border-left-color: transparent;
+  border-bottom-color: transparent;
+  transform: rotate(25deg);
+}
+
+/* Cyan */
+.open2 {
+  width: 80.3%;
+  height: 80.3%;
+  border-width: 2px;
+  border-color: #00d4ff;
+  border-right-color: transparent;
+  border-top-color: transparent;
+  transform: rotate(-20deg);
+}
+
+/* Pink */
+.open3 {
+  width: 67.9%;
+  height: 67.9%;
+  border-width: 2px;
+  border-color: #ff4fa3;
+  border-left-color: transparent;
+  border-top-color: transparent;
+  transform: rotate(45deg);
+}
+
+/* QR-Code in der Mitte */
+.hitster-card-qr {
+  position: relative;
+  z-index: 10;
+  display: block;
+  width: 60%;
+  aspect-ratio: 1 / 1;
+  padding: 3px;
+  box-sizing: border-box;
+  background: white;
+  border: 2px solid white;
+  border-radius: 3px;
+  box-shadow: 0 0 6px rgba(0,0,0,0.5);
   overflow: hidden;
 }
 
@@ -2004,50 +2080,5 @@ input::placeholder {
   }
   
 }
-/* Offene, farbige Ringe */
-.open-ring {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  border-radius: 50%;
-  border-style: solid;
-  pointer-events: none;
-  z-index: 1;
-}
 
-.open1 {
-  width: 92%;
-  height: 92%;
-  border-width: 3px;
-  border-color: #ff8a3d;
-  border-left-color: transparent;
-  border-bottom-color: transparent;
-  transform: rotate(25deg);
-}
-
-.open2 {
-  width: 80%;
-  height: 80%;
-  border-width: 3px;
-  border-color: #00d4ff;
-  border-right-color: transparent;
-  border-top-color: transparent;
-  transform: rotate(-20deg);
-}
-
-.open3 {
-  width: 68%;
-  height: 68%;
-  border-width: 3px;
-  border-color: #ff4fa3;
-  border-left-color: transparent;
-  border-top-color: transparent;
-  transform: rotate(45deg);
-}
-
-/* QR-Code immer über den Ringen */
-.hitster-card-qr {
-  position: relative;
-  z-index: 10;
-}
 
