@@ -670,43 +670,53 @@ function renderTabletGame() {
   const seatCount = orderedPlayers.length;
 
   // Karten einer Zeitleiste erzeugen.
-  function createTimelineHtml(player, isActive) {
-    const timeline = timelines[player.id] || [];
+  // Karten einer Zeitleiste erzeugen.
+function createTimelineHtml(player, isActive) {
+  const timeline = timelines[player.id] || [];
 
-    const showSlot = isActive && currentCard && !currentCard.revealed;
-    const rawPosition = Number.isInteger(currentCard?.position)
-      ? currentCard.position
-      : timeline.length;
+  // Gegnerkarten bleiben verdeckt.
+  if (!isActive) {
+    return timeline.map(() => `
+      <div class="arena-song-card arena-song-card--hidden">
+        <span class="arena-card-back-label">HITSTER</span>
+      </div>
+    `).join("");
+  }
 
-    const slotPosition = Math.max(
-      0,
-      Math.min(rawPosition, timeline.length)
-    );
+  const showSlot = currentCard && !currentCard.revealed;
+  const rawPosition = Number.isInteger(currentCard?.position)
+    ? currentCard.position
+    : timeline.length;
 
-    let html = "";
+  const slotPosition = Math.max(
+    0,
+    Math.min(rawPosition, timeline.length)
+  );
 
-    timeline.forEach((song, index) => {
-      if (showSlot && slotPosition === index) {
-        html += `<div class="arena-card-slot">?</div>`;
-      }
+  let html = "";
 
-      const colorNumber = Math.abs(Number(song.id) || index) % 5;
-
-      html += `
-        <div class="arena-song-card card-color-${colorNumber}">
-          <span class="arena-card-artist">${escapeHtml(song.artist || "")}</span>
-          <strong class="arena-card-year">${song.year || ""}</strong>
-          <span class="arena-card-title">${escapeHtml(song.title || "")}</span>
-        </div>
-      `;
-    });
-
-    if (showSlot && slotPosition === timeline.length) {
+  timeline.forEach((song, index) => {
+    if (showSlot && slotPosition === index) {
       html += `<div class="arena-card-slot">?</div>`;
     }
 
-    return html;
+    const colorNumber = Math.abs(Number(song.id) || index) % 5;
+
+    html += `
+      <div class="arena-song-card card-color-${colorNumber}">
+        <span class="arena-card-artist">${escapeHtml(song.artist || "")}</span>
+        <strong class="arena-card-year">${song.year || ""}</strong>
+        <span class="arena-card-title">${escapeHtml(song.title || "")}</span>
+      </div>
+    `;
+  });
+
+  if (showSlot && slotPosition === timeline.length) {
+    html += `<div class="arena-card-slot">?</div>`;
   }
+
+  return html;
+}
 
   // Alle Spieler gleichmäßig um die Mitte verteilen.
   const playerHtml = orderedPlayers.map((player, index) => {
@@ -734,6 +744,7 @@ function renderTabletGame() {
           left: ${x}%;
           top: ${y}%;
           --seat-rotation: ${rotation}deg;
+          --name-rotation: ${-rotation}deg;
         "
       >
         <div class="arena-player-content">
