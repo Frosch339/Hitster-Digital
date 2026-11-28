@@ -1596,8 +1596,8 @@ input::placeholder {
 }
 
 .arena-player--active {
-  width: 82%;
-  max-width: 1200px;
+  width: 96%;
+  max-width: 1800px;
 }
 
 /* Namen */
@@ -1767,7 +1767,7 @@ input::placeholder {
   }
 
   .arena-player--active {
-    width: 88%;
+    width: 96%;
   }
 
   .arena-player--active .arena-song-card,
