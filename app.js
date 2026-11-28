@@ -811,7 +811,7 @@ function createTimelineHtml(player, isActive) {
   let centerContent = `
   <div class="arena-deck">
     <div class="arena-deck-card arena-deck-card--back">
-      ${renderCardBackDesign(currentCard?.song)}
+      ${renderCardBackDesign()}
     </div>
     <div class="arena-deck-count">${remainingCards}</div>
   </div>
