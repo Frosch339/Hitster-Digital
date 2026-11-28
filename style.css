@@ -1925,8 +1925,8 @@ input::placeholder {
 
   .arena-player--active .hitster-card,
   .arena-player--active .arena-card-slot {
-    flex-basis: 60px;
-    width: 60px;
+    flex-basis: 180px;
+    width: 180px;
   }
 }
 
