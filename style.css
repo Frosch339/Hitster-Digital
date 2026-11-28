@@ -2000,6 +2000,52 @@ input::placeholder {
     flex-basis: 180px;
     width: 180px;
   }
+  /* Offene, farbige Ringe */
+.open-ring {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 50%;
+  border-style: solid;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.open1 {
+  width: 92%;
+  height: 92%;
+  border-width: 3px;
+  border-color: #ff8a3d;
+  border-left-color: transparent;
+  border-bottom-color: transparent;
+  transform: rotate(25deg);
+}
+
+.open2 {
+  width: 80%;
+  height: 80%;
+  border-width: 3px;
+  border-color: #00d4ff;
+  border-right-color: transparent;
+  border-top-color: transparent;
+  transform: rotate(-20deg);
+}
+
+.open3 {
+  width: 68%;
+  height: 68%;
+  border-width: 3px;
+  border-color: #ff4fa3;
+  border-left-color: transparent;
+  border-top-color: transparent;
+  transform: rotate(45deg);
+}
+
+/* QR-Code immer über den Ringen */
+.hitster-card-qr {
+  position: relative;
+  z-index: 10;
+}
 }
 
 
