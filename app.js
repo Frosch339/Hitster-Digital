@@ -51,6 +51,15 @@ function escapeHtml(text) {
       '"': "&quot;",
       "'": "&#039;"
     };
+    function renderCardBackDesign() {
+  return `
+    <div class="hitster-card-rings">
+      <div class="hitster-card-qr">
+        <span>♫</span>
+      </div>
+    </div>
+  `;
+}
 
     return entities[character];
   });
@@ -675,14 +684,10 @@ function createTimelineHtml(player, isActive) {
   const timeline = timelines[player.id] || [];
 
   // Gegnerkarten bleiben verdeckt.
-  if (!isActive) {
+ if (!isActive) {
   return timeline.map(() => `
     <div class="hitster-card hitster-card--back">
-      <div class="hitster-card-rings">
-        <div class="hitster-card-qr">
-          <span>♫</span>
-        </div>
-      </div>
+      ${renderCardBackDesign()}
     </div>
   `).join("");
 }
@@ -701,7 +706,11 @@ function createTimelineHtml(player, isActive) {
 
   timeline.forEach((song, index) => {
     if (showSlot && slotPosition === index) {
-      html += `<div class="arena-card-slot">?</div>`;
+      html += `
+  <div class="hitster-card hitster-card--back arena-card-slot">
+    ${renderCardBackDesign()}
+  </div>
+`;
     }
 
     const colorNumber = Math.abs(Number(song.id) || index) % 5;
@@ -716,7 +725,11 @@ function createTimelineHtml(player, isActive) {
   });
 
   if (showSlot && slotPosition === timeline.length) {
-    html += `<div class="arena-card-slot">?</div>`;
+    html += `
+  <div class="hitster-card hitster-card--back arena-card-slot">
+    ${renderCardBackDesign()}
+  </div>
+`;
   }
 
   return html;
@@ -771,14 +784,14 @@ function createTimelineHtml(player, isActive) {
 
   // Anzeige der aktuellen Karte in der Mitte.
   let centerContent = `
-    <div class="arena-deck">
-      <div class="arena-deck-card arena-deck-card--back">
-        <span>HITSTER</span>
-      </div>
-      <div class="arena-deck-count">${remainingCards}</div>
+  <div class="arena-deck">
+    <div class="arena-deck-card arena-deck-card--back">
+      ${renderCardBackDesign()}
     </div>
-    <div class="arena-center-caption">Nächste Karte</div>
-  `;
+    <div class="arena-deck-count">${remainingCards}</div>
+  </div>
+  <div class="arena-center-caption">Nächste Karte</div>
+`;
 
   if (currentCard && currentCard.revealed && currentCard.song) {
     const song = currentCard.song;
