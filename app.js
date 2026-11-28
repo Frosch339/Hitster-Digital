@@ -707,23 +707,7 @@ function createTimelineHtml(player, isActive) {
     const colorNumber = Math.abs(Number(song.id) || index) % 5;
 
     html += `
-  <div class="hitster-card hitster-card--front card-color-${colorNumber}"
-       style="
-         display: flex;
-         flex-direction: column;
-         justify-content: space-between;
-         align-items: center;
-         width: 65px;
-          height: 65px;
-          min-width: 65px;
-          aspect-ratio: 1 / 1;
-         box-sizing: border-box;
-         padding: 6px 4px;
-         background: linear-gradient(145deg, #f3c7d7, #d98eaa);
-         border: 2px solid white;
-         border-radius: 8px;
-         color: #17202b;
-       ">
+  <div class="hitster-card hitster-card--front card-color-${colorNumber}">
     <span class="hitster-card-artist">${escapeHtml(song.artist || "")}</span>
     <strong class="hitster-card-year">${song.year || ""}</strong>
     <span class="hitster-card-title">${escapeHtml(song.title || "")}</span>
