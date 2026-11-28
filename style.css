@@ -1932,6 +1932,19 @@ input::placeholder {
   }
 }
 
+/* TEST: Kartenvorderseite auf dem Spielbrett erzwingen */
+.arena-player .hitster-card--front {
+  display: flex !important;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  background: linear-gradient(145deg, #f3c7d7, #d98eaa) !important;
+  border: 2px solid white;
+  border-radius: 8px;
+  color: #17202b;
+  padding: 6px 4px;
+  box-sizing: border-box;
+}
 
 
 
