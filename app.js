@@ -61,12 +61,17 @@ function escapeHtml(text) {
 // HITSTER – KARTENRÜCKSEITE
 // ==========================================
 
-function renderCardBackDesign() {
+function renderCardBackDesign(song) {
+  const spotifyUrl = song?.spotifyId
+    ? `https://open.spotify.com/track/${song.spotifyId}`
+    : "";
+
   return `
     <div class="hitster-card-rings">
-      <div class="hitster-card-qr">
-        <span>♫</span>
-      </div>
+      <div
+        class="hitster-card-qr"
+        data-qr-url="${escapeHtml(spotifyUrl)}"
+      ></div>
     </div>
   `;
 }
@@ -673,6 +678,21 @@ function renderTabletGame() {
     `;
     return;
   }
+  // Echte QR-Codes für die verdeckten Karten erzeugen
+document.querySelectorAll(".hitster-card-qr").forEach(element => {
+  const url = element.dataset.qrUrl;
+
+  if (!url) return;
+
+  new QRCode(element, {
+    text: url,
+    width: 128,
+    height: 128,
+    colorDark: "#10131c",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.M
+  });
+});
 
   if (!activePlayer || players.length === 0) return;
 
@@ -691,9 +711,9 @@ function createTimelineHtml(player, isActive) {
 
   // Gegnerkarten bleiben verdeckt.
  if (!isActive) {
-  return timeline.map(() => `
+  return timeline.map(song => `
     <div class="hitster-card hitster-card--back">
-      ${renderCardBackDesign()}
+      ${renderCardBackDesign(song)}
     </div>
   `).join("");
 }
@@ -714,7 +734,7 @@ function createTimelineHtml(player, isActive) {
     if (showSlot && slotPosition === index) {
       html += `
   <div class="hitster-card hitster-card--back arena-card-slot">
-    ${renderCardBackDesign()}
+    ${renderCardBackDesign(currentCard.song)}
   </div>
 `;
     }
@@ -733,7 +753,7 @@ function createTimelineHtml(player, isActive) {
   if (showSlot && slotPosition === timeline.length) {
     html += `
   <div class="hitster-card hitster-card--back arena-card-slot">
-    ${renderCardBackDesign()}
+    ${renderCardBackDesign(currentCard.song)}
   </div>
 `;
   }
