@@ -676,24 +676,10 @@ function renderTabletGame() {
         </div>
       </div>
     `;
-    return;
+      return;
   }
-  // Echte QR-Codes für die verdeckten Karten erzeugen
-document.querySelectorAll(".hitster-card-qr").forEach(element => {
-  const url = element.dataset.qrUrl;
-
-  if (!url) return;
-
-  new QRCode(element, {
-    text: url,
-    width: 128,
-    height: 128,
-    colorDark: "#10131c",
-    colorLight: "#ffffff",
-    correctLevel: QRCode.CorrectLevel.M
-  });
-});
-
+  
+  
   if (!activePlayer || players.length === 0) return;
 
   // Aktiven Spieler an den unteren Bildschirmrand setzen.
@@ -853,11 +839,34 @@ function createTimelineHtml(player, isActive) {
       </div>
 
       <footer class="arena-footer">
-        <span>Am Zug: <strong>${escapeHtml(activePlayer.name || "")}</strong></span>
-        <span>${players.length} Spieler</span>
-      </footer>
-    </main>
-  `;
+  <span>Am Zug: <strong>${escapeHtml(activePlayer.name || "")}</strong></span>
+  <span>${players.length} Spieler</span>
+</footer>
+</main>
+`;
+
+// QR-Codes für alle verdeckten Karten erzeugen
+document.querySelectorAll(".hitster-card-qr").forEach(element => {
+  const url = element.dataset.qrUrl;
+
+  if (!url) return;
+
+  if (typeof QRCode === "undefined") {
+    console.error("QRCode-Bibliothek wurde nicht geladen!");
+    return;
+  }
+
+  element.innerHTML = "";
+
+  new QRCode(element, {
+    text: url,
+    width: 128,
+    height: 128,
+    colorDark: "#10131c",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.M
+  });
+});
 }
 
 
