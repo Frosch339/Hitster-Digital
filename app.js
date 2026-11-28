@@ -51,7 +51,17 @@ function escapeHtml(text) {
       '"': "&quot;",
       "'": "&#039;"
     };
-    function renderCardBackDesign() {
+
+    return entities[character];
+  });
+}
+
+
+// ==========================================
+// HITSTER – KARTENRÜCKSEITE
+// ==========================================
+
+function renderCardBackDesign() {
   return `
     <div class="hitster-card-rings">
       <div class="hitster-card-qr">
@@ -59,10 +69,6 @@ function escapeHtml(text) {
       </div>
     </div>
   `;
-}
-
-    return entities[character];
-  });
 }
 
 function shuffleArray(array) {
