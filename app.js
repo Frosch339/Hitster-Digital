@@ -68,10 +68,16 @@ function renderCardBackDesign(song) {
 
   return `
     <div class="hitster-card-rings">
+
+      <div class="open-ring open1"></div>
+      <div class="open-ring open2"></div>
+      <div class="open-ring open3"></div>
+
       <div
         class="hitster-card-qr"
         data-qr-url="${escapeHtml(spotifyUrl)}"
       ></div>
+
     </div>
   `;
 }
