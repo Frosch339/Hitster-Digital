@@ -1813,7 +1813,7 @@ input::placeholder {
    ========================================= */
 
 
-/* Gemeinsame quadratische Kartenbasis */
+
 /* =========================================
    HITSTER DIGITAL – KARTENDESIGN
    ========================================= */
@@ -1835,9 +1835,9 @@ input::placeholder {
 .hitster-card,
 .arena-card-slot {
   position: relative;
-  flex: 0 1 80px;
-  width: 80px;
-  max-width: 80px;
+  flex: 0 1 115px;
+  width: 115px;
+  max-width: 115px;
   min-width: 0;
   height: auto;
   aspect-ratio: 1 / 1;
@@ -1851,9 +1851,9 @@ input::placeholder {
 /* Karten des aktiven Spielers */
 .arena-player--active .hitster-card,
 .arena-player--active .arena-card-slot {
-  flex: 0 1 80px;
-  width: 80px;
-  max-width: 80px;
+  flex: 0 1 115px;
+  width: 115px;
+  max-width: 115px;
   height: auto;
   aspect-ratio: 1 / 1;
 }
