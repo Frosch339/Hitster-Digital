@@ -676,12 +676,16 @@ function createTimelineHtml(player, isActive) {
 
   // Gegnerkarten bleiben verdeckt.
   if (!isActive) {
-    return timeline.map(() => `
-      <div class="arena-song-card arena-song-card--hidden">
-        <span class="arena-card-back-label">HITSTER</span>
+  return timeline.map(() => `
+    <div class="hitster-card hitster-card--back">
+      <div class="hitster-card-rings">
+        <div class="hitster-card-qr">
+          <span>♫</span>
+        </div>
       </div>
-    `).join("");
-  }
+    </div>
+  `).join("");
+}
 
   const showSlot = currentCard && !currentCard.revealed;
   const rawPosition = Number.isInteger(currentCard?.position)
@@ -703,12 +707,12 @@ function createTimelineHtml(player, isActive) {
     const colorNumber = Math.abs(Number(song.id) || index) % 5;
 
     html += `
-      <div class="arena-song-card card-color-${colorNumber}">
-        <span class="arena-card-artist">${escapeHtml(song.artist || "")}</span>
-        <strong class="arena-card-year">${song.year || ""}</strong>
-        <span class="arena-card-title">${escapeHtml(song.title || "")}</span>
-      </div>
-    `;
+  <div class="hitster-card hitster-card--front card-color-${colorNumber}">
+    <span class="hitster-card-artist">${escapeHtml(song.artist || "")}</span>
+    <strong class="hitster-card-year">${song.year || ""}</strong>
+    <span class="hitster-card-title">${escapeHtml(song.title || "")}</span>
+  </div>
+`;
   });
 
   if (showSlot && slotPosition === timeline.length) {
