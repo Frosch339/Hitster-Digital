@@ -2065,13 +2065,10 @@ input::placeholder {
   border: 2px solid white;
   background: #080808;
 }
-/* =========================================
-   KARTENSTAPEL IN DER MITTE
-   ========================================= */
 
 
 /* =========================================
-   3D-KARTENSTAPEL – UNO-PERSPEKTIVE
+   3D-KARTENSTAPEL – BÜNDIGER UNO-LOOK
    ========================================= */
 
 .arena-center .arena-deck {
@@ -2081,7 +2078,7 @@ input::placeholder {
   aspect-ratio: auto;
   overflow: visible !important;
 
-  /* Karte liegt flach auf dem Tisch */
+  /* Flach auf dem Tisch liegend */
   transform:
     perspective(900px)
     rotateX(58deg)
@@ -2092,61 +2089,55 @@ input::placeholder {
   filter: drop-shadow(0 13px 9px rgba(0,0,0,0.5));
 }
 
-/* Keine zusätzlichen Karten über Pseudoelemente */
-.arena-center .arena-deck::before,
-.arena-center .arena-deck::after {
-  content: none !important;
-}
-
-/* Karten unter der obersten Karte */
-.arena-center .arena-deck-layer {
+/* Unterste Kartenlage */
+.arena-center .arena-deck::before {
+  content: "";
   position: absolute;
   inset: 0;
-
-  width: 100%;
-  height: 100%;
-
   box-sizing: border-box;
+
   border: 2px solid #d5d5d5;
   border-radius: 9px;
-
   background: #e8e8e8;
 
-  pointer-events: none;
-
-  /* Räumlicher Versatz */
-  transform:
-    translate(
-      calc(var(--layer) * 2px),
-      calc(var(--layer) * 2px)
-    );
-
-  z-index: calc(10 - var(--layer));
+  transform: translate(6px, 6px);
+  z-index: 0;
 }
 
-/* Oberste Karte */
+/* Zweite Kartenlage */
+.arena-center .arena-deck::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+
+  border: 2px solid #eeeeee;
+  border-radius: 9px;
+  background: #f5f5f5;
+
+  transform: translate(3px, 3px);
+  z-index: 1;
+}
+
+/* Oberste Karte – bündig auf dem Stapel */
 .arena-center .arena-deck > .arena-deck-card {
   position: absolute;
   inset: 0;
 
   width: 100%;
   height: 100%;
-
   box-sizing: border-box;
 
   border: 3px solid white;
   border-radius: 9px;
-
   overflow: hidden;
 
   transform: none !important;
-
-  z-index: 20;
+  z-index: 2;
 }
 
-/* Stapelbeschriftung ausblenden */
+/* Zähler und Beschriftung ausblenden */
 .arena-center .arena-deck-count,
 .arena-center .arena-center-caption {
   display: none !important;
 }
-
