@@ -2089,7 +2089,7 @@ input::placeholder {
   filter: drop-shadow(0 13px 9px rgba(0,0,0,0.5));
 }
 
-/* Kartenstapel – zwei sichtbare Seiten */
+/* Kartenstapel – bündige Kartenkanten */
 .arena-center .arena-deck::before {
   content: "";
   position: absolute;
@@ -2103,33 +2103,18 @@ input::placeholder {
   transform: translate(0, 0);
 
   box-shadow:
-    /* Rechte Kartenkante */
-    1px 0 0 #c5c5c5,
-    2px 0 0 #ffffff,
-    3px 0 0 #c5c5c5,
-    4px 0 0 #ffffff,
-    5px 0 0 #c5c5c5,
-    6px 0 0 #ffffff,
-    7px 0 0 #c5c5c5,
-    8px 0 0 #ffffff,
-    9px 0 0 #c5c5c5,
-    10px 0 0 #ffffff,
-    11px 0 0 #c5c5c5,
-    12px 0 0 #ffffff,
-
-    /* Untere Kartenkante */
-    0 1px 0 #c5c5c5,
-    0 2px 0 #ffffff,
-    0 3px 0 #c5c5c5,
-    0 4px 0 #ffffff,
-    0 5px 0 #c5c5c5,
-    0 6px 0 #ffffff,
-    0 7px 0 #c5c5c5,
-    0 8px 0 #ffffff,
-    0 9px 0 #c5c5c5,
-    0 10px 0 #ffffff,
-    0 11px 0 #c5c5c5,
-    0 12px 0 #ffffff;
+    2px 2px 0 #c5c5c5,
+    4px 4px 0 #eeeeee,
+    6px 6px 0 #c5c5c5,
+    8px 8px 0 #eeeeee,
+    10px 10px 0 #c5c5c5,
+    12px 12px 0 #eeeeee,
+    14px 14px 0 #c5c5c5,
+    16px 16px 0 #eeeeee,
+    18px 18px 0 #c5c5c5,
+    20px 20px 0 #eeeeee,
+    22px 22px 0 #c5c5c5,
+    24px 24px 0 #eeeeee;
 
   z-index: 0;
 }
