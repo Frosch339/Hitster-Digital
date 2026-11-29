@@ -2086,7 +2086,7 @@ input::placeholder {
 
   transform-origin: center center;
 
-  filter: drop-shadow(0 13px 9px rgba(0,0,0,0.5));
+  filter: drop-shadow(0 5px 5px rgba(0,0,0,0.35));
 }
 
 /* Kartenstapel – bündige Kartenkanten */
@@ -2139,6 +2139,8 @@ input::placeholder {
 
   transform: none !important;
   z-index: 2;
+  box-shadow: none !important;
+  filter: none !important;
 }
 
 /* Zähler und Beschriftung ausblenden */
