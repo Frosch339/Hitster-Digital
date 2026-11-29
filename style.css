@@ -2182,7 +2182,10 @@ input::placeholder {
   }
 }
 
-/* Runder Spieltisch – mittig ausgerichtet */
+/* =========================================
+   UNO-SPIELTISCH – GRÖSSER UND MEHR VON OBEN
+   ========================================= */
+
 .arena-board {
   z-index: 1;
 }
@@ -2193,8 +2196,8 @@ input::placeholder {
   right: auto;
   bottom: auto;
 
-  width: 90%;
-  height: 82%;
+  width: 96%;
+  height: 105%;
 
   border-radius: 50%;
 
@@ -2210,9 +2213,8 @@ input::placeholder {
 
   transform:
     translate(-50%, -50%)
-    perspective(1000px)
-    rotateX(48deg)
-    scale(1.08, 1.18);
+    perspective(1400px)
+    rotateX(30deg);
 
   animation: arena-table-glow 7s ease-in-out infinite alternate;
 }
