@@ -2153,13 +2153,12 @@ input::placeholder {
   inset: 0;
   box-sizing: border-box;
   background: #171717;
-  border: 2px solid #777;
+  border: 2px solid white;
   border-radius: 9px;
   pointer-events: none;
   transform: translateY(calc(var(--layer) * 1.5px));
   z-index: calc(8 - var(--layer));
 }
-
 /* Oberste Karte */
 .arena-center .arena-deck > .arena-deck-card {
   position: absolute;
