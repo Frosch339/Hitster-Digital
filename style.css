@@ -2150,144 +2150,91 @@ input::placeholder {
 }
 
 
-
 /* =========================================
-   HITSTER DIGITAL – GLAS-SPIELTISCH
+   HITSTER DIGITAL – DURCHGEHENDE GLAS-SPIELFLÄCHE
    ========================================= */
 
-/* Roter Hintergrund außerhalb des Tisches */
+/* Der gesamte Bildschirm ist die Spielfläche */
 .arena-screen {
   isolation: isolate;
 
   background:
     radial-gradient(
-      ellipse 48% 52% at 50% 47%,
-      #ed5554 0%,
-      #d93640 30%,
-      #a91e30 62%,
-      #580d1b 100%
+      ellipse 75% 65% at 50% 45%,
+      rgba(255, 115, 120, 0.55) 0%,
+      rgba(225, 55, 65, 0.35) 35%,
+      transparent 75%
+    ),
+    radial-gradient(
+      ellipse at 20% 20%,
+      rgba(255, 150, 150, 0.16),
+      transparent 45%
+    ),
+    linear-gradient(
+      135deg,
+      #a91c30 0%,
+      #d52d3d 45%,
+      #791326 100%
     );
 
-  background-size: 150% 150%;
-  background-position: 50% 50%;
-
-  animation: hitster-uno-background 18s ease-in-out infinite alternate;
+  background-size: 180% 180%;
+  animation: hitster-glass-bg 20s ease-in-out infinite alternate;
 }
 
-/* Eigentliche Tischfläche */
+/* Der Spielbereich selbst ist keine separate Tischplatte */
 .arena-board {
-  position: relative;
-  isolation: isolate;
-  perspective: 1200px;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
 
-/* Glänzende, leicht transparente Glasfläche */
-.arena-board::before {
-  content: "";
-  display: block;
-  position: absolute;
-  z-index: -2;
-
-  left: 50%;
-  top: 48%;
-  width: 110%;
-  height: 110%;
-
-  border-radius: 50%;
-
-  background:
-    radial-gradient(
-      ellipse at 48% 28%,
-      rgba(255, 190, 190, 0.48) 0%,
-      rgba(239, 75, 82, 0.22) 28%,
-      transparent 58%
-    ),
-    linear-gradient(
-      145deg,
-      rgba(255, 125, 130, 0.35),
-      rgba(190, 28, 48, 0.82) 48%,
-      rgba(75, 5, 23, 0.92)
-    );
-
-  border: 2px solid rgba(255, 210, 210, 0.42);
-
-  box-shadow:
-    0 35px 65px rgba(30, 0, 10, 0.48),
-    0 8px 20px rgba(255, 100, 110, 0.15),
-    inset 0 5px 22px rgba(255, 255, 255, 0.28),
-    inset 0 -18px 35px rgba(35, 0, 10, 0.32);
-
-  transform:
-    translate(-50%, -50%)
-    perspective(1000px)
-    rotateX(48deg)
-    scale(1.08, 1.18);
+/* Alte Tisch-Ellipse vollständig entfernen */
+.arena-board::before,
+.arena-board::after {
+  content: none !important;
+  display: none !important;
 }
 
-/* Glasreflexionen auf der Tischoberfläche */
-.arena-board::after {
+/* Dezente Glasreflexion über die gesamte Spielfläche */
+.arena-screen::before {
   content: "";
-  display: block;
   position: absolute;
-  z-index: -1;
-
-  left: 50%;
-  top: 48%;
-  width: 108%;
-  height: 108%;
-
-  border-radius: 50%;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
 
   background:
     linear-gradient(
       115deg,
-      transparent 20%,
-      rgba(255, 255, 255, 0.08) 35%,
-      rgba(255, 255, 255, 0.22) 39%,
-      rgba(255, 255, 255, 0.04) 44%,
-      transparent 58%
-    ),
-    radial-gradient(
-      ellipse at 50% 15%,
-      rgba(255, 255, 255, 0.2),
-      transparent 48%
+      transparent 15%,
+      rgba(255,255,255,0.035) 35%,
+      rgba(255,255,255,0.13) 39%,
+      rgba(255,255,255,0.025) 44%,
+      transparent 65%
     );
 
-  opacity: 0.75;
-
-  transform:
-    translate(-50%, -50%)
-    perspective(1000px)
-    rotateX(48deg)
-    scale(1.08, 1.18);
-
-  animation: hitster-glass-reflection 12s ease-in-out infinite alternate;
+  animation: hitster-glass-light 16s ease-in-out infinite alternate;
 }
 
-/* Langsame Bewegung des Hintergrunds */
-@keyframes hitster-uno-background {
+/* Lichtbewegung */
+@keyframes hitster-glass-bg {
   0% {
-    background-position: 35% 35%;
+    background-position: 35% 40%;
   }
-
   100% {
     background-position: 65% 60%;
   }
 }
 
-/* Bewegte Lichtreflexion auf dem Glas */
-@keyframes hitster-glass-reflection {
+@keyframes hitster-glass-light {
   0% {
-    background-position: 0% 50%, 50% 15%;
-    opacity: 0.55;
+    opacity: 0.45;
+    transform: translateX(-4%);
   }
-
   100% {
-    background-position: 100% 50%, 50% 35%;
-    opacity: 0.9;
+    opacity: 1;
+    transform: translateX(4%);
   }
 }
+
 
