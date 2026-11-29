@@ -2103,133 +2103,155 @@ input::placeholder {
 .arena-center .arena-center-caption {
   display: none !important;
 }
+
 /* =========================================
-   HITSTER – GLAS-SPIELTISCH MIT AUSSENWELT
+   HITSTER – DYNAMISCHE UNO-SPIELWELT
    ========================================= */
 
-/* Äußerer Hintergrund */
+/* Durchgehende Spielfläche */
 .arena-screen {
   isolation: isolate;
+
   background:
-    radial-gradient(ellipse at 15% 20%,
-      rgba(255, 90, 110, 0.22), transparent 35%),
-    radial-gradient(ellipse at 85% 75%,
-      rgba(130, 20, 45, 0.45), transparent 40%),
-    linear-gradient(135deg,
-      #260711 0%,
-      #6e1024 48%,
-      #260711 100%);
+    radial-gradient(
+      ellipse at 50% 45%,
+      #d94359 0%,
+      #bd2942 38%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse at 15% 85%,
+      rgba(255, 75, 100, 0.30),
+      transparent 48%
+    ),
+    radial-gradient(
+      ellipse at 85% 15%,
+      rgba(120, 10, 40, 0.45),
+      transparent 50%
+    ),
+    linear-gradient(
+      135deg,
+      #360b1a 0%,
+      #85172f 50%,
+      #390b1b 100%
+    );
+
+  background-size:
+    140% 140%,
+    160% 160%,
+    160% 160%,
+    100% 100%;
+
+  animation: uno-world 22s ease-in-out infinite alternate;
 }
 
-/* Dezente Lichtflächen im Außenbereich */
+/* Weiche, bewegliche Lichtflächen */
 .arena-screen::before {
+  content: "";
+  position: absolute;
+  inset: -15%;
+  z-index: 0;
+  pointer-events: none;
+
+  background:
+    radial-gradient(
+      ellipse at 30% 35%,
+      rgba(255, 160, 170, 0.22),
+      transparent 38%
+    ),
+    radial-gradient(
+      ellipse at 75% 65%,
+      rgba(255, 70, 100, 0.16),
+      transparent 42%
+    ),
+    radial-gradient(
+      ellipse at 55% 90%,
+      rgba(100, 0, 30, 0.25),
+      transparent 45%
+    );
+
+  animation: uno-light 18s ease-in-out infinite alternate;
+}
+
+/* Breiter, transparenter Oberflächenglanz */
+.arena-screen::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
+
   background:
-    radial-gradient(circle at 18% 72%,
-      rgba(255, 120, 140, 0.18), transparent 18%),
-    radial-gradient(circle at 82% 25%,
-      rgba(255, 170, 170, 0.12), transparent 20%);
-  animation: hitster-atmosphere 16s ease-in-out infinite alternate;
+    linear-gradient(
+      115deg,
+      transparent 15%,
+      rgba(255, 255, 255, 0.025) 35%,
+      rgba(255, 255, 255, 0.10) 48%,
+      rgba(255, 255, 255, 0.025) 58%,
+      transparent 78%
+    );
+
+  opacity: 0.7;
+  animation: uno-shine 16s ease-in-out infinite alternate;
 }
 
-/* Zentrale Glas-Spielplatte */
+/* Spielfeld bleibt transparent – keine Tischplatte */
 .arena-board {
   position: relative;
-  isolation: isolate;
-  perspective: 1400px;
+  z-index: 1;
+  isolation: auto;
+  perspective: none;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
 
-/* Die eigentliche Tischfläche – glänzender UNO-Look */
-.arena-board::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  top: 50%;
-  width: 84%;
-  height: 84%;
-  border-radius: 50%;
-
-  background:
-    radial-gradient(
-      ellipse at 50% 45%,
-      rgba(255, 115, 130, 0.30) 0%,
-      transparent 65%
-    ),
-    radial-gradient(
-      ellipse at 25% 25%,
-      rgba(255, 180, 185, 0.22) 0%,
-      transparent 45%
-    ),
-    radial-gradient(
-      ellipse at 80% 75%,
-      rgba(80, 0, 20, 0.28) 0%,
-      transparent 55%
-    ),
-    linear-gradient(
-      145deg,
-      #d94359 0%,
-      #c52d43 45%,
-      #a91e38 100%
-    );
-
-  border: 1px solid rgba(255, 220, 225, 0.30);
-
-  box-shadow:
-    0 20px 55px rgba(0, 0, 0, 0.35),
-    inset 0 2px 18px rgba(255, 255, 255, 0.16),
-    inset 0 -12px 30px rgba(60, 0, 15, 0.22);
-
-  transform: translate(-50%, -50%);
-}
-
-/* Bewegliche Glasreflexion */
+/* Alte Tischflächen vollständig deaktivieren */
+.arena-board::before,
 .arena-board::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  top: 50%;
-  width: 84%;
-  height: 84%;
-  border-radius: 50%;
-  pointer-events: none;
-
-  background:
-    radial-gradient(
-      ellipse at 35% 30%,
-      rgba(255, 255, 255, 0.24) 0%,
-      rgba(255, 255, 255, 0.08) 22%,
-      transparent 48%
-    ),
-    linear-gradient(
-      115deg,
-      transparent 25%,
-      rgba(255, 255, 255, 0.04) 42%,
-      rgba(255, 255, 255, 0.18) 50%,
-      rgba(255, 255, 255, 0.04) 58%,
-      transparent 75%
-    );
-
-  transform: translate(-50%, -50%);
-  animation: hitster-glass-reflection 14s ease-in-out infinite alternate;
+  content: none !important;
+  display: none !important;
 }
 
-/* Animationen */
-@keyframes hitster-glass-reflection {
+/* Langsame Bewegung der gesamten Farbwelt */
+@keyframes uno-world {
   from {
-    background-position: 0% 50%;
-    opacity: 0.55;
+    background-position:
+      45% 45%,
+      0% 100%,
+      100% 0%,
+      50% 50%;
   }
   to {
-    background-position: 100% 50%;
+    background-position:
+      55% 55%,
+      100% 0%,
+      0% 100%,
+      50% 50%;
+  }
+}
+
+/* Bewegte Lichtflächen */
+@keyframes uno-light {
+  from {
+    transform: translate(-3%, -2%) scale(1);
+    opacity: 0.65;
+  }
+  to {
+    transform: translate(3%, 2%) scale(1.08);
     opacity: 1;
   }
 }
+
+/* Wandernder Glanz */
+@keyframes uno-shine {
+  from {
+    background-position: -100% 50%;
+    opacity: 0.35;
+  }
+  to {
+    background-position: 100% 50%;
+    opacity: 0.8;
+  }
+}
+
