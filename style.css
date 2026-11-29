@@ -2146,7 +2146,7 @@ input::placeholder {
   box-shadow: none !important;
 }
 
-/* Die eigentliche Tischfläche */
+/* Die eigentliche Tischfläche – glänzender UNO-Look */
 .arena-board::before {
   content: "";
   position: absolute;
@@ -2157,30 +2157,40 @@ input::placeholder {
   height: 84%;
   border-radius: 50%;
 
- background:
-  radial-gradient(ellipse at 35% 20%,
-    rgba(255, 255, 255, 0.30),
-    transparent 48%),
-  linear-gradient(135deg,
-    rgba(255, 110, 125, 0.78),
-    rgba(190, 35, 60, 0.84) 52%,
-    rgba(105, 15, 35, 0.90)),
-  rgba(190, 35, 60, 0.65);
+  background:
+    radial-gradient(
+      ellipse at 50% 45%,
+      rgba(255, 115, 130, 0.30) 0%,
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse at 25% 25%,
+      rgba(255, 180, 185, 0.22) 0%,
+      transparent 45%
+    ),
+    radial-gradient(
+      ellipse at 80% 75%,
+      rgba(80, 0, 20, 0.28) 0%,
+      transparent 55%
+    ),
+    linear-gradient(
+      145deg,
+      #d94359 0%,
+      #c52d43 45%,
+      #a91e38 100%
+    );
 
-  border: 2px solid rgba(255, 220, 220, 0.38);
+  border: 1px solid rgba(255, 220, 225, 0.30);
 
   box-shadow:
-    0 25px 55px rgba(0, 0, 0, 0.45),
-    inset 0 6px 24px rgba(255, 255, 255, 0.22),
-    inset 0 -18px 30px rgba(50, 0, 15, 0.3);
+    0 20px 55px rgba(0, 0, 0, 0.35),
+    inset 0 2px 18px rgba(255, 255, 255, 0.16),
+    inset 0 -12px 30px rgba(60, 0, 15, 0.22);
 
-  transform:
-  translate(-50%, -50%)
-  rotateX(0deg)
-  scale(1);
+  transform: translate(-50%, -50%);
 }
 
-/* Glasreflexion auf dem Tisch */
+/* Bewegliche Glasreflexion */
 .arena-board::after {
   content: "";
   position: absolute;
@@ -2193,41 +2203,33 @@ input::placeholder {
   pointer-events: none;
 
   background:
-  linear-gradient(115deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.04) 35%,
-    rgba(255, 255, 255, 0.24) 48%,
-    rgba(255, 255, 255, 0.06) 58%,
-    transparent 72%);
+    radial-gradient(
+      ellipse at 35% 30%,
+      rgba(255, 255, 255, 0.24) 0%,
+      rgba(255, 255, 255, 0.08) 22%,
+      transparent 48%
+    ),
+    linear-gradient(
+      115deg,
+      transparent 25%,
+      rgba(255, 255, 255, 0.04) 42%,
+      rgba(255, 255, 255, 0.18) 50%,
+      rgba(255, 255, 255, 0.04) 58%,
+      transparent 75%
+    );
 
-  transform:
-  translate(-50%, -50%)
-  rotateX(0deg)
-  scale(1);
-
-  animation: hitster-glass-reflection 12s ease-in-out infinite alternate;
+  transform: translate(-50%, -50%);
+  animation: hitster-glass-reflection 14s ease-in-out infinite alternate;
 }
 
 /* Animationen */
-@keyframes hitster-atmosphere {
-  from {
-    background-position: 0% 0%, 100% 100%;
-    opacity: 0.5;
-  }
-  to {
-    background-position: 10% 15%, 90% 85%;
-    opacity: 1;
-  }
-}
-
 @keyframes hitster-glass-reflection {
   from {
     background-position: 0% 50%;
-    opacity: 0.35;
+    opacity: 0.55;
   }
   to {
     background-position: 100% 50%;
-    opacity: 0.85;
+    opacity: 1;
   }
 }
-
