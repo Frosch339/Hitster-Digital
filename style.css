@@ -2192,12 +2192,12 @@ input::placeholder {
 
 .arena-board::before {
   left: 50%;
-  top: 50%;
+  top: 46%;
   right: auto;
   bottom: auto;
 
-  width: 96%;
-  height: 105%;
+  width: 88%;
+  height: 88%;
 
   border-radius: 50%;
 
