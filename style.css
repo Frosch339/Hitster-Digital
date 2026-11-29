@@ -2153,8 +2153,8 @@ input::placeholder {
   z-index: -1;
   left: 50%;
   top: 50%;
-  width: 82%;
-  height: 72%;
+  width: 76%;
+  height: 76%;
   border-radius: 50%;
 
   background:
@@ -2173,9 +2173,9 @@ input::placeholder {
     inset 0 -18px 30px rgba(50, 0, 15, 0.3);
 
   transform:
-    translate(-50%, -50%)
-    rotateX(10deg)
-    scale(1.04);
+  translate(-50%, -50%)
+  rotateX(0deg)
+  scale(1);
 }
 
 /* Glasreflexion auf dem Tisch */
