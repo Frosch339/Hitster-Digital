@@ -2262,7 +2262,7 @@ input::placeholder {
 .arena-player:not(.arena-player--active) .arena-player-cards {
   transform:
     perspective(900px)
-    rotateX(48deg)
+    rotateX(-48deg)
     rotateZ(0deg);
 
   transform-origin: center center;
