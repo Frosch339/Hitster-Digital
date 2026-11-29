@@ -2149,145 +2149,64 @@ input::placeholder {
   display: none !important;
 }
 
+
 /* =========================================
-   HITSTER – DYNAMISCHER ROTER UNO-HINTERGRUND
+   HITSTER DIGITAL – UNO-INSPIRED SPIELFLÄCHE
    ========================================= */
 
-/* Bewegter Hintergrund */
+/* Gesamte Spielfläche */
 .arena-screen {
-  background:
-    radial-gradient(ellipse at 20% 30%, #b52b38 0%, transparent 42%),
-    radial-gradient(ellipse at 80% 70%, #791421 0%, transparent 45%),
-    radial-gradient(ellipse at 50% 50%, #3b080f 0%, #160408 100%);
-
-  background-size: 220% 220%;
-  animation: arena-red-bg-move 12s ease-in-out infinite alternate;
-}
-
-/* Deutlich sichtbare Bewegung der Lichtflächen */
-@keyframes arena-red-bg-move {
-  0% {
-    background-position: 0% 20%;
-    filter: brightness(0.85);
-  }
-
-  50% {
-    background-position: 100% 80%;
-    filter: brightness(1.2);
-  }
-
-  100% {
-    background-position: 20% 100%;
-    filter: brightness(0.95);
-  }
-}
-
-/* =========================================
-   UNO-SPIELTISCH – GRÖSSER UND MEHR VON OBEN
-   ========================================= */
-
-/* =========================================
-   UNO-LOOK – VOLLFLÄCHIGE SPIELFLÄCHE
-   ========================================= */
-
-.arena-board {
-  z-index: 1;
   isolation: isolate;
-}
-
-/* Die bisherige ovale Tischplatte wird zur
-   vollflächigen roten Spielfläche */
-.arena-board::before {
-  content: "";
-  position: absolute;
-  inset: -15%;
-
-  border-radius: 0;
-  border: none;
-
   background:
     radial-gradient(
-      ellipse at 50% 45%,
-      #e94b52 0%,
-      #d52d3b 35%,
-      #a81729 68%,
-      #590b19 100%
+      ellipse 48% 52% at 50% 47%,
+      #ed5554 0%,
+      #d93640 30%,
+      #a91e30 62%,
+      #580d1b 100%
     );
 
-  transform: none;
+  background-size: 150% 150%;
+  background-position: 50% 50%;
 
-  animation: arena-table-glow 8s ease-in-out infinite alternate;
-
-  z-index: -1;
+  animation: hitster-uno-background 18s ease-in-out infinite alternate;
 }
 
-/* Räumliche Lichtbewegung */
-.arena-board::after {
-  content: "";
-  position: absolute;
-  inset: -15%;
-
-  pointer-events: none;
-
-  background:
-    radial-gradient(
-      ellipse at 25% 30%,
-      rgba(255, 120, 100, 0.25),
-      transparent 45%
-    ),
-    radial-gradient(
-      ellipse at 80% 75%,
-      rgba(80, 0, 15, 0.35),
-      transparent 50%
-    );
-
-  background-size: 180% 180%;
-
-  animation: arena-light-movement 16s ease-in-out infinite alternate;
-
-  z-index: -1;
-}
-
-@keyframes arena-table-glow {
-  0% {
-    filter: brightness(0.85) saturate(0.95);
-  }
-
-  100% {
-    filter: brightness(1.15) saturate(1.15);
-  }
-}
-
-@keyframes arena-light-movement {
-  0% {
-    background-position: 0% 0%;
-  }
-
-  100% {
-    background-position: 100% 100%;
-  }
-}
-/* UNO-Hintergrund – äußere Begrenzungen entfernen */
-
-.arena-screen,
+/* Alten ovalen Tisch vollständig ausblenden */
 .arena-board {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
-  outline: none !important;
 }
 
-.arena-board::before {
-  inset: -30% !important;
-  border: none !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-}
-
+/* Alte Tisch-Pseudoelemente entfernen */
+.arena-board::before,
 .arena-board::after {
-  inset: -30% !important;
-  border: none !important;
-  border-radius: 0 !important;
+  content: none !important;
+  display: none !important;
 }
 
+/* Alte Hintergrund-Overlays entfernen */
+.arena-screen::before,
+.arena-screen::after {
+  content: none !important;
+}
+
+/* Langsame Bewegung der Licht- und Farbflächen */
+@keyframes hitster-uno-background {
+  0% {
+    background-position: 35% 35%;
+    filter: brightness(0.9) saturate(1);
+  }
+
+  50% {
+    background-position: 65% 60%;
+    filter: brightness(1.08) saturate(1.12);
+  }
+
+  100% {
+    background-position: 45% 70%;
+    filter: brightness(0.96) saturate(1.05);
+  }
+}
 
