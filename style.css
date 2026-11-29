@@ -2254,4 +2254,24 @@ input::placeholder {
     opacity: 0.8;
   }
 }
+/* =========================================
+   3D-PERSPEKTIVE DER GEGNERKARTEN
+   ========================================= */
 
+/* Gegnerische Karten liegen flach auf dem Tisch */
+.arena-player:not(.arena-player--active) .arena-player-cards {
+  transform:
+    perspective(900px)
+    rotateX(48deg)
+    rotateZ(0deg);
+
+  transform-origin: center center;
+}
+
+/* Karten erhalten eine leichte räumliche Tiefe */
+.arena-player:not(.arena-player--active) .arena-song-card,
+.arena-player:not(.arena-player--active) .arena-card-slot {
+  box-shadow:
+    0 8px 12px rgba(0,0,0,0.4),
+    0 2px 3px rgba(0,0,0,0.3);
+}
