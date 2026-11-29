@@ -2192,7 +2192,7 @@ input::placeholder {
 
 .arena-board::before {
   left: 50%;
-  top: 46%;
+  top: 43%;
   right: auto;
   bottom: auto;
 
@@ -2212,9 +2212,9 @@ input::placeholder {
   border-color: rgba(255, 180, 180, 0.3);
 
   transform:
-    translate(-50%, -50%)
-    perspective(1400px)
-    rotateX(30deg);
+  translate(-50%, -50%)
+  perspective(1600px)
+  rotateX(23deg);
 
   animation: arena-table-glow 7s ease-in-out infinite alternate;
 }
