@@ -807,16 +807,23 @@ function createTimelineHtml(player, isActive) {
     `;
   }).join("");
 
-  // Anzeige der aktuellen Karte in der Mitte.
+ 
+  // Anzeige des Kartenstapels in der Mitte.
   let centerContent = `
-  <div class="arena-deck">
-    <div class="arena-deck-card arena-deck-card--back">
-      ${renderCardBackDesign()}
+    <div class="arena-deck">
+      ${Array.from({ length: 8 }, (_, i) => `
+        <div class="arena-deck-layer" style="--layer: ${i}"></div>
+      `).join("")}
+
+      <div class="arena-deck-card arena-deck-card--back">
+        ${renderCardBackDesign()}
+      </div>
+
+      <div class="arena-deck-count">${remainingCards}</div>
     </div>
-    <div class="arena-deck-count">${remainingCards}</div>
-  </div>
-  <div class="arena-center-caption">Nächste Karte</div>
-`;
+
+    <div class="arena-center-caption">Nächste Karte</div>
+  `;
 
   if (currentCard && currentCard.revealed && currentCard.song) {
     const song = currentCard.song;
@@ -830,6 +837,7 @@ function createTimelineHtml(player, isActive) {
       </div>
     `;
   }
+
 
   app.innerHTML = `
     <main class="arena-screen">
