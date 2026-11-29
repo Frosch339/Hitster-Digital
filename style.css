@@ -2065,24 +2065,9 @@ input::placeholder {
   border: 2px solid white;
   background: #080808;
 }
-
-/* Kleine Displays */
-@media (max-width: 900px) {
-  .hitster-card,
-  .arena-card-slot {
-    flex-basis: 48px;
-  }
-
-  .arena-player--active .hitster-card,
-  .arena-player--active .arena-card-slot {
-    flex-basis: 180px;
-    width: 180px;
-  }
-
-  /* Test: mittleren Kartenstapel deutlich vergrößern */
-  .arena-deck {
-    width: 180px !important;
-    height: 180px !important;
-    aspect-ratio: 1 / 1;
-  }
+/* TEST: mittleren Kartenstapel auf allen Bildschirmgrößen vergrößern */
+.arena-center .arena-deck {
+  width: 180px !important;
+  height: 180px !important;
+  aspect-ratio: 1 / 1;
 }
