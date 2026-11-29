@@ -2089,7 +2089,7 @@ input::placeholder {
   filter: drop-shadow(0 13px 9px rgba(0,0,0,0.5));
 }
 
-/* Unterste Kartenlage */
+/* Kartenstapel mit mehreren sichtbaren Kartenlagen */
 .arena-center .arena-deck::before {
   content: "";
   position: absolute;
@@ -2100,23 +2100,28 @@ input::placeholder {
   border-radius: 9px;
   background: #e8e8e8;
 
-  transform: translate(6px, 6px);
+  transform: translate(1px, 1px);
+
+  box-shadow:
+    1px 1px 0 #f5f5f5,
+    2px 2px 0 #d5d5d5,
+    3px 3px 0 #f5f5f5,
+    4px 4px 0 #d5d5d5,
+    5px 5px 0 #f5f5f5,
+    6px 6px 0 #d5d5d5,
+    7px 7px 0 #f5f5f5,
+    8px 8px 0 #d5d5d5,
+    9px 9px 0 #f5f5f5,
+    10px 10px 0 #d5d5d5,
+    11px 11px 0 #f5f5f5,
+    12px 12px 0 #d5d5d5;
+
   z-index: 0;
 }
 
-/* Zweite Kartenlage */
+/* Zweite Kartenlage entfällt */
 .arena-center .arena-deck::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
-
-  border: 2px solid #eeeeee;
-  border-radius: 9px;
-  background: #f5f5f5;
-
-  transform: translate(3px, 3px);
-  z-index: 1;
+  content: none !important;
 }
 
 /* Oberste Karte – bündig auf dem Stapel */
