@@ -2237,4 +2237,139 @@ input::placeholder {
   }
 }
 
+/* =========================================
+   HITSTER – GLAS-SPIELTISCH MIT AUSSENBEREICH
+   ========================================= */
+
+/* Äußerer roter Hintergrund */
+.arena-screen {
+  isolation: isolate;
+
+  background:
+    radial-gradient(
+      ellipse at 50% 48%,
+      #b52a39 0%,
+      #851728 55%,
+      #390b17 100%
+    );
+
+  background-size: 180% 180%;
+  animation: hitster-world-movement 22s ease-in-out infinite alternate;
+}
+
+/* Spielfeld als räumlicher Container */
+.arena-board {
+  position: relative;
+  isolation: isolate;
+  perspective: 1400px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Große Glasfläche in der Mitte */
+.arena-board::before {
+  content: "";
+  display: block;
+  position: absolute;
+  z-index: -1;
+
+  left: 50%;
+  top: 50%;
+  width: 112%;
+  height: 108%;
+
+  border-radius: 48%;
+
+  background:
+    radial-gradient(
+      ellipse at 48% 25%,
+      rgba(255, 190, 190, 0.42) 0%,
+      transparent 48%
+    ),
+    linear-gradient(
+      145deg,
+      #e84b55 0%,
+      #c92c3e 42%,
+      #951a30 78%,
+      #721326 100%
+    );
+
+  border: 2px solid rgba(255, 210, 210, 0.38);
+
+  box-shadow:
+    0 25px 55px rgba(25, 0, 10, 0.42),
+    inset 0 5px 25px rgba(255, 255, 255, 0.24),
+    inset 0 -18px 35px rgba(45, 0, 12, 0.28);
+
+  transform:
+    translate(-50%, -50%)
+    perspective(1400px)
+    rotateX(9deg)
+    scale(1.04);
+}
+
+/* Glasreflexionen */
+.arena-board::after {
+  content: "";
+  display: block;
+  position: absolute;
+  z-index: -1;
+
+  left: 50%;
+  top: 50%;
+  width: 108%;
+  height: 104%;
+
+  border-radius: 48%;
+
+  background:
+    linear-gradient(
+      115deg,
+      transparent 20%,
+      rgba(255,255,255,0.02) 34%,
+      rgba(255,255,255,0.18) 40%,
+      rgba(255,255,255,0.035) 46%,
+      transparent 62%
+    ),
+    radial-gradient(
+      ellipse at 50% 12%,
+      rgba(255,255,255,0.16),
+      transparent 55%
+    );
+
+  pointer-events: none;
+
+  transform:
+    translate(-50%, -50%)
+    perspective(1400px)
+    rotateX(9deg)
+    scale(1.04);
+
+  animation: hitster-glass-shine 14s ease-in-out infinite alternate;
+}
+
+/* Langsame Bewegung des Außenhintergrunds */
+@keyframes hitster-world-movement {
+  0% {
+    background-position: 35% 40%;
+  }
+  100% {
+    background-position: 65% 60%;
+  }
+}
+
+/* Bewegte Glasreflexion */
+@keyframes hitster-glass-shine {
+  0% {
+    background-position: 0% 50%, 50% 10%;
+    opacity: 0.55;
+  }
+  100% {
+    background-position: 100% 50%, 50% 40%;
+    opacity: 0.95;
+  }
+}
+
+
 
