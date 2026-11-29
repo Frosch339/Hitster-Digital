@@ -2150,13 +2150,15 @@ input::placeholder {
 }
 
 
+
 /* =========================================
-   HITSTER DIGITAL – UNO-INSPIRED SPIELFLÄCHE
+   HITSTER DIGITAL – GLAS-SPIELTISCH
    ========================================= */
 
-/* Gesamte Spielfläche */
+/* Roter Hintergrund außerhalb des Tisches */
 .arena-screen {
   isolation: isolate;
+
   background:
     radial-gradient(
       ellipse 48% 52% at 50% 47%,
@@ -2172,41 +2174,120 @@ input::placeholder {
   animation: hitster-uno-background 18s ease-in-out infinite alternate;
 }
 
-/* Alten ovalen Tisch vollständig ausblenden */
+/* Eigentliche Tischfläche */
 .arena-board {
+  position: relative;
+  isolation: isolate;
+  perspective: 1200px;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
 
-/* Alte Tisch-Pseudoelemente entfernen */
-.arena-board::before,
+/* Glänzende, leicht transparente Glasfläche */
+.arena-board::before {
+  content: "";
+  display: block;
+  position: absolute;
+  z-index: -2;
+
+  left: 50%;
+  top: 48%;
+  width: 110%;
+  height: 110%;
+
+  border-radius: 50%;
+
+  background:
+    radial-gradient(
+      ellipse at 48% 28%,
+      rgba(255, 190, 190, 0.48) 0%,
+      rgba(239, 75, 82, 0.22) 28%,
+      transparent 58%
+    ),
+    linear-gradient(
+      145deg,
+      rgba(255, 125, 130, 0.35),
+      rgba(190, 28, 48, 0.82) 48%,
+      rgba(75, 5, 23, 0.92)
+    );
+
+  border: 2px solid rgba(255, 210, 210, 0.42);
+
+  box-shadow:
+    0 35px 65px rgba(30, 0, 10, 0.48),
+    0 8px 20px rgba(255, 100, 110, 0.15),
+    inset 0 5px 22px rgba(255, 255, 255, 0.28),
+    inset 0 -18px 35px rgba(35, 0, 10, 0.32);
+
+  transform:
+    translate(-50%, -50%)
+    perspective(1000px)
+    rotateX(48deg)
+    scale(1.08, 1.18);
+}
+
+/* Glasreflexionen auf der Tischoberfläche */
 .arena-board::after {
-  content: none !important;
-  display: none !important;
+  content: "";
+  display: block;
+  position: absolute;
+  z-index: -1;
+
+  left: 50%;
+  top: 48%;
+  width: 108%;
+  height: 108%;
+
+  border-radius: 50%;
+
+  background:
+    linear-gradient(
+      115deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.08) 35%,
+      rgba(255, 255, 255, 0.22) 39%,
+      rgba(255, 255, 255, 0.04) 44%,
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse at 50% 15%,
+      rgba(255, 255, 255, 0.2),
+      transparent 48%
+    );
+
+  opacity: 0.75;
+
+  transform:
+    translate(-50%, -50%)
+    perspective(1000px)
+    rotateX(48deg)
+    scale(1.08, 1.18);
+
+  animation: hitster-glass-reflection 12s ease-in-out infinite alternate;
 }
 
-/* Alte Hintergrund-Overlays entfernen */
-.arena-screen::before,
-.arena-screen::after {
-  content: none !important;
-}
-
-/* Langsame Bewegung der Licht- und Farbflächen */
+/* Langsame Bewegung des Hintergrunds */
 @keyframes hitster-uno-background {
   0% {
     background-position: 35% 35%;
-    filter: brightness(0.9) saturate(1);
-  }
-
-  50% {
-    background-position: 65% 60%;
-    filter: brightness(1.08) saturate(1.12);
   }
 
   100% {
-    background-position: 45% 70%;
-    filter: brightness(0.96) saturate(1.05);
+    background-position: 65% 60%;
+  }
+}
+
+/* Bewegte Lichtreflexion auf dem Glas */
+@keyframes hitster-glass-reflection {
+  0% {
+    background-position: 0% 50%, 50% 15%;
+    opacity: 0.55;
+  }
+
+  100% {
+    background-position: 100% 50%, 50% 35%;
+    opacity: 0.9;
   }
 }
 
