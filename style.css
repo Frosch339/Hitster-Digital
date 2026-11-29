@@ -2116,3 +2116,31 @@ input::placeholder {
   box-shadow: 0 5px 12px rgba(0,0,0,0.4);
 }
 
+/* AKTIVE ZEITLEISTE – KARTEN VERGROESSERN */
+
+.arena-player--active {
+  width: 96vw !important;
+  max-width: none !important;
+}
+
+.arena-player--active .arena-player-content {
+  width: 100% !important;
+}
+
+.arena-player--active .arena-player-cards {
+  display: flex !important;
+  width: 100% !important;
+  flex-wrap: nowrap !important;
+  justify-content: center !important;
+  gap: 12px !important;
+}
+
+.arena-player--active .hitster-card,
+.arena-player--active .arena-card-slot {
+  flex: 0 0 min(180px, calc((96vw - 108px) / 10)) !important;
+  width: min(180px, calc((96vw - 108px) / 10)) !important;
+  max-width: none !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1 !important;
+}
+
