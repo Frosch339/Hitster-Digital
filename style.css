@@ -2114,20 +2114,37 @@ input::placeholder {
   content: none !important;
 }
 
-/* Sichtbare Kartenkanten unter der obersten Karte */
+/* Kartenlagen unter der obersten Karte */
 .arena-center .arena-deck-layer {
   position: absolute;
-  left: 0;
-  bottom: 0;
+  inset: 0;
   width: 100%;
-  height: 5px;
+  height: 100%;
   box-sizing: border-box;
-  background: #d8d8d8;
-  border: 1px solid #777;
-  border-radius: 0 0 8px 8px;
+
+  background: #e5e5e5;
+  border: 2px solid #fff;
+  border-radius: 9px;
+
   pointer-events: none;
-  transform: translateY(calc((var(--layer) + 1) * 2px));
+
+  /* Jede Lage etwas nach rechts und nach unten versetzen */
+  transform: translate(
+    calc(var(--layer) * 1px),
+    calc((var(--layer) + 1) * 2px)
+  );
+
   z-index: calc(var(--layer) + 1);
+}
+
+/* Die oberste Karte liegt über den Kartenlagen */
+.arena-center .arena-deck > .arena-deck-card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  z-index: 20;
 }
 
 /* Oberste Karte */
