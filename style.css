@@ -2068,7 +2068,7 @@ input::placeholder {
 
 
 /* =========================================
-   KARTENSTAPEL – SAUBER ÜBEREINANDER
+   KARTENSTAPEL – UNO-OPTIK
    ========================================= */
 
 .arena-center .arena-deck {
@@ -2081,42 +2081,32 @@ input::placeholder {
   filter: drop-shadow(0 12px 10px rgba(0,0,0,0.4));
 }
 
-/* Alle Karten liegen exakt übereinander */
+/* Keine künstlichen, versetzten Karten */
 .arena-center .arena-deck::before,
-.arena-center .arena-deck::after,
+.arena-center .arena-deck::after {
+  content: none !important;
+}
+
+/* Die oberste Karte */
 .arena-center .arena-deck .arena-deck-card {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   box-sizing: border-box;
+
+  transform: none !important;
   border: 3px solid white;
   border-radius: 9px;
-}
-
-/* Untere Karten */
-.arena-center .arena-deck::before {
-  content: "";
-  z-index: 1;
-  background: #080808;
-}
-
-.arena-center .arena-deck::after {
-  content: "";
-  z-index: 2;
-  background: #080808;
-}
-
-/* Oberste Karte */
-.arena-center .arena-deck .arena-deck-card {
-  z-index: 3;
   overflow: hidden;
-}
 
-/* Anzeigen entfernen */
-.arena-center .arena-deck-count,
-.arena-center .arena-center-caption {
-  display: none !important;
+  /* Sichtbare Kartenkanten ohne Fächeroptik */
+  box-shadow:
+    0 2px 0 #ffffff,
+    0 4px 0 #111111,
+    0 6px 0 #ffffff,
+    0 8px 0 #111111,
+    0 12px 10px rgba(0,0,0,0.4);
 }
 
 /* Kartenanzahl und Beschriftung ausblenden */
