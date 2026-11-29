@@ -2103,18 +2103,30 @@ input::placeholder {
   transform: translate(1px, 1px);
 
   box-shadow:
-    1px 1px 0 #f5f5f5,
-    2px 2px 0 #d5d5d5,
-    3px 3px 0 #f5f5f5,
-    4px 4px 0 #d5d5d5,
-    5px 5px 0 #f5f5f5,
-    6px 6px 0 #d5d5d5,
-    7px 7px 0 #f5f5f5,
-    8px 8px 0 #d5d5d5,
-    9px 9px 0 #f5f5f5,
-    10px 10px 0 #d5d5d5,
-    11px 11px 0 #f5f5f5,
-    12px 12px 0 #d5d5d5;
+    1px 1px 0 #ffffff,
+    2px 2px 0 #c5c5c5,
+    3px 3px 0 #ffffff,
+    4px 4px 0 #c5c5c5,
+    5px 5px 0 #ffffff,
+    6px 6px 0 #c5c5c5,
+    7px 7px 0 #ffffff,
+    8px 8px 0 #c5c5c5,
+    9px 9px 0 #ffffff,
+    10px 10px 0 #c5c5c5,
+    11px 11px 0 #ffffff,
+    12px 12px 0 #c5c5c5,
+    13px 13px 0 #ffffff,
+    14px 14px 0 #c5c5c5,
+    15px 15px 0 #ffffff,
+    16px 16px 0 #c5c5c5,
+    17px 17px 0 #ffffff,
+    18px 18px 0 #c5c5c5,
+    19px 19px 0 #ffffff,
+    20px 20px 0 #c5c5c5,
+    21px 21px 0 #ffffff,
+    22px 22px 0 #c5c5c5,
+    23px 23px 0 #ffffff,
+    24px 24px 0 #c5c5c5;
 
   z-index: 0;
 }
