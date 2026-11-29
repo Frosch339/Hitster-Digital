@@ -2132,3 +2132,53 @@ input::placeholder {
   display: none !important;
 }
 
+
+/* ECHTER 3D-KARTENSTAPEL */
+.arena-center .arena-deck {
+  position: relative;
+  width: 110px !important;
+  height: 110px !important;
+  overflow: visible !important;
+}
+
+/* Alte Pseudo-Karten deaktivieren */
+.arena-center .arena-deck::before,
+.arena-center .arena-deck::after {
+  content: none !important;
+}
+
+/* Einzelne Karten im Stapel */
+.arena-center .arena-deck-layer {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  background: #080808;
+  border: 3px solid white;
+  border-radius: 9px;
+  pointer-events: none;
+
+  transform: translateY(calc(var(--layer) * 1.5px));
+  z-index: calc(8 - var(--layer));
+}
+
+/* Oberste Karte */
+.arena-center .arena-deck > .arena-deck-card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 3px solid white;
+  border-radius: 9px;
+  overflow: hidden;
+  transform: none !important;
+  z-index: 20;
+}
+
+/* Perspektive des Stapels */
+.arena-center .arena-deck {
+  transform: perspective(700px) rotateX(48deg) rotateZ(-12deg);
+  filter: drop-shadow(0 15px 12px rgba(0,0,0,0.45));
+}
+
+
