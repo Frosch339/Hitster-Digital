@@ -2267,5 +2267,27 @@ input::placeholder {
     background-position: 100% 100%;
   }
 }
+/* UNO-Hintergrund – äußere Begrenzungen entfernen */
+
+.arena-screen,
+.arena-board {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.arena-board::before {
+  inset: -30% !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.arena-board::after {
+  inset: -30% !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
 
 
