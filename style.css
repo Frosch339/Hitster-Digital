@@ -2211,11 +2211,11 @@ input::placeholder {
 
   border-color: rgba(255, 180, 180, 0.3);
 
-   transform:
+  transform:
   translate(-50%, -50%)
-  perspective(2000px)
-  rotateX(28deg)
-  scaleY(1.08);
+  perspective(2400px)
+  rotateX(18deg)
+  scaleY(1.04);
 
   animation: arena-table-glow 7s ease-in-out infinite alternate;
 }
