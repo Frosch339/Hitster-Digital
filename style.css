@@ -2214,7 +2214,7 @@ input::placeholder {
   transform:
   translate(-50%, -50%)
   perspective(1600px)
-  rotateX(23deg);
+  rotateX(15deg);
 
   animation: arena-table-glow 7s ease-in-out infinite alternate;
 }
