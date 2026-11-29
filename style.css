@@ -2068,25 +2068,20 @@ input::placeholder {
 
 
 /* =========================================
-   3D-KARTENSTAPEL – UNO-PERSPEKTIVE
+   KARTENSTAPEL – SAUBER ÜBEREINANDER
    ========================================= */
-
-.arena-center {
-  perspective: 900px;
-}
 
 .arena-center .arena-deck {
   position: relative;
   width: 110px !important;
   height: 110px !important;
-  aspect-ratio: 1 / 1;
   overflow: visible;
-  transform-style: preserve-3d;
+
   transform: perspective(700px) rotateX(48deg) rotateZ(-12deg);
-  filter: drop-shadow(0 14px 12px rgba(0,0,0,0.4));
+  filter: drop-shadow(0 12px 10px rgba(0,0,0,0.4));
 }
 
-/* Gemeinsame Eigenschaften der Kartenlagen */
+/* Alle Karten liegen exakt übereinander */
 .arena-center .arena-deck::before,
 .arena-center .arena-deck::after,
 .arena-center .arena-deck .arena-deck-card {
@@ -2097,27 +2092,35 @@ input::placeholder {
   box-sizing: border-box;
   border: 3px solid white;
   border-radius: 9px;
-  background: #080808;
-  box-shadow: 0 3px 6px rgba(0,0,0,0.5);
 }
 
-/* Unterste Karte */
+/* Untere Karten */
 .arena-center .arena-deck::before {
   content: "";
   z-index: 1;
-  transform: translate3d(0, 20px, 0);
+  background: #080808;
 }
 
-/* Mittlere Karte */
 .arena-center .arena-deck::after {
   content: "";
   z-index: 2;
-  transform: translate3d(0, 10px, 4px);
+  background: #080808;
 }
 
-/* Oberste Karte mit Hitster-Rückseite */
+/* Oberste Karte */
 .arena-center .arena-deck .arena-deck-card {
   z-index: 3;
-  transform: translateZ(8px);
   overflow: hidden;
+}
+
+/* Anzeigen entfernen */
+.arena-center .arena-deck-count,
+.arena-center .arena-center-caption {
+  display: none !important;
+}
+
+/* Kartenanzahl und Beschriftung ausblenden */
+.arena-center .arena-deck-count,
+.arena-center .arena-center-caption {
+  display: none !important;
 }
