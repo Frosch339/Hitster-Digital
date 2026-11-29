@@ -2186,37 +2186,86 @@ input::placeholder {
    UNO-SPIELTISCH – GRÖSSER UND MEHR VON OBEN
    ========================================= */
 
+/* =========================================
+   UNO-LOOK – VOLLFLÄCHIGE SPIELFLÄCHE
+   ========================================= */
+
 .arena-board {
   z-index: 1;
+  isolation: isolate;
 }
 
+/* Die bisherige ovale Tischplatte wird zur
+   vollflächigen roten Spielfläche */
 .arena-board::before {
-  left: 50%;
-  top: 43%;
-  right: auto;
-  bottom: auto;
+  content: "";
+  position: absolute;
+  inset: -15%;
 
-  width: 90%;
-  height: 82%;
-
-  border-radius: 50%;
+  border-radius: 0;
+  border: none;
 
   background:
     radial-gradient(
-      ellipse at 50% 38%,
-      #e0444d 0%,
-      #b51f30 48%,
-      #68101c 100%
+      ellipse at 50% 45%,
+      #e94b52 0%,
+      #d52d3b 35%,
+      #a81729 68%,
+      #590b19 100%
     );
 
-  border-color: rgba(255, 180, 180, 0.3);
+  transform: none;
 
-  transform:
-  translate(-50%, -50%)
-  rotateX(8deg)
-  scaleY(1.02);
+  animation: arena-table-glow 8s ease-in-out infinite alternate;
 
-  animation: arena-table-glow 7s ease-in-out infinite alternate;
+  z-index: -1;
+}
+
+/* Räumliche Lichtbewegung */
+.arena-board::after {
+  content: "";
+  position: absolute;
+  inset: -15%;
+
+  pointer-events: none;
+
+  background:
+    radial-gradient(
+      ellipse at 25% 30%,
+      rgba(255, 120, 100, 0.25),
+      transparent 45%
+    ),
+    radial-gradient(
+      ellipse at 80% 75%,
+      rgba(80, 0, 15, 0.35),
+      transparent 50%
+    );
+
+  background-size: 180% 180%;
+
+  animation: arena-light-movement 16s ease-in-out infinite alternate;
+
+  z-index: -1;
+}
+
+@keyframes arena-table-glow {
+  0% {
+    filter: brightness(0.85) saturate(0.95);
+  }
+
+  100% {
+    filter: brightness(1.15) saturate(1.15);
+  }
+}
+
+@keyframes arena-light-movement {
+  0% {
+    background-position: 0% 0%;
+  }
+
+  100% {
+    background-position: 100% 100%;
+  }
 }
 
 /* Veränderung der Tischbeleuchtung */
