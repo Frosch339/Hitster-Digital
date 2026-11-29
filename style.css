@@ -2153,8 +2153,8 @@ input::placeholder {
   z-index: -1;
   left: 50%;
   top: 50%;
-  width: 76%;
-  height: 76%;
+  width: 84%;
+  height: 84%;
   border-radius: 50%;
 
   background:
@@ -2185,8 +2185,8 @@ input::placeholder {
   z-index: -1;
   left: 50%;
   top: 50%;
-  width: 76%;
-  height: 76%;
+  width: 84%;
+  height: 84%;
   border-radius: 50%;
   pointer-events: none;
 
