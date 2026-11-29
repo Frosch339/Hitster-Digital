@@ -2078,18 +2078,11 @@ input::placeholder {
     flex-basis: 180px;
     width: 180px;
   }
-  /* MITTLERER KARTENSTAPEL – größer */
-.arena-deck {
-  width: clamp(90px, 10vw, 130px);
-  height: auto;
-  aspect-ratio: 1 / 1;
-}
 
-@media (max-width: 900px) {
+  /* Test: mittleren Kartenstapel deutlich vergrößern */
   .arena-deck {
-    width: 82px;
+    width: 180px !important;
+    height: 180px !important;
+    aspect-ratio: 1 / 1;
   }
-  
 }
-
-
