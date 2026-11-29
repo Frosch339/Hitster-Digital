@@ -2157,13 +2157,15 @@ input::placeholder {
   height: 84%;
   border-radius: 50%;
 
-  background:
-    radial-gradient(ellipse at 45% 25%,
-      rgba(255, 210, 210, 0.38), transparent 55%),
-    linear-gradient(145deg,
-      #e85a66 0%,
-      #c52d43 48%,
-      #80172e 100%);
+ background:
+  radial-gradient(ellipse at 35% 20%,
+    rgba(255, 255, 255, 0.30),
+    transparent 48%),
+  linear-gradient(135deg,
+    rgba(255, 110, 125, 0.78),
+    rgba(190, 35, 60, 0.84) 52%,
+    rgba(105, 15, 35, 0.90)),
+  rgba(190, 35, 60, 0.65);
 
   border: 2px solid rgba(255, 220, 220, 0.38);
 
@@ -2191,10 +2193,12 @@ input::placeholder {
   pointer-events: none;
 
   background:
-    linear-gradient(115deg,
-      transparent 25%,
-      rgba(255, 255, 255, 0.16) 42%,
-      transparent 58%);
+  linear-gradient(115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.04) 35%,
+    rgba(255, 255, 255, 0.24) 48%,
+    rgba(255, 255, 255, 0.06) 58%,
+    transparent 72%);
 
   transform:
   translate(-50%, -50%)
