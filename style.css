@@ -2069,6 +2069,11 @@ input::placeholder {
    KARTENSTAPEL IN DER MITTE
    ========================================= */
 
+
+/* =========================================
+   3D-KARTENSTAPEL – UNO-PERSPEKTIVE
+   ========================================= */
+
 .arena-center .arena-deck {
   position: relative;
   width: 110px !important;
@@ -2076,34 +2081,45 @@ input::placeholder {
   aspect-ratio: auto;
   overflow: visible !important;
 
-  transform: perspective(700px) rotateX(55deg) rotateZ(45deg);
-  filter: drop-shadow(0 15px 12px rgba(0, 0, 0, 0.45));
+  /* Karte liegt flach auf dem Tisch */
+  transform:
+    perspective(900px)
+    rotateX(58deg)
+    rotateZ(45deg);
+
+  transform-origin: center center;
+
+  filter: drop-shadow(0 13px 9px rgba(0,0,0,0.5));
 }
 
-/* Keine zusätzlichen Pseudo-Karten */
+/* Keine zusätzlichen Karten über Pseudoelemente */
 .arena-center .arena-deck::before,
 .arena-center .arena-deck::after {
   content: none !important;
 }
 
-/* Kartenlagen unter der obersten Karte */
+/* Karten unter der obersten Karte */
 .arena-center .arena-deck-layer {
   position: absolute;
   inset: 0;
+
   width: 100%;
   height: 100%;
-  box-sizing: border-box;
 
-  background: transparent;
-  border: 2px solid #e5e5e5;
+  box-sizing: border-box;
+  border: 2px solid #d5d5d5;
   border-radius: 9px;
+
+  background: #e8e8e8;
 
   pointer-events: none;
 
-  transform: translate(
-    calc(var(--layer) * 1px),
-    calc((var(--layer) + 1) * 2px)
-  );
+  /* Räumlicher Versatz */
+  transform:
+    translate(
+      calc(var(--layer) * 2px),
+      calc(var(--layer) * 2px)
+    );
 
   z-index: calc(10 - var(--layer));
 }
@@ -2112,19 +2128,23 @@ input::placeholder {
 .arena-center .arena-deck > .arena-deck-card {
   position: absolute;
   inset: 0;
+
   width: 100%;
   height: 100%;
+
   box-sizing: border-box;
 
   border: 3px solid white;
   border-radius: 9px;
+
   overflow: hidden;
 
   transform: none !important;
+
   z-index: 20;
 }
 
-/* Zähler und Beschriftung ausblenden */
+/* Stapelbeschriftung ausblenden */
 .arena-center .arena-deck-count,
 .arena-center .arena-center-caption {
   display: none !important;
