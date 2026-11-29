@@ -2076,7 +2076,7 @@ input::placeholder {
   aspect-ratio: auto;
   overflow: visible !important;
 
-  transform: perspective(700px) rotateX(48deg) rotateZ(-12deg);
+  transform: perspective(700px) rotateX(55deg) rotateZ(45deg);
   filter: drop-shadow(0 15px 12px rgba(0, 0, 0, 0.45));
 }
 
