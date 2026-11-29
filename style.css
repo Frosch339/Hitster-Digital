@@ -2152,11 +2152,10 @@ input::placeholder {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  background: #080808;
-  border: 3px solid white;
+  background: #171717;
+  border: 2px solid #777;
   border-radius: 9px;
   pointer-events: none;
-
   transform: translateY(calc(var(--layer) * 1.5px));
   z-index: calc(8 - var(--layer));
 }
