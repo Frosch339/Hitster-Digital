@@ -2196,8 +2196,8 @@ input::placeholder {
   right: auto;
   bottom: auto;
 
-  width: 88%;
-  height: 88%;
+  width: 90%;
+  height: 82%;
 
   border-radius: 50%;
 
@@ -2211,10 +2211,11 @@ input::placeholder {
 
   border-color: rgba(255, 180, 180, 0.3);
 
-  transform:
+   transform:
   translate(-50%, -50%)
-  perspective(1600px)
-  rotateX(15deg);
+  perspective(2000px)
+  rotateX(28deg)
+  scaleY(1.08);
 
   animation: arena-table-glow 7s ease-in-out infinite alternate;
 }
