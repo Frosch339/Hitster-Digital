@@ -45,7 +45,7 @@ window.init3DBoard = function (container) {
 
   const width = 11;
   const height = 7;
-  const radius = 0.7;
+  const radius = 3.2;
 
   boardShape.moveTo(-width / 2 + radius, -height / 2);
   boardShape.lineTo(width / 2 - radius, -height / 2);
@@ -89,7 +89,8 @@ window.init3DBoard = function (container) {
   scene.add(board);
 
   // Innere Spielfläche
-  const surfaceGeometry = new THREE.PlaneGeometry(10.7, 6.7);
+  const surfaceGeometry = new THREE.CircleGeometry(1, 96);
+  surface.scale.set(5.35, 3.35, 1);
   const surfaceMaterial = new THREE.MeshStandardMaterial({
     color: "#bd2945",
     roughness: 0.85
