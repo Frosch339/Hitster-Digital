@@ -65,7 +65,6 @@ window.init3DBoard = function (container) {
   const colors = new Float32Array(fPos.count * 3);
   const facetMeta = [];
 
-  // Etwas wärmere, gedämmtere Mitte für mehr Tiefe
   const colorCenter = new THREE.Color("#f59b14");
   const colorMid = new THREE.Color("#de320b");
   const colorEdge = new THREE.Color("#780815");
@@ -108,8 +107,8 @@ window.init3DBoard = function (container) {
 
   // 3. GEDÄMMTER ZENTRALER GOLD-GLOW
   const centerGlowTex = createRadialTexture(
-    "rgba(255, 225, 140, 0.42)",
-    "rgba(255, 145, 25, 0.18)",
+    "rgba(255, 225, 140, 0.38)",
+    "rgba(255, 145, 25, 0.16)",
     "rgba(255, 90, 0, 0)"
   );
   const centerGlow = new THREE.Mesh(
@@ -125,7 +124,7 @@ window.init3DBoard = function (container) {
   centerGlow.position.y = 0.05;
   scene.add(centerGlow);
 
-  // 4. ROTIERENDER RICHTUNGSRING
+  // 4. ROTIERENDER RICHTUNGSRING MIT ZWEI PFEILEN
   function createDirectionRingTexture() {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -136,14 +135,6 @@ window.init3DBoard = function (container) {
     const radius = 365;
 
     ctx.clearRect(0, 0, 1024, 1024);
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius + 38, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(255, 240, 195, 0.22)";
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.restore();
 
     for (let i = 0; i < 2; i++) {
       ctx.save();
@@ -162,7 +153,7 @@ window.init3DBoard = function (container) {
 
         ctx.beginPath();
         ctx.arc(0, 0, radius, a1, a2 + 0.015);
-        ctx.strokeStyle = `rgba(255, 248, 220, ${0.04 + t1 * 0.60})`;
+        ctx.strokeStyle = `rgba(255, 248, 220, ${0.04 + t1 * 0.62})`;
         ctx.lineWidth = 26;
         ctx.lineCap = "butt";
         ctx.stroke();
@@ -176,7 +167,7 @@ window.init3DBoard = function (container) {
 
       ctx.shadowColor = "rgba(255, 220, 120, 0.85)";
       ctx.shadowBlur = 16;
-      ctx.fillStyle = "rgba(255, 250, 230, 0.82)";
+      ctx.fillStyle = "rgba(255, 250, 230, 0.85)";
       ctx.beginPath();
       ctx.moveTo(34, 0);
       ctx.lineTo(-18, -32);
@@ -210,6 +201,23 @@ window.init3DBoard = function (container) {
   );
   ringMesh.rotation.x = -Math.PI / 2;
   ringGroup.add(ringMesh);
+
+  // Feiner, pulsierender Außenkreis direkt um die Pfeile (ohne Rauch-Effekt)
+  const outerCirclePts = [];
+  const segs = 160;
+  for (let i = 0; i <= segs; i++) {
+    const theta = (i / segs) * Math.PI * 2;
+    outerCirclePts.push(new THREE.Vector3(Math.cos(theta) * 3.85, 0.01, Math.sin(theta) * 3.85));
+  }
+  const outerCircleGeo = new THREE.BufferGeometry().setFromPoints(outerCirclePts);
+  const outerCircleMat = new THREE.LineBasicMaterial({
+    color: "#fff2cc",
+    transparent: true,
+    opacity: 0.25,
+    blending: THREE.AdditiveBlending
+  });
+  const outerCircleLine = new THREE.Line(outerCircleGeo, outerCircleMat);
+  ringGroup.add(outerCircleLine);
 
   let turnDirection = -1;
   window.setBoardDirection = function (clockwise = true) {
@@ -284,121 +292,38 @@ window.init3DBoard = function (container) {
     });
   }
 
-  // 7. ORGANISCHER, PULSIERENDER TISCH-LICHTSAUM (ohne feste Kante)
-  function createSoftBoardHaloTexture() {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 1024;
-    const ctx = canvas.getContext("2d");
-    const cx = 512;
-    const cy = 512;
+  // 7. ANIMATION LOOP
+  const clock = new THREE.Clock();
+  let lastAutoSwitch = 0;
+  let currentAutoPlayer = 0;
 
-    // Weicher radialer Lichtsaum, der den ovalen Spielbereich ohne harte Linie einrahmt
-    const grad = ctx.createRadialGradient(cx, cy, 240, cx, cy, 495);
-    grad.addColorStop(0.0, "rgba(255, 220, 140, 0.0)");
-    grad.addColorStop(0.55, "rgba(255, 180, 75, 0.06)");
-    grad.addColorStop(0.76, "rgba(255, 225, 160, 0.24)"); // Weicher Lichtsaum als "Tischrand"
-    grad.addColorStop(0.84, "rgba(255, 150, 50, 0.14)");
-    grad.addColorStop(1.0, "rgba(255, 90, 20, 0.0)");
+  function animate() {
+    requestAnimationFrame(animate);
+    const delta = clock.getDelta();
+    const time = clock.getElapsedTime();
 
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1024, 1024);
+    // Richtungsring drehen
+    ringMesh.rotation.z += turnDirection * delta * 0.42;
 
-    // Ein zweiter, hauchzarter, diffuser Schimmer-Ring für leichte Tiefenwirkung
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, 405, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(255, 240, 200, 0.12)";
-    ctx.lineWidth = 18;
-    ctx.filter = "blur(10px)";
-    ctx.stroke();
-    ctx.restore();
+    // Feinen Außenkreis um die Pfeile sanft pulsieren lassen
+    const circlePulse = 1 + Math.sin(time * 2.0) * 0.015;
+    outerCircleLine.scale.set(circlePulse, 1, circlePulse);
+    outerCircleMat.opacity = 0.18 + Math.sin(time * 2.0) * 0.09;
 
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
+    // Gedämmten zentralen Gold-Glow sanft pulsieren lassen
+    const pulse = 1 + Math.sin(time * 2.0) * 0.035;
+    centerGlow.scale.set(pulse, pulse, 1);
 
-  const boardHaloMat = new THREE.MeshBasicMaterial({
-    map: createSoftBoardHaloTexture(),
-    transparent: true,
-    opacity: 0.85,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false
-  });
+    // Low-Poly Dreiecke schimmern lassen
+    const colorAttr = facetGeo.attributes.color;
+    const tempColor = new THREE.Color();
+    for (let i = 0; i < facetMeta.length; i++) {
+      const meta = facetMeta[i];
+      const shimmer = Math.sin(time * meta.speed + meta.phase) * 0.035;
+      tempColor.copy(meta.baseColor).offsetHSL(0, 0, shimmer);
 
-  const boardHaloMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(16.2, 11.2),
-    boardHaloMat
-  );
-boardHaloMesh.rotation.x = -Math.PI / 2;
-boardHaloMesh.position.y = 0.11;
-scene.add(boardHaloMesh);
-// Hauchzarte, kantenlose Glas-Spiegelung darüber
-function createSoftGlassReflectionTexture() {
-const canvas = document.createElement("canvas");
-canvas.width = 512;
-canvas.height = 512;
-const ctx = canvas.getContext("2d");
-// Weich auslaufende Vignette, damit die Spiegelung keine Kante hat
-const maskGrad = ctx.createRadialGradient(256, 256, 80, 256, 256, 245);
-maskGrad.addColorStop(0, "rgba(255,255,255,1)");
-maskGrad.addColorStop(1, "rgba(255,255,255,0)");
-const streakGrad = ctx.createLinearGradient(0, 0, 512, 512);
-streakGrad.addColorStop(0.0, "rgba(255, 255, 255, 0.0)");
-streakGrad.addColorStop(0.22, "rgba(255, 255, 255, 0.0)");
-streakGrad.addColorStop(0.28, "rgba(255, 250, 235, 0.09)");
-streakGrad.addColorStop(0.34, "rgba(255, 255, 255, 0.0)");
-streakGrad.addColorStop(0.40, "rgba(255, 250, 235, 0.04)");
-streakGrad.addColorStop(0.45, "rgba(255, 255, 255, 0.0)");
-streakGrad.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
-ctx.fillStyle = streakGrad;
-ctx.fillRect(0, 0, 512, 512);
-ctx.globalCompositeOperation = "destination-in";
-ctx.fillStyle = maskGrad;
-ctx.fillRect(0, 0, 512, 512);
-const tex = new THREE.CanvasTexture(canvas);
-tex.colorSpace = THREE.SRGBColorSpace;
-return tex;
-}
-const glassSheenMesh = new THREE.Mesh(
-new THREE.PlaneGeometry(14.5, 10.0),
-new THREE.MeshBasicMaterial({
-map: createSoftGlassReflectionTexture(),
-transparent: true,
-blending: THREE.AdditiveBlending,
-depthWrite: false
-})
-);
-glassSheenMesh.rotation.x = -Math.PI / 2;
-glassSheenMesh.position.y = 0.13;
-scene.add(glassSheenMesh);
-// 8. ANIMATION LOOP
-const clock = new THREE.Clock();
-let lastAutoSwitch = 0;
-let currentAutoPlayer = 0;
-function animate() {
-requestAnimationFrame(animate);
-const delta = clock.getDelta();
-const time = clock.getElapsedTime();
-// Richtungsring drehen
-ringMesh.rotation.z += turnDirection * delta * 0.42;
-// Gedämmten zentralen Gold-Glow sanft pulsieren lassen
-const pulse = 1 + Math.sin(time * 2.0) * 0.035;
-centerGlow.scale.set(pulse, pulse, 1);
-// Organisches Pulsieren & Atmen des Tisch-Lichtsaums
-const haloPulse = 1 + Math.sin(time * 1.6) * 0.025;
-boardHaloMesh.scale.set(haloPulse, haloPulse, 1);
-boardHaloMat.opacity = 0.75 + Math.sin(time * 1.6) * 0.18;
-// Low-Poly Dreiecke schimmern lassen
-const colorAttr = facetGeo.attributes.color;
-const tempColor = new THREE.Color();
-for (let i = 0; i < facetMeta.length; i++) {
-const meta = facetMeta[i];
-const shimmer = Math.sin(time * meta.speed + meta.phase) * 0.035;
-tempColor.copy(meta.baseColor).offsetHSL(0, 0, shimmer);
-const idx = i * 3;
-colorAttr.setXYZ(idx, tempColor.r, tempColor.g, tempColor.b);
+      const idx = i * 3;
+      colorAttr.setXYZ(idx, tempColor.r, tempColor.g, tempColor.b);
 colorAttr.setXYZ(idx + 1, tempColor.r, tempColor.g, tempColor.b);
 colorAttr.setXYZ(idx + 2, tempColor.r, tempColor.g, tempColor.b);
 }
