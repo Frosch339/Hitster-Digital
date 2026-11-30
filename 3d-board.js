@@ -8,7 +8,7 @@ window.init3DBoard = function (container) {
   scene.background = new THREE.Color("#7a0c18");
   scene.fog = new THREE.FogExp2("#7a0c18", 0.022);
 
-  // Kamera (dein Blickwinkel bleibt erhalten)
+  // Kamera
   const camera = new THREE.PerspectiveCamera(
     38,
     container.clientWidth / container.clientHeight,
@@ -26,19 +26,19 @@ window.init3DBoard = function (container) {
   renderer.toneMappingExposure = 1.1;
   container.appendChild(renderer.domElement);
 
-  // LICHTER FÜR DAS GLAS-SPIELBRETT (für Glanzpunkte & Kantenreflexe)
-  const hemiLight = new THREE.HemisphereLight("#fff5e6", "#4a060e", 1.4);
+  // Lichter für scharfe Glas-Spiegelungen
+  const hemiLight = new THREE.HemisphereLight("#fff5e6", "#4a060e", 1.2);
   scene.add(hemiLight);
 
-  const specLight1 = new THREE.DirectionalLight("#ffffff", 2.8);
-  specLight1.position.set(-6, 12, 7);
+  const specLight1 = new THREE.DirectionalLight("#ffffff", 3.5);
+  specLight1.position.set(-7, 14, 8);
   scene.add(specLight1);
 
-  const specLight2 = new THREE.PointLight("#ffd27d", 18, 25);
-  specLight2.position.set(0, 4, 0);
+  const specLight2 = new THREE.PointLight("#ffd27d", 15, 25);
+  specLight2.position.set(0, 5, 0);
   scene.add(specLight2);
 
-  // 1. HELFER: Weiche Radial-Textur für Licht-Glows & Bokeh-Partikel
+  // 1. HELFER: Weiche Radial-Textur
   function createRadialTexture(innerColor, midColor, outerColor) {
     const canvas = document.createElement("canvas");
     canvas.width = 256;
@@ -55,7 +55,7 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // 2. UNTERGRUND: Low-Poly Facetten-Boden mit Gold-Orange-Rot-Verlauf
+  // 2. UNTERGRUND: Low-Poly Facetten-Boden
   const planeGeo = new THREE.PlaneGeometry(46, 36, 24, 18);
   planeGeo.rotateX(-Math.PI / 2);
 
@@ -117,10 +117,10 @@ window.init3DBoard = function (container) {
   );
   scene.add(boardMesh);
 
-  // 3. ZENTRALER GOLD-GLOW (unter dem Glas)
+  // 3. ZENTRALER GOLD-GLOW
   const centerGlowTex = createRadialTexture(
-    "rgba(255, 245, 180, 0.75)",
-    "rgba(255, 165, 30, 0.30)",
+    "rgba(255, 245, 180, 0.78)",
+    "rgba(255, 165, 30, 0.32)",
     "rgba(255, 100, 0, 0)"
   );
   const centerGlow = new THREE.Mesh(
@@ -136,7 +136,7 @@ window.init3DBoard = function (container) {
   centerGlow.position.y = 0.05;
   scene.add(centerGlow);
 
-  // 4. ROTIERENDER RICHTUNGSRING MIT ZWEI PFEILEN (liegt UNTER dem Glas)
+  // 4. ROTIERENDER RICHTUNGSRING
   function createDirectionRingTexture() {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -295,7 +295,7 @@ window.init3DBoard = function (container) {
     });
   }
 
-  // 7. DAS GLAS-SPIELBRETT IN DER MITTE (liegt ÜBER den Animationen)
+  // 7. KRISTALLKLARES GLAS-SPIELBRETT (ohne milchigen Schleier)
   const glassGroup = new THREE.Group();
   glassGroup.position.y = 0.16;
   scene.add(glassGroup);
@@ -303,31 +303,31 @@ window.init3DBoard = function (container) {
   const radiusX = 6.6;
   const radiusZ = 4.4;
 
-  // 7a. Ovale 3D-Glasscheibe mit Fase (Bevel)
+  // 7a. Ultraklare 3D-Glasscheibe
   const glassShape = new THREE.Shape();
   glassShape.absellipse(0, 0, radiusX, radiusZ, 0, Math.PI * 2, false, 0);
 
   const glassGeo = new THREE.ExtrudeGeometry(glassShape, {
     depth: 0.12,
     bevelEnabled: true,
-    bevelSegments: 6,
+    bevelSegments: 8,
     steps: 1,
-    bevelSize: 0.1,
-    bevelThickness: 0.06,
-    curveSegments: 96
+    bevelSize: 0.09,
+    bevelThickness: 0.05,
+    curveSegments: 128
   });
   glassGeo.rotateX(-Math.PI / 2);
 
   const glassMaterial = new THREE.MeshPhysicalMaterial({
-    color: "#ffecd6",
+    color: "#ffffff",
     transparent: true,
-    opacity: 0.22,
-    roughness: 0.12,
-    metalness: 0.05,
+    opacity: 0.04,             // Fast komplett klar, kein Milch-Effekt
+    roughness: 0.02,           // Spiegelglatt
+    metalness: 0.0,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
-    ior: 1.5,
-    reflectivity: 0.9,
+    clearcoatRoughness: 0.02,
+    ior: 1.52,
+    reflectivity: 1.0,
     depthWrite: false
   });
 
@@ -335,68 +335,53 @@ window.init3DBoard = function (container) {
   glassMesh.renderOrder = 10;
   glassGroup.add(glassMesh);
 
-// 7b. Lichtbrechende Glaskante (leuchtender ovaler Rand)
-const rimPoints = [];
-const rimSegments = 128;
-for (let i = 0; i <= rimSegments; i++) {
-const theta = (i / rimSegments) * Math.PI * 2;
-rimPoints.push(
-new THREE.Vector3(
-Math.cos(theta) * (radiusX + 0.06),
-0.15,
-Math.sin(theta) * (radiusZ + 0.06)
-)
-);
+  // 7b. Geschliffene Glas-Lichtkante (Doppel-Kontur für Glasstärke)
+  function createOvalRim(rx, rz, yPos, colorHex, opacity) {
+    const pts = [];
+    const segs = 160;
+for (let i = 0; i <= segs; i++) {
+const theta = (i / segs) * Math.PI * 2;
+pts.push(new THREE.Vector3(Math.cos(theta) * rx, yPos, Math.sin(theta) * rz));
 }
-const rimGeo = new THREE.BufferGeometry().setFromPoints(rimPoints);
-const rimMat = new THREE.LineBasicMaterial({
-color: "#fff4d6",
+const geo = new THREE.BufferGeometry().setFromPoints(pts);
+const mat = new THREE.LineBasicMaterial({
+color: colorHex,
 transparent: true,
-opacity: 0.65,
+opacity: opacity,
 blending: THREE.AdditiveBlending
 });
-const glassRim = new THREE.Line(rimGeo, rimMat);
-glassRim.renderOrder = 11;
-glassGroup.add(glassRim);
-// Zweiter weicher Licht-Saum direkt unter der Glaskante
-const innerRimPoints = [];
-for (let i = 0; i <= rimSegments; i++) {
-const theta = (i / rimSegments) * Math.PI * 2;
-innerRimPoints.push(
-new THREE.Vector3(
-Math.cos(theta) * (radiusX - 0.12),
-0.17,
-Math.sin(theta) * (radiusZ - 0.12)
-)
-);
+const line = new THREE.Line(geo, mat);
+line.renderOrder = 11;
+return line;
 }
-const innerRimGeo = new THREE.BufferGeometry().setFromPoints(innerRimPoints);
-const innerRimMat = new THREE.LineBasicMaterial({
-color: "#ffbe55",
-transparent: true,
-opacity: 0.4,
-blending: THREE.AdditiveBlending
-});
-const innerGlassRim = new THREE.Line(innerRimGeo, innerRimMat);
-innerGlassRim.renderOrder = 11;
-glassGroup.add(innerGlassRim);
-// 7c. Dezenter Lichtreflex auf der Glasoberfläche
-function createGlassSheenTexture() {
+// Obere scharfe Glaskante
+const topRim = createOvalRim(radiusX, radiusZ, 0.17, "#ffffff", 0.72);
+glassGroup.add(topRim);
+// Äußere untere Brechungskante
+const bottomRim = createOvalRim(radiusX + 0.09, radiusZ + 0.09, 0.05, "#ffe4a8", 0.45);
+glassGroup.add(bottomRim);
+// 7c. Scharfe diagonale Glas-Reflexstreifen (statt flächigem Nebel)
+function createSharpGlassReflectionTexture() {
 const canvas = document.createElement("canvas");
 canvas.width = 512;
 canvas.height = 512;
 const ctx = canvas.getContext("2d");
-// Diagonaler Soft-Glanz
-const grad = ctx.createLinearGradient(0, 0, 512, 512);
-grad.addColorStop(0.0, "rgba(255, 255, 255, 0.28)");
-grad.addColorStop(0.35, "rgba(255, 250, 235, 0.08)");
-grad.addColorStop(0.55, "rgba(255, 255, 255, 0.0)");
-grad.addColorStop(0.85, "rgba(255, 235, 190, 0.05)");
-grad.addColorStop(1.0, "rgba(255, 255, 255, 0.18)");
-ctx.fillStyle = grad;
+ctx.save();
 ctx.beginPath();
-ctx.ellipse(256, 256, 250, 250, 0, 0, Math.PI * 2);
-ctx.fill();
+ctx.ellipse(256, 256, 252, 252, 0, 0, Math.PI * 2);
+ctx.clip();
+// Zwei scharfe, schmale Lichtspiegelungen quer über das Glas
+const grad = ctx.createLinearGradient(0, 0, 512, 512);
+grad.addColorStop(0.0, "rgba(255, 255, 255, 0.0)");
+grad.addColorStop(0.18, "rgba(255, 255, 255, 0.0)");
+grad.addColorStop(0.24, "rgba(255, 255, 255, 0.16)");
+grad.addColorStop(0.28, "rgba(255, 255, 255, 0.0)");
+grad.addColorStop(0.32, "rgba(255, 255, 255, 0.08)");
+grad.addColorStop(0.35, "rgba(255, 255, 255, 0.0)");
+grad.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, 512, 512);
+ctx.restore();
 const tex = new THREE.CanvasTexture(canvas);
 tex.colorSpace = THREE.SRGBColorSpace;
 return tex;
@@ -404,14 +389,14 @@ return tex;
 const sheenMesh = new THREE.Mesh(
 new THREE.PlaneGeometry(radiusX * 2, radiusZ * 2),
 new THREE.MeshBasicMaterial({
-map: createGlassSheenTexture(),
+map: createSharpGlassReflectionTexture(),
 transparent: true,
 blending: THREE.AdditiveBlending,
 depthWrite: false
 })
 );
 sheenMesh.rotation.x = -Math.PI / 2;
-sheenMesh.position.y = 0.19;
+sheenMesh.position.y = 0.175;
 sheenMesh.renderOrder = 12;
 glassGroup.add(sheenMesh);
 // 8. ANIMATION LOOP
@@ -422,13 +407,13 @@ function animate() {
 requestAnimationFrame(animate);
 const delta = clock.getDelta();
 const time = clock.getElapsedTime();
-// Richtungsring drehen (unter dem Glas)
+// Richtungsring drehen
 ringMesh.rotation.z += turnDirection * delta * 0.42;
 // Zentralen Gold-Glow pulsieren lassen
 const pulse = 1 + Math.sin(time * 2.2) * 0.04;
 centerGlow.scale.set(pulse, pulse, 1);
-// Glaskante subtil mit dem Licht atmen lassen
-rimMat.opacity = 0.55 + Math.sin(time * 2.2) * 0.12;
+// Glaskante subtil schimmern lassen
+topRim.material.opacity = 0.65 + Math.sin(time * 2.2) * 0.12;
 // Low-Poly Dreiecke schimmern lassen
 const colorAttr = facetGeo.attributes.color;
 const tempColor = new THREE.Color();
