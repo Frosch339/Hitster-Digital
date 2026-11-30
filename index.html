@@ -8,6 +8,16 @@
   <title>Hitster Digital</title>
 
   <link rel="stylesheet" href="style.css?v=3">
+
+   <!-- Three.js – 3D-Spielwelt -->
+  <script type="importmap">
+  {
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+  }
+  }
+  </script>
+  
 </head>
 
 <body>
@@ -36,18 +46,12 @@
   <!-- Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <!-- QR-Code -->
+   <!-- QR-Code -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
   <!-- Three.js – 3D-Spielwelt -->
-  <script type="importmap">
-  {
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
-  }
-  }
-  </script>
-  
+  <script type="module" src="3d-board.js"></script>
+
   <!-- Eigener Spielcode -->
   <script src="songs.js"></script>
   <script src="app.js?v=3"></script>
