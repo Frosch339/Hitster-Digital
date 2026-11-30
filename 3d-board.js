@@ -5,8 +5,8 @@ window.init3DBoard = function (container) {
   container.innerHTML = "";
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#7a0c18");
-  scene.fog = new THREE.FogExp2("#7a0c18", 0.022);
+  scene.background = new THREE.Color("#730914");
+  scene.fog = new THREE.FogExp2("#730914", 0.02);
 
   // Kamera
   const camera = new THREE.PerspectiveCamera(
@@ -34,7 +34,7 @@ window.init3DBoard = function (container) {
     const ctx = canvas.getContext("2d");
     const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
     grad.addColorStop(0, innerColor);
-    grad.addColorStop(0.45, midColor);
+    grad.addColorStop(0.55, midColor);
     grad.addColorStop(1, outerColor);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 256);
@@ -43,8 +43,8 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // 2. UNTERGRUND: Low-Poly Facetten-Boden
-  const planeGeo = new THREE.PlaneGeometry(46, 36, 24, 18);
+  // 2. UNTERGRUND: Deutliche Low-Poly Kristall-Facetten (wie im Video)
+  const planeGeo = new THREE.PlaneGeometry(46, 36, 22, 16);
   planeGeo.rotateX(-Math.PI / 2);
 
   const posAttr = planeGeo.attributes.position;
@@ -52,8 +52,8 @@ window.init3DBoard = function (container) {
     const x = posAttr.getX(i);
     const z = posAttr.getZ(i);
     if (Math.abs(x) < 21 && Math.abs(z) < 16) {
-      posAttr.setX(i, x + (Math.random() - 0.5) * 1.1);
-      posAttr.setZ(i, z + (Math.random() - 0.5) * 1.1);
+      posAttr.setX(i, x + (Math.random() - 0.5) * 1.3);
+      posAttr.setZ(i, z + (Math.random() - 0.5) * 1.3);
       posAttr.setY(i, (Math.random() - 0.5) * 0.08);
     }
   }
@@ -65,30 +65,32 @@ window.init3DBoard = function (container) {
   const colors = new Float32Array(fPos.count * 3);
   const facetMeta = [];
 
-  const colorCenter = new THREE.Color("#f59b14");
-  const colorMid = new THREE.Color("#de320b");
-  const colorEdge = new THREE.Color("#780815");
+  const colorCenter = new THREE.Color("#ff9d14"); // Warmes Bernstein-Gold in der Tischmitte
+  const colorMid = new THREE.Color("#d9260b");    // Kräftiges UNO-Rot
+  const colorEdge = new THREE.Color("#6e0713");   // Dunkles Karmesinrot außen
 
   for (let i = 0; i < fPos.count; i += 3) {
     const cx = (fPos.getX(i) + fPos.getX(i + 1) + fPos.getX(i + 2)) / 3;
     const cz = (fPos.getZ(i) + fPos.getZ(i + 1) + fPos.getZ(i + 2)) / 3;
-    const dist = Math.sqrt(cx * cx + (cz * 1.25) * (cz * 1.25));
+    // Ovale Distanz für den Tischbereich
+    const dist = Math.sqrt((cx * 0.85) * (cx * 0.85) + (cz * 1.2) * (cz * 1.2));
 
     const baseColor = new THREE.Color();
-    if (dist < 6.2) {
-      baseColor.lerpColors(colorCenter, colorMid, dist / 6.2);
+    if (dist < 5.8) {
+      baseColor.lerpColors(colorCenter, colorMid, Math.pow(dist / 5.8, 1.3));
     } else {
-      const t = Math.min((dist - 6.2) / 11.5, 1);
+      const t = Math.min((dist - 5.8) / 10.5, 1);
       baseColor.lerpColors(colorMid, colorEdge, t);
     }
 
-    const shadeOffset = (Math.random() - 0.5) * 0.14;
+    // Etwas stärkerer Kontrast zwischen den einzelnen Dreiecken für den echten UNO-Look
+    const shadeOffset = (Math.random() - 0.5) * 0.18;
     baseColor.offsetHSL(0, 0, shadeOffset);
 
     facetMeta.push({
       baseColor: baseColor.clone(),
       phase: Math.random() * Math.PI * 2,
-      speed: 0.6 + Math.random() * 1.2
+      speed: 0.7 + Math.random() * 1.3
     });
 
     for (let v = 0; v < 3; v++) {
@@ -105,100 +107,115 @@ window.init3DBoard = function (container) {
   );
   scene.add(boardMesh);
 
-  // 3. GEDÄMMTER ZENTRALER GOLD-GLOW
-  const centerGlowTex = createRadialTexture(
-    "rgba(255, 225, 140, 0.38)",
-    "rgba(255, 145, 25, 0.16)",
-    "rgba(255, 90, 0, 0)"
-  );
-  const centerGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(11.5, 9.2),
+  // 3. DER OVALE "GLASTISCH"-LICHTKEGEL IN DER MITTE (klarer als der Außenbereich)
+  function createTableSpotlightTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext("2d");
+
+    // Weicher, aber erkennbarer ovaler Tischbereich (wie ein Decken-Spotlight auf Glas)
+    const grad = ctx.createRadialGradient(256, 256, 30, 256, 256, 245);
+    grad.addColorStop(0.0, "rgba(255, 210, 110, 0.34)");
+    grad.addColorStop(0.68, "rgba(255, 145, 45, 0.18)");
+    grad.addColorStop(0.84, "rgba(255, 175, 85, 0.12)"); // Sanfter Übergang am Tischrand
+    grad.addColorStop(1.0, "rgba(255, 100, 20, 0.0)");
+
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  const tableLightMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(14.8, 10.6),
     new THREE.MeshBasicMaterial({
-      map: centerGlowTex,
+      map: createTableSpotlightTexture(),
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     })
   );
-  centerGlow.rotation.x = -Math.PI / 2;
-  centerGlow.position.y = 0.05;
-  scene.add(centerGlow);
+  tableLightMesh.rotation.x = -Math.PI / 2;
+  tableLightMesh.position.y = 0.05;
+  scene.add(tableLightMesh);
 
-  // 4. SCHALLPLATTEN-LICHTWELLEN IM ÄUSSEREN BEREICH (konzentrische, weiche Leuchtringe)
-  const vinylCanvas = document.createElement("canvas");
-  vinylCanvas.width = 512;
-  vinylCanvas.height = 512;
-  const vinylCtx = vinylCanvas.getContext("2d");
-  const vinylImgData = vinylCtx.createImageData(512, 512);
-  const vinylTex = new THREE.CanvasTexture(vinylCanvas);
-  vinylTex.colorSpace = THREE.SRGBColorSpace;
+  // 4. SCHALLPLATTEN-LICHTSICHELN IM ÄUSSEREN BEREICH (kreisende Lichtbögen)
+  function createVinylSweepTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 1024;
+    const ctx = canvas.getContext("2d");
+    const cx = 512;
+    const cy = 512;
 
-  // Vorberechnete Abstands-Matrix für flüssige 60-FPS-Wellenanimation
-  const distGrid = new Float32Array(512 * 512);
-  const maskGrid = new Float32Array(512 * 512);
-  for (let y = 0; y < 512; y++) {
-    for (let x = 0; x < 512; x++) {
-      const dx = (x - 256) / 256;
-      const dy = (y - 256) / 256;
-      const r = Math.sqrt(dx * dx + dy * dy);
-      const idx = y * 512 + x;
-      distGrid[idx] = r;
+    ctx.clearRect(0, 0, 1024, 1024);
 
-      // Sanftes Einblenden ab dem Rand der Mitte (r = 0.36) und Ausblenden nach außen (r = 0.98)
-      if (r > 0.34 && r < 0.98) {
-        const fadeIn = Math.min((r - 0.34) / 0.16, 1);
-        const fadeOut = 1 - Math.max((r - 0.65) / 0.33, 0);
-        // Glatte S-Kurve (Smoothstep)
-        const sIn = fadeIn * fadeIn * (3 - 2 * fadeIn);
-        const sOut = fadeOut * fadeOut * (3 - 2 * fadeOut);
-        maskGrid[idx] = sIn * sOut;
-      } else {
-        maskGrid[idx] = 0;
+    // Mehrere unterschiedlich große, gebogene Licht-Sicheln (wie Lichtreflexe auf einer Schallplatte)
+    const arcs = [
+      { radius: 290, width: 26, start: 0.1, end: 1.35, alpha: 0.16 },
+      { radius: 335, width: 14, start: 0.4, end: 1.7, alpha: 0.22 },
+      { radius: 375, width: 32, start: 3.2, end: 4.6, alpha: 0.15 },
+      { radius: 415, width: 12, start: 3.5, end: 4.9, alpha: 0.20 },
+      { radius: 445, width: 22, start: 1.8, end: 2.8, alpha: 0.12 },
+      { radius: 315, width: 10, start: 4.9, end: 5.9, alpha: 0.14 }
+    ];
+
+    arcs.forEach((arc) => {
+      const steps = 40;
+      for (let s = 0; s < steps; s++) {
+        const t = s / steps;
+        // An beiden Enden sanft ein- und ausblenden (Sinus-Kurve)
+        const fade = Math.sin(t * Math.PI);
+        const a1 = arc.start + (arc.end - arc.start) * t;
+        const a2 = arc.start + (arc.end - arc.start) * ((s + 1) / steps);
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, arc.radius, a1, a2 + 0.01);
+        ctx.strokeStyle = `rgba(255, 215, 145, ${fade * arc.alpha})`;
+        ctx.lineWidth = arc.width;
+        ctx.lineCap = "round";
+        ctx.stroke();
       }
-    }
+    });
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
 
-  function updateVinylGrooves(time) {
-    const data = vinylImgData.data;
-    for (let i = 0; i < distGrid.length; i++) {
-      const mask = maskGrid[i];
-      const p = i * 4;
-      if (mask <= 0.001) {
-        data[p + 3] = 0;
-        continue;
-      }
+  const sweepTex = createVinylSweepTexture();
 
-      const r = distGrid[i];
-      // Konzentrische Schallplatten-Rillen, die sanft nach außen pulsieren
-      const wave1 = Math.sin(r * 78.0 - time * 2.4) * 0.5 + 0.5;
-      // Zweite, breitere Lichtwelle für organisches Pulsieren
-      const wave2 = Math.sin(r * 22.0 - time * 1.4) * 0.5 + 0.5;
-
-      // Weiche Lichtkämme statt harter Striche (Potenz sorgt für sanftes Leuchten)
-      const grooveGlow = Math.pow(wave1, 2.2) * (0.45 + 0.55 * wave2);
-      const alpha = grooveGlow * mask * 52; // Dezente, edle Leuchtkraft
-
-      data[p] = 255;     // R (warmes Gold-Weiß)
-      data[p + 1] = 215; // G
-      data[p + 2] = 145; // B
-      data[p + 3] = alpha;
-    }
-    vinylCtx.putImageData(vinylImgData, 0, 0);
-    vinylTex.needsUpdate = true;
-  }
-
-  const vinylGroovesMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(23.5, 17.5),
+  // Zwei gegenläufig/unterschiedlich schnell rotierende Ebenen für lebendige Lichtbrechung
+  const sweepLayer1 = new THREE.Mesh(
+    new THREE.PlaneGeometry(21.5, 15.8),
     new THREE.MeshBasicMaterial({
-      map: vinylTex,
+      map: sweepTex,
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     })
   );
-  vinylGroovesMesh.rotation.x = -Math.PI / 2;
-  vinylGroovesMesh.position.y = 0.065;
-  scene.add(vinylGroovesMesh);
+  sweepLayer1.rotation.x = -Math.PI / 2;
+  sweepLayer1.position.y = 0.06;
+  scene.add(sweepLayer1);
+
+  const sweepLayer2 = new THREE.Mesh(
+    new THREE.PlaneGeometry(24.5, 18.0),
+    new THREE.MeshBasicMaterial({
+      map: sweepTex,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  sweepLayer2.rotation.x = -Math.PI / 2;
+  sweepLayer2.rotation.z = Math.PI * 0.7;
+  sweepLayer2.position.y = 0.065;
+  scene.add(sweepLayer2);
 
   // 5. ROTIERENDER RICHTUNGSRING MIT ZWEI PFEILEN
   function createDirectionRingTexture() {
@@ -229,7 +246,7 @@ window.init3DBoard = function (container) {
 
         ctx.beginPath();
         ctx.arc(0, 0, radius, a1, a2 + 0.015);
-        ctx.strokeStyle = `rgba(255, 248, 220, ${0.04 + t1 * 0.62})`;
+        ctx.strokeStyle = `rgba(255, 250, 225, ${0.05 + t1 * 0.65})`;
         ctx.lineWidth = 26;
         ctx.lineCap = "butt";
         ctx.stroke();
@@ -241,9 +258,9 @@ window.init3DBoard = function (container) {
       ctx.translate(tipX, tipY);
       ctx.rotate(endAngle + Math.PI / 2);
 
-      ctx.shadowColor = "rgba(255, 220, 120, 0.85)";
+      ctx.shadowColor = "rgba(255, 225, 130, 0.9)";
       ctx.shadowBlur = 16;
-      ctx.fillStyle = "rgba(255, 250, 230, 0.85)";
+      ctx.fillStyle = "rgba(255, 252, 235, 0.88)";
       ctx.beginPath();
       ctx.moveTo(34, 0);
       ctx.lineTo(-18, -32);
@@ -284,46 +301,13 @@ window.init3DBoard = function (container) {
     ringMesh.scale.x = clockwise ? 1 : -1;
   };
 
-  // 6. HAUCHZARTE, KANTENLOSE GLASSCHEIBE ÜBER DER MITTE
-  function createSubtleGlassSheen() {
-    const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext("2d");
-
-    // Sehr weicher radialer Glas-Glanz, der nahtlos in die Schallplatten-Rillen übergeht
-    const grad = ctx.createRadialGradient(256, 256, 20, 256, 256, 250);
-    grad.addColorStop(0.0, "rgba(255, 252, 240, 0.06)");
-    grad.addColorStop(0.65, "rgba(255, 245, 220, 0.03)");
-    grad.addColorStop(1.0, "rgba(255, 245, 220, 0.0)");
-
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 512);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  const glassOverlay = new THREE.Mesh(
-    new THREE.PlaneGeometry(13.5, 9.8),
-    new THREE.MeshBasicMaterial({
-      map: createSubtleGlassSheen(),
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    })
-    );
-glassOverlay.rotation.x = -Math.PI / 2;
-glassOverlay.position.y = 0.12;
-scene.add(glassOverlay);
-// 7. AKTIVER SPIELER SPOTLIGHT
-const playerSpots = [
-{ x: -7.5, z: -3.8 },
-{ x: 5.5, z: -4.2 },
-{ x: 8.2, z: -2.2 },
-{ x: -6.5, z: 4.5 }
-];
+  // 6. AKTIVER SPIELER SPOTLIGHT
+  const playerSpots = [
+    { x: -7.5, z: -3.8 },
+    { x: 5.5, z: -4.2 },
+    { x: 8.2, z: -2.2 },
+    { x: -6.5, z: 4.5 }
+  ];
 const spotlightTex = createRadialTexture(
 "rgba(255, 245, 190, 0.78)",
 "rgba(255, 180, 50, 0.30)",
@@ -346,7 +330,7 @@ window.setActivePlayerSpot = function (playerIndex) {
 const spot = playerSpots[playerIndex % playerSpots.length];
 targetSpot.set(spot.x, 0.07, spot.z);
 };
-// 8. SCHWEBENDE LICHTFLECKEN / BOKEH-PARTIKEL
+// 7. SCHWEBENDE LICHTFLECKEN / BOKEH-PARTIKEL
 const bokehTex = createRadialTexture(
 "rgba(255, 230, 170, 0.50)",
 "rgba(255, 140, 60, 0.18)",
@@ -379,7 +363,7 @@ vz: (Math.random() - 0.5) * 0.25,
 phase: Math.random() * Math.PI * 2
 });
 }
-// 9. ANIMATION LOOP
+// 8. ANIMATION LOOP
 const clock = new THREE.Clock();
 let lastAutoSwitch = 0;
 let currentAutoPlayer = 0;
@@ -387,19 +371,22 @@ function animate() {
 requestAnimationFrame(animate);
 const delta = clock.getDelta();
 const time = clock.getElapsedTime();
-// Pulsierende Schallplatten-Lichtwellen im äußeren Bereich aktualisieren
-updateVinylGrooves(time);
 // Richtungsring drehen
 ringMesh.rotation.z += turnDirection * delta * 0.42;
-// Gedämmten zentralen Gold-Glow sanft pulsieren lassen
-const pulse = 1 + Math.sin(time * 2.0) * 0.035;
-centerGlow.scale.set(pulse, pulse, 1);
-// Low-Poly Dreiecke schimmern lassen
+// Schallplatten-Lichtbögen sanft im äußeren Bereich kreisen & atmen lassen
+sweepLayer1.rotation.z += delta * 0.14;
+sweepLayer2.rotation.z -= delta * 0.09;
+sweepLayer1.material.opacity = 0.75 + Math.sin(time * 1.4) * 0.25;
+sweepLayer2.material.opacity = 0.55 + Math.cos(time * 1.1) * 0.20;
+// Tisch-Spotlight sanft atmen lassen
+const tablePulse = 1 + Math.sin(time * 1.8) * 0.02;
+tableLightMesh.scale.set(tablePulse, tablePulse, 1);
+// Low-Poly Kristall-Dreiecke schimmern lassen
 const colorAttr = facetGeo.attributes.color;
 const tempColor = new THREE.Color();
 for (let i = 0; i < facetMeta.length; i++) {
 const meta = facetMeta[i];
-const shimmer = Math.sin(time * meta.speed + meta.phase) * 0.035;
+const shimmer = Math.sin(time * meta.speed + meta.phase) * 0.04;
 tempColor.copy(meta.baseColor).offsetHSL(0, 0, shimmer);
 const idx = i * 3;
 colorAttr.setXYZ(idx, tempColor.r, tempColor.g, tempColor.b);
