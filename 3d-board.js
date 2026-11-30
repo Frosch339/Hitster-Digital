@@ -8,6 +8,90 @@ window.init3DBoard = function (container) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#8f1930");
+  
+  // Dynamische rote Spielwelt
+  const floorGeometry = new THREE.PlaneGeometry(200, 200);
+
+  const floorMaterial = new THREE.MeshBasicMaterial({
+    color: "#761329"
+  });
+
+  const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.5;
+  scene.add(floor);
+
+  // Dezente Lichtflächen auf dem Boden
+  const lightPools = [];
+
+  [
+    [-12, -9, 7, 5, "#ff315c", 0.075],
+    [12, -7, 8, 6, "#ff5270", 0.065],
+    [-10, 9, 9, 5, "#e92c55", 0.07],
+    [13, 10, 7, 6, "#ff244f", 0.06]
+  ].forEach(([x, z, width, height, color, opacity]) => {
+    const geometry = new THREE.CircleGeometry(1, 64);
+    const material = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      depthWrite: false
+    });
+
+    const light = new THREE.Mesh(geometry, material);
+    light.scale.set(width, height, 1);
+    light.rotation.x = -Math.PI / 2;
+    light.position.set(x, -0.46, z);
+    scene.add(light);
+
+    lightPools.push(light);
+  });
+
+  // Leuchtende Dreiecke
+  const triangles = [];
+
+  function addTriangle(x, z, size, color, opacity, rotation) {
+    const geometry = new THREE.BufferGeometry();
+
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute([
+        0, 0, 0,
+        size, 0, 0,
+        size * 0.35, 0, size
+      ], 3)
+    );
+
+    geometry.computeVertexNormals();
+
+    const material = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+
+    const triangle = new THREE.Mesh(geometry, material);
+    triangle.position.set(x, -0.44, z);
+    triangle.rotation.y = rotation;
+
+    scene.add(triangle);
+    triangles.push({
+      mesh: triangle,
+      startX: x,
+      startZ: z,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+
+  addTriangle(-17, -11, 5, "#ff5474", 0.12, 0.3);
+  addTriangle(13, -13, 6, "#ff315c", 0.10, 1.1);
+  addTriangle(-15, 8, 7, "#ff5270", 0.09, 2.2);
+  addTriangle(17, 7, 5, "#ff244f", 0.12, 0.8);
+  addTriangle(2, -15, 4, "#ff7990", 0.08, 2.8);
+  addTriangle(-5, 14, 6, "#ff315c", 0.08, 1.7);
+
 
   const camera = new THREE.PerspectiveCamera(
     38,
@@ -127,6 +211,25 @@ window.init3DBoard = function (container) {
     requestAnimationFrame(animate);
 
     const time = clock.getElapsedTime();
+    // Lichtflächen bewegen und pulsieren
+lightPools.forEach((light, index) => {
+  light.material.opacity =
+    0.045 + Math.sin(time * 0.35 + index) * 0.018;
+});
+
+// Dreiecke minimal bewegen
+triangles.forEach((item) => {
+  const t = time * 0.18 + item.phase;
+
+  item.mesh.position.x =
+    item.startX + Math.sin(t) * 0.18;
+
+  item.mesh.position.z =
+    item.startZ + Math.cos(t) * 0.18;
+
+  item.mesh.material.opacity =
+    0.07 + Math.sin(t * 0.8) * 0.025;
+});
 
     redLight.position.x = -5 + Math.sin(time * 0.35) * 1.5;
     pinkLight.position.x = 5 + Math.cos(time * 0.3) * 1.5;
