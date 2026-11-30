@@ -89,14 +89,15 @@ window.init3DBoard = function (container) {
   scene.add(board);
 
   // Innere Spielfläche
-  const surfaceGeometry = new THREE.CircleGeometry(1, 96);
-  surface.scale.set(5.35, 3.35, 1);
-  const surfaceMaterial = new THREE.MeshStandardMaterial({
-    color: "#bd2945",
-    roughness: 0.85
-  });
+ const surfaceGeometry = new THREE.CircleGeometry(1, 96);
 
-  const surface = new THREE.Mesh(surfaceGeometry, surfaceMaterial);
+const surfaceMaterial = new THREE.MeshStandardMaterial({
+  color: "#bd2945",
+  roughness: 0.85
+});
+
+const surface = new THREE.Mesh(surfaceGeometry, surfaceMaterial);
+surface.scale.set(5.35, 3.35, 1);
   surface.rotation.x = -Math.PI / 2;
   surface.position.y = 0.38;
   scene.add(surface);
