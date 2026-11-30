@@ -22,7 +22,7 @@ window.init3DBoard = function (container) {
     100
   );
 
-  camera.position.set(0, 8, 11);
+  camera.position.set(0, 14, 11);
   camera.lookAt(0, 0, 0);
 
   // Renderer
