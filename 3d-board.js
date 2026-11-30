@@ -22,7 +22,7 @@ window.init3DBoard = function (container) {
     100
   );
 
-  camera.position.set(0, 10, 13);
+  camera.position.set(0, 8, 11);
   camera.lookAt(0, 0, 0);
 
   // Renderer
@@ -51,7 +51,7 @@ window.init3DBoard = function (container) {
   const boardShape = new THREE.Shape();
   boardShape.absellipse(
     0, 0,
-    5.5, 3.5,
+    7.5, 4.8,
     0, Math.PI * 2,
     false,
     0
@@ -90,7 +90,7 @@ window.init3DBoard = function (container) {
   });
 
   const surface = new THREE.Mesh(surfaceGeometry, surfaceMaterial);
-  surface.scale.set(5.25, 3.25, 1);
+  surface.scale.set(7.25, 4.55, 1);
   surface.rotation.x = -Math.PI / 2;
   surface.position.y = 0.43;
   surface.receiveShadow = true;
