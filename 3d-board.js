@@ -6,7 +6,6 @@ window.init3DBoard = function (container) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#7a0c18");
-  // Leichter Nebel für weiche Übergänge am Rand
   scene.fog = new THREE.FogExp2("#7a0c18", 0.022);
 
   // Kamera (dein Blickwinkel bleibt erhalten)
@@ -27,6 +26,18 @@ window.init3DBoard = function (container) {
   renderer.toneMappingExposure = 1.1;
   container.appendChild(renderer.domElement);
 
+  // LICHTER FÜR DAS GLAS-SPIELBRETT (für Glanzpunkte & Kantenreflexe)
+  const hemiLight = new THREE.HemisphereLight("#fff5e6", "#4a060e", 1.4);
+  scene.add(hemiLight);
+
+  const specLight1 = new THREE.DirectionalLight("#ffffff", 2.8);
+  specLight1.position.set(-6, 12, 7);
+  scene.add(specLight1);
+
+  const specLight2 = new THREE.PointLight("#ffd27d", 18, 25);
+  specLight2.position.set(0, 4, 0);
+  scene.add(specLight2);
+
   // 1. HELFER: Weiche Radial-Textur für Licht-Glows & Bokeh-Partikel
   function createRadialTexture(innerColor, midColor, outerColor) {
     const canvas = document.createElement("canvas");
@@ -44,16 +55,14 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // 2. SPIELFLÄCHE: Low-Poly Facetten-Boden mit Gold-Orange-Rot-Verlauf
+  // 2. UNTERGRUND: Low-Poly Facetten-Boden mit Gold-Orange-Rot-Verlauf
   const planeGeo = new THREE.PlaneGeometry(46, 36, 24, 18);
   planeGeo.rotateX(-Math.PI / 2);
 
-  // Vertices leicht versetzen für unregelmäßige Dreiecks-Facetten wie im Video
   const posAttr = planeGeo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
     const x = posAttr.getX(i);
     const z = posAttr.getZ(i);
-    // Ränder stabil lassen, Innenbereich organisch verschieben
     if (Math.abs(x) < 21 && Math.abs(z) < 16) {
       posAttr.setX(i, x + (Math.random() - 0.5) * 1.1);
       posAttr.setZ(i, z + (Math.random() - 0.5) * 1.1);
@@ -61,7 +70,6 @@ window.init3DBoard = function (container) {
     }
   }
 
-  // In nicht-indizierte Geometrie umwandeln, damit jedes Dreieck eine eigene Schattierung hat
   const facetGeo = planeGeo.toNonIndexed();
   facetGeo.computeVertexNormals();
 
@@ -69,12 +77,11 @@ window.init3DBoard = function (container) {
   const colors = new Float32Array(fPos.count * 3);
   const facetMeta = [];
 
-  const colorCenter = new THREE.Color("#ffae19"); // Leuchtendes Goldgelb in der Mitte
-  const colorMid = new THREE.Color("#e8380d");    // Kräftiges Rotorange
-  const colorEdge = new THREE.Color("#7d0916");   // Tiefes Karmesinrot außen
+  const colorCenter = new THREE.Color("#ffae19");
+  const colorMid = new THREE.Color("#e8380d");
+  const colorEdge = new THREE.Color("#7d0916");
 
   for (let i = 0; i < fPos.count; i += 3) {
-    // Mittelpunkt des Dreiecks bestimmen
     const cx = (fPos.getX(i) + fPos.getX(i + 1) + fPos.getX(i + 2)) / 3;
     const cz = (fPos.getZ(i) + fPos.getZ(i + 1) + fPos.getZ(i + 2)) / 3;
     const dist = Math.sqrt(cx * cx + (cz * 1.25) * (cz * 1.25));
@@ -87,7 +94,6 @@ window.init3DBoard = function (container) {
       baseColor.lerpColors(colorMid, colorEdge, t);
     }
 
-    // Leichte Helligkeitsvariation pro Dreieck für den Kristall-Look
     const shadeOffset = (Math.random() - 0.5) * 0.14;
     baseColor.offsetHSL(0, 0, shadeOffset);
 
@@ -105,13 +111,13 @@ window.init3DBoard = function (container) {
   }
   facetGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
 
-  const boardMaterial = new THREE.MeshBasicMaterial({
-    vertexColors: true
-  });
-  const boardMesh = new THREE.Mesh(facetGeo, boardMaterial);
+  const boardMesh = new THREE.Mesh(
+    facetGeo,
+    new THREE.MeshBasicMaterial({ vertexColors: true })
+  );
   scene.add(boardMesh);
 
-  // 3. ZENTRALER GOLD-GLOW (unter dem Ablagestapel)
+  // 3. ZENTRALER GOLD-GLOW (unter dem Glas)
   const centerGlowTex = createRadialTexture(
     "rgba(255, 245, 180, 0.75)",
     "rgba(255, 165, 30, 0.30)",
@@ -130,7 +136,7 @@ window.init3DBoard = function (container) {
   centerGlow.position.y = 0.05;
   scene.add(centerGlow);
 
-  // 4. ROTIERENDER RICHTUNGSRING MIT ZWEI PFEILEN (wie in der UNO-Mitte)
+  // 4. ROTIERENDER RICHTUNGSRING MIT ZWEI PFEILEN (liegt UNTER dem Glas)
   function createDirectionRingTexture() {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -142,7 +148,6 @@ window.init3DBoard = function (container) {
 
     ctx.clearRect(0, 0, 1024, 1024);
 
-    // Äußerer zarter Leuchtring
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, radius + 38, 0, Math.PI * 2);
@@ -151,13 +156,11 @@ window.init3DBoard = function (container) {
     ctx.stroke();
     ctx.restore();
 
-    // Zwei gegenüberliegende geschwungene Pfeile (Zeichnung im Uhrzeigersinn)
     for (let i = 0; i < 2; i++) {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(i * Math.PI);
 
-      // Pfeilbogen mit Verlauf (hinten transparent -> vorne hellweiß)
       const segments = 50;
       const startAngle = -0.35 * Math.PI;
       const endAngle = 0.38 * Math.PI;
@@ -176,7 +179,6 @@ window.init3DBoard = function (container) {
         ctx.stroke();
       }
 
-      // Pfeilspitze am Ende (endAngle)
       const tipX = Math.cos(endAngle) * radius;
       const tipY = Math.sin(endAngle) * radius;
       ctx.save();
@@ -204,7 +206,6 @@ window.init3DBoard = function (container) {
   }
 
   const ringGroup = new THREE.Group();
-  // Leicht oval gestaucht für die Perspektive wie im Video
   ringGroup.scale.set(1.18, 1, 0.92);
   ringGroup.position.y = 0.07;
   scene.add(ringGroup);
@@ -221,20 +222,18 @@ window.init3DBoard = function (container) {
   ringMesh.rotation.x = -Math.PI / 2;
   ringGroup.add(ringMesh);
 
-  // Steuerbare Spielrichtung: -1 = Uhrzeigersinn, +1 = gegen den Uhrzeigersinn
   let turnDirection = -1;
   window.setBoardDirection = function (clockwise = true) {
     turnDirection = clockwise ? -1 : 1;
-    // Wenn gegen den Uhrzeigersinn, Pfeil-Textur spiegeln
     ringMesh.scale.x = clockwise ? 1 : -1;
   };
 
-  // 5. AKTIVER SPIELER SPOTLIGHT (wandert im Video zwischen den 4 Ecken)
+  // 5. AKTIVER SPIELER SPOTLIGHT
   const playerSpots = [
-    { x: -7.5, z: -3.8 }, // Oben Links (AI Luna)
-    { x: 5.5, z: -4.2 },  // Oben Rechts (AI Dusty)
-    { x: 8.2, z: -2.2 },  // Rechts (AI Chomper)
-    { x: -6.5, z: 4.5 }   // Unten Links (Spieler)
+    { x: -7.5, z: -3.8 },
+    { x: 5.5, z: -4.2 },
+    { x: 8.2, z: -2.2 },
+    { x: -6.5, z: 4.5 }
   ];
 
   const spotlightTex = createRadialTexture(
@@ -252,18 +251,17 @@ window.init3DBoard = function (container) {
     })
   );
   activeSpotMesh.rotation.x = -Math.PI / 2;
-  activeSpotMesh.position.set(playerSpots[0].x, 0.06, playerSpots[0].z);
+  activeSpotMesh.position.set(playerSpots.x, 0.06, playerSpots.z);
   scene.add(activeSpotMesh);
 
-  let targetSpot = new THREE.Vector3(playerSpots[0].x, 0.06, playerSpots[0].z);
+  let targetSpot = new THREE.Vector3(playerSpots.x, 0.06, playerSpots.z);
 
-  // Funktion, um den Zug per Code weiterzugeben (Index 0 bis 3)
   window.setActivePlayerSpot = function (playerIndex) {
     const spot = playerSpots[playerIndex % playerSpots.length];
     targetSpot.set(spot.x, 0.06, spot.z);
   };
 
-  // 6. SCHWEBENDE LICHTFLECKEN / BOKEH-PARTIKEL (wie im Video sichtbar)
+  // 6. SCHWEBENDE LICHTFLECKEN / BOKEH-PARTIKEL
   const bokehTex = createRadialTexture(
     "rgba(255, 230, 170, 0.55)",
     "rgba(255, 140, 60, 0.2)",
@@ -285,7 +283,7 @@ window.init3DBoard = function (container) {
     pMesh.rotation.x = -Math.PI / 2;
     pMesh.position.set(
       (Math.random() - 0.5) * 24,
-      0.08 + Math.random() * 0.05,
+      0.08 + Math.random() * 0.04,
       (Math.random() - 0.5) * 16
     );
     scene.add(pMesh);
@@ -297,22 +295,141 @@ window.init3DBoard = function (container) {
     });
   }
 
-  // 7. ANIMATION LOOP
-  const clock = new THREE.Clock();
-  let lastAutoSwitch = 0;
-  let currentAutoPlayer = 0;
+  // 7. DAS GLAS-SPIELBRETT IN DER MITTE (liegt ÜBER den Animationen)
+  const glassGroup = new THREE.Group();
+  glassGroup.position.y = 0.16;
+  scene.add(glassGroup);
 
-  function animate() {
-    requestAnimationFrame(animate);
-    const delta = clock.getDelta();
-    const time = clock.getElapsedTime();
+  const radiusX = 6.6;
+  const radiusZ = 4.4;
 
-// Richtungsring drehen
+  // 7a. Ovale 3D-Glasscheibe mit Fase (Bevel)
+  const glassShape = new THREE.Shape();
+  glassShape.absellipse(0, 0, radiusX, radiusZ, 0, Math.PI * 2, false, 0);
+
+  const glassGeo = new THREE.ExtrudeGeometry(glassShape, {
+    depth: 0.12,
+    bevelEnabled: true,
+    bevelSegments: 6,
+    steps: 1,
+    bevelSize: 0.1,
+    bevelThickness: 0.06,
+    curveSegments: 96
+  });
+  glassGeo.rotateX(-Math.PI / 2);
+
+  const glassMaterial = new THREE.MeshPhysicalMaterial({
+    color: "#ffecd6",
+    transparent: true,
+    opacity: 0.22,
+    roughness: 0.12,
+    metalness: 0.05,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
+    ior: 1.5,
+    reflectivity: 0.9,
+    depthWrite: false
+  });
+
+  const glassMesh = new THREE.Mesh(glassGeo, glassMaterial);
+  glassMesh.renderOrder = 10;
+  glassGroup.add(glassMesh);
+
+// 7b. Lichtbrechende Glaskante (leuchtender ovaler Rand)
+const rimPoints = [];
+const rimSegments = 128;
+for (let i = 0; i <= rimSegments; i++) {
+const theta = (i / rimSegments) * Math.PI * 2;
+rimPoints.push(
+new THREE.Vector3(
+Math.cos(theta) * (radiusX + 0.06),
+0.15,
+Math.sin(theta) * (radiusZ + 0.06)
+)
+);
+}
+const rimGeo = new THREE.BufferGeometry().setFromPoints(rimPoints);
+const rimMat = new THREE.LineBasicMaterial({
+color: "#fff4d6",
+transparent: true,
+opacity: 0.65,
+blending: THREE.AdditiveBlending
+});
+const glassRim = new THREE.Line(rimGeo, rimMat);
+glassRim.renderOrder = 11;
+glassGroup.add(glassRim);
+// Zweiter weicher Licht-Saum direkt unter der Glaskante
+const innerRimPoints = [];
+for (let i = 0; i <= rimSegments; i++) {
+const theta = (i / rimSegments) * Math.PI * 2;
+innerRimPoints.push(
+new THREE.Vector3(
+Math.cos(theta) * (radiusX - 0.12),
+0.17,
+Math.sin(theta) * (radiusZ - 0.12)
+)
+);
+}
+const innerRimGeo = new THREE.BufferGeometry().setFromPoints(innerRimPoints);
+const innerRimMat = new THREE.LineBasicMaterial({
+color: "#ffbe55",
+transparent: true,
+opacity: 0.4,
+blending: THREE.AdditiveBlending
+});
+const innerGlassRim = new THREE.Line(innerRimGeo, innerRimMat);
+innerGlassRim.renderOrder = 11;
+glassGroup.add(innerGlassRim);
+// 7c. Dezenter Lichtreflex auf der Glasoberfläche
+function createGlassSheenTexture() {
+const canvas = document.createElement("canvas");
+canvas.width = 512;
+canvas.height = 512;
+const ctx = canvas.getContext("2d");
+// Diagonaler Soft-Glanz
+const grad = ctx.createLinearGradient(0, 0, 512, 512);
+grad.addColorStop(0.0, "rgba(255, 255, 255, 0.28)");
+grad.addColorStop(0.35, "rgba(255, 250, 235, 0.08)");
+grad.addColorStop(0.55, "rgba(255, 255, 255, 0.0)");
+grad.addColorStop(0.85, "rgba(255, 235, 190, 0.05)");
+grad.addColorStop(1.0, "rgba(255, 255, 255, 0.18)");
+ctx.fillStyle = grad;
+ctx.beginPath();
+ctx.ellipse(256, 256, 250, 250, 0, 0, Math.PI * 2);
+ctx.fill();
+const tex = new THREE.CanvasTexture(canvas);
+tex.colorSpace = THREE.SRGBColorSpace;
+return tex;
+}
+const sheenMesh = new THREE.Mesh(
+new THREE.PlaneGeometry(radiusX * 2, radiusZ * 2),
+new THREE.MeshBasicMaterial({
+map: createGlassSheenTexture(),
+transparent: true,
+blending: THREE.AdditiveBlending,
+depthWrite: false
+})
+);
+sheenMesh.rotation.x = -Math.PI / 2;
+sheenMesh.position.y = 0.19;
+sheenMesh.renderOrder = 12;
+glassGroup.add(sheenMesh);
+// 8. ANIMATION LOOP
+const clock = new THREE.Clock();
+let lastAutoSwitch = 0;
+let currentAutoPlayer = 0;
+function animate() {
+requestAnimationFrame(animate);
+const delta = clock.getDelta();
+const time = clock.getElapsedTime();
+// Richtungsring drehen (unter dem Glas)
 ringMesh.rotation.z += turnDirection * delta * 0.42;
-// Zentralen Gold-Glow sanft pulsieren lassen
+// Zentralen Gold-Glow pulsieren lassen
 const pulse = 1 + Math.sin(time * 2.2) * 0.04;
 centerGlow.scale.set(pulse, pulse, 1);
-// Low-Poly Dreiecke subtil schimmern lassen
+// Glaskante subtil mit dem Licht atmen lassen
+rimMat.opacity = 0.55 + Math.sin(time * 2.2) * 0.12;
+// Low-Poly Dreiecke schimmern lassen
 const colorAttr = facetGeo.attributes.color;
 const tempColor = new THREE.Color();
 for (let i = 0; i < facetMeta.length; i++) {
@@ -335,11 +452,11 @@ if (p.mesh.position.x < -13) p.mesh.position.x = 13;
 if (p.mesh.position.z > 9) p.mesh.position.z = -9;
 if (p.mesh.position.z < -9) p.mesh.position.z = 9;
 });
-// Spieler-Spotlight weich zur Zielposition bewegen
+// Spieler-Spotlight weich bewegen
 activeSpotMesh.position.lerp(targetSpot, 0.08);
 const spotScale = 1 + Math.sin(time * 4) * 0.05;
 activeSpotMesh.scale.set(spotScale, spotScale, 1);
-// Demo-Auto-Switch alle 2.5s (kannst du entfernen, sobald deine Spiellogik setActivePlayerSpot aufruft)
+// Demo-Auto-Switch alle 2.5s
 if (time - lastAutoSwitch > 2.5) {
 lastAutoSwitch = time;
 currentAutoPlayer = (currentAutoPlayer + 1) % playerSpots.length;
