@@ -2275,3 +2275,28 @@ input::placeholder {
     0 8px 12px rgba(0,0,0,0.4),
     0 2px 3px rgba(0,0,0,0.3);
 }
+/* =========================================
+   THREE.JS – 3D-SPIELWELT
+   ========================================= */
+
+.arena-board {
+  position: relative;
+}
+
+.three-board {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.three-board canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.arena-player,
+.arena-center {
+  z-index: 2;
+}
