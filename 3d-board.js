@@ -7,6 +7,9 @@ window.init3DBoard = function (container) {
     return;
   }
 
+  // Vorherige Darstellung entfernen
+  container.innerHTML = "";
+
   // Szene
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#8f1930");
@@ -30,84 +33,78 @@ window.init3DBoard = function (container) {
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
   container.appendChild(renderer.domElement);
 
-  // Beleuchtung
+  // Licht
   const ambient = new THREE.HemisphereLight("#ffffff", "#3b101b", 2);
   scene.add(ambient);
 
-  const mainLight = new THREE.DirectionalLight("#ffffff", 2);
-  mainLight.position.set(-5, 10, 7);
+  const mainLight = new THREE.DirectionalLight("#ffffff", 2.5);
+  mainLight.position.set(-5, 12, 8);
+  mainLight.castShadow = true;
   scene.add(mainLight);
 
-  // Abgerundetes UNO-inspiriertes Spielbrett
+  // Äußere ovale Brettform
   const boardShape = new THREE.Shape();
-
-  const width = 11;
-  const height = 7;
-  const radius = 3.2;
-
-  boardShape.moveTo(-width / 2 + radius, -height / 2);
-  boardShape.lineTo(width / 2 - radius, -height / 2);
-  boardShape.quadraticCurveTo(
-    width / 2, -height / 2,
-    width / 2, -height / 2 + radius
+  boardShape.absellipse(
+    0, 0,
+    5.5, 3.5,
+    0, Math.PI * 2,
+    false,
+    0
   );
-  boardShape.lineTo(width / 2, height / 2 - radius);
-  boardShape.quadraticCurveTo(
-    width / 2, height / 2,
-    width / 2 - radius, height / 2
-  );
-  boardShape.lineTo(-width / 2 + radius, height / 2);
-  boardShape.quadraticCurveTo(
-    -width / 2, height / 2,
-    -width / 2, height / 2 - radius
-  );
-  boardShape.lineTo(-width / 2, -height / 2 + radius);
-  boardShape.quadraticCurveTo(
-    -width / 2, -height / 2,
-    -width / 2 + radius, -height / 2
-  );
+  boardShape.closePath();
 
   const boardGeometry = new THREE.ExtrudeGeometry(boardShape, {
-    depth: 0.35,
+    depth: 0.4,
     bevelEnabled: true,
-    bevelSegments: 4,
+    bevelSegments: 8,
     steps: 1,
-    bevelSize: 0.12,
-    bevelThickness: 0.12
+    bevelSize: 0.16,
+    bevelThickness: 0.14,
+    curveSegments: 64
   });
 
   const boardMaterial = new THREE.MeshStandardMaterial({
     color: "#551321",
-    roughness: 0.65
+    roughness: 0.55,
+    metalness: 0.05
   });
 
   const board = new THREE.Mesh(boardGeometry, boardMaterial);
   board.rotation.x = -Math.PI / 2;
   board.position.y = 0;
+  board.castShadow = true;
+  board.receiveShadow = true;
   scene.add(board);
 
-  // Innere Spielfläche
- const surfaceGeometry = new THREE.CircleGeometry(1, 96);
+  // Innere ovale Spielfläche
+  const surfaceGeometry = new THREE.CircleGeometry(1, 128);
 
-const surfaceMaterial = new THREE.MeshStandardMaterial({
-  color: "#bd2945",
-  roughness: 0.85
-});
+  const surfaceMaterial = new THREE.MeshStandardMaterial({
+    color: "#bd2945",
+    roughness: 0.85
+  });
 
-const surface = new THREE.Mesh(surfaceGeometry, surfaceMaterial);
-surface.scale.set(5.35, 3.35, 1);
+  const surface = new THREE.Mesh(surfaceGeometry, surfaceMaterial);
+  surface.scale.set(5.25, 3.25, 1);
   surface.rotation.x = -Math.PI / 2;
-  surface.position.y = 0.38;
+  surface.position.y = 0.43;
+  surface.receiveShadow = true;
   scene.add(surface);
 
+  // Zeichnen
   renderer.render(scene, camera);
 
-  // Größenänderung
+  // Bildschirmgröße anpassen
   window.addEventListener("resize", () => {
     const width = container.clientWidth;
     const height = container.clientHeight;
+
+    if (!width || !height) return;
 
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
