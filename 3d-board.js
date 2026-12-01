@@ -54,15 +54,13 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // 1. WEITER BODEN MIT SANFTER TIEFE IN DEN NEBEL
-  const groundGeo = new THREE.PlaneGeometry(200, 200, 64, 64);
+  // 1. WEITER NEBEL-BODEN AUSSERHALB / INS UNENDLICHE
+  const groundGeo = new THREE.PlaneGeometry(220, 220, 64, 64);
   groundGeo.rotateX(-Math.PI / 2);
 
   const gPos = groundGeo.attributes.position;
   const gColors = new Float32Array(gPos.count * 3);
-  const cCenter = new THREE.Color("#f59611");
-  const cMid = new THREE.Color("#c91e09");
-  const cDeepRed = new THREE.Color("#5c0610");
+  const cOuterRed = new THREE.Color("#45040d");
   const cFog = fogColor.clone();
   const tmpColor = new THREE.Color();
 
@@ -71,18 +69,14 @@ window.init3DBoard = function (container) {
     const z = gPos.getZ(i);
     const dist = Math.hypot(x * 0.85, z * 1.1);
 
-    if (dist > 8) {
-      gPos.setY(i, Math.sin(x * 0.07) * Math.cos(z * 0.07) * 0.45);
+    if (dist > 9) {
+      gPos.setY(i, -0.04 + Math.sin(x * 0.06) * Math.cos(z * 0.06) * 0.4);
+    } else {
+      gPos.setY(i, -0.04);
     }
 
-    if (dist < 6.0) {
-      tmpColor.lerpColors(cCenter, cMid, Math.pow(dist / 6.0, 1.25));
-    } else if (dist < 18) {
-      tmpColor.lerpColors(cMid, cDeepRed, (dist - 6.0) / 12.0);
-    } else {
-      const t = Math.min((dist - 18) / 28, 1);
-      tmpColor.lerpColors(cDeepRed, cFog, t);
-    }
+    const t = Math.min(Math.max((dist - 7) / 28, 0), 1);
+    tmpColor.lerpColors(cOuterRed, cFog, t);
 
     gColors[i * 3] = tmpColor.r;
     gColors[i * 3 + 1] = tmpColor.g;
@@ -96,14 +90,78 @@ window.init3DBoard = function (container) {
   );
   scene.add(groundMesh);
 
-  // 2. WARMES ZENTRALES LICHT UNTER DEM TISCH
+  // 2. LOW-POLY KRISTALL-FACETTEN NUR IN DER MITTE UNTER DEM TISCH
+  const facetBaseGeo = new THREE.PlaneGeometry(22, 16, 16, 12);
+  facetBaseGeo.rotateX(-Math.PI / 2);
+
+  const fBasePos = facetBaseGeo.attributes.position;
+  for (let i = 0; i < fBasePos.count; i++) {
+    const x = fBasePos.getX(i);
+    const z = fBasePos.getZ(i);
+    // Äußere Randpunkte ungestört lassen, damit der Übergang weich bleibt
+    if (Math.abs(x) < 9.8 && Math.abs(z) < 6.8) {
+      fBasePos.setX(i, x + (Math.random() - 0.5) * 1.25);
+      fBasePos.setZ(i, z + (Math.random() - 0.5) * 1.25);
+      fBasePos.setY(i, (Math.random() - 0.5) * 0.07);
+    }
+  }
+
+  const facetGeo = facetBaseGeo.toNonIndexed();
+  facetGeo.computeVertexNormals();
+
+  const fPos = facetGeo.attributes.position;
+  const fColors = new Float32Array(fPos.count * 3);
+  const facetMeta = [];
+
+  const colorCenter = new THREE.Color("#f59611");
+  const colorMid = new THREE.Color("#d9260b");
+  const colorEdge = new THREE.Color("#5c0610");
+
+  for (let i = 0; i < fPos.count; i += 3) {
+    const cx = (fPos.getX(i) + fPos.getX(i + 1) + fPos.getX(i + 2)) / 3;
+    const cz = (fPos.getZ(i) + fPos.getZ(i + 1) + fPos.getZ(i + 2)) / 3;
+    const dist = Math.hypot(cx * 0.85, cz * 1.2);
+
+    const baseColor = new THREE.Color();
+    if (dist < 5.6) {
+      baseColor.lerpColors(colorCenter, colorMid, Math.pow(dist / 5.6, 1.3));
+    } else {
+      const t = Math.min((dist - 5.6) / 6.5, 1);
+      baseColor.lerpColors(colorMid, colorEdge, t);
+    }
+
+    const shadeOffset = (Math.random() - 0.5) * 0.16;
+    baseColor.offsetHSL(0, 0, shadeOffset);
+
+    facetMeta.push({
+      baseColor: baseColor.clone(),
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.7 + Math.random() * 1.2
+    });
+
+    for (let v = 0; v < 3; v++) {
+      fColors[(i + v) * 3] = baseColor.r;
+      fColors[(i + v) * 3 + 1] = baseColor.g;
+      fColors[(i + v) * 3 + 2] = baseColor.b;
+    }
+  }
+  facetGeo.setAttribute("color", new THREE.BufferAttribute(fColors, 3));
+
+  const boardMesh = new THREE.Mesh(
+    facetGeo,
+    new THREE.MeshBasicMaterial({ vertexColors: true })
+  );
+  boardMesh.position.y = 0.01;
+  scene.add(boardMesh);
+
+  // 3. WARMES ZENTRALES LICHT UNTER DEM TISCH
   const centerGlowTex = createRadialTexture(
-    "rgba(255, 220, 125, 0.40)",
-    "rgba(255, 135, 20, 0.17)",
+    "rgba(255, 220, 125, 0.38)",
+    "rgba(255, 135, 20, 0.16)",
     "rgba(255, 80, 0, 0)"
   );
   const centerGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(13.5, 10.5),
+    new THREE.PlaneGeometry(13.0, 10.0),
     new THREE.MeshBasicMaterial({
       map: centerGlowTex,
       transparent: true,
@@ -115,7 +173,7 @@ window.init3DBoard = function (container) {
   centerGlow.position.set(0, 0.04, 0);
   scene.add(centerGlow);
 
-  // 3. ROTIERENDER RICHTUNGSRING MIT ZWEI PFEILEN
+  // 4. ROTIERENDER RICHTUNGSRING MIT ZWEI PFEILEN
   function createDirectionRingTexture() {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -199,7 +257,7 @@ window.init3DBoard = function (container) {
     ringMesh.scale.x = clockwise ? 1 : -1;
   };
 
-  // 4. RUHIGE GLASSCHEIBE IN DER MITTE
+  // 5. RUHIGE GLASSCHEIBE IN DER MITTE
   function createGlassTableTexture() {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -289,7 +347,7 @@ window.init3DBoard = function (container) {
   glassTableMesh.rotation.x = -Math.PI / 2;
   glassTableGroup.add(glassTableMesh);
 
-  // 5. DEZENTE SCHALLWELLEN & SCHWEBENDE NOTEN IM NEBEL
+  // 6. MUSIK-SCHALLWELLEN & SCHWEBENDE NOTEN IM NEBEL AUSSERHALB
   const soundWaves = [];
   for (let i = 0; i < 3; i++) {
     const waveRing = new THREE.Mesh(
@@ -362,7 +420,7 @@ window.init3DBoard = function (container) {
     });
   }
 
-  // 6. AKTIVER SPIELER SPOTLIGHT
+  // 7. AKTIVER SPIELER SPOTLIGHT
   const playerSpots = [
     { x: -7.5, z: -3.8 },
     { x: 5.5, z: -4.2 },
@@ -394,7 +452,7 @@ window.init3DBoard = function (container) {
     targetSpot.set(spot.x, 0.06, spot.z);
   };
 
-  // 7. SANFTE BOKEH-PARTIKEL
+  // 8. SANFTE BOKEH-PARTIKEL
   const bokehTex = createRadialTexture(
     "rgba(255, 225, 165, 0.36)",
     "rgba(255, 130, 50, 0.12)",
@@ -428,10 +486,11 @@ window.init3DBoard = function (container) {
     });
   }
 
-  // 8. ANIMATION LOOP
+  // 9. ANIMATION LOOP
   const clock = new THREE.Clock();
   let lastAutoSwitch = 0;
   let currentAutoPlayer = 0;
+  const tempColor = new THREE.Color();
 
   function animate() {
     currentAnimFrameId = requestAnimationFrame(animate);
@@ -443,6 +502,19 @@ window.init3DBoard = function (container) {
 
     const pulse = 1 + Math.sin(time * 2.0) * 0.03;
     centerGlow.scale.set(pulse, pulse, 1);
+
+    // Low-Poly Kristall-Dreiecke unter dem Tisch schimmern lassen
+    const colorAttr = facetGeo.attributes.color;
+    for (let i = 0; i < facetMeta.length; i++) {
+      const meta = facetMeta[i];
+      const shimmer = Math.sin(time * meta.speed + meta.phase) * 0.038;
+      tempColor.copy(meta.baseColor).offsetHSL(0, 0, shimmer);
+      const idx = i * 3;
+      colorAttr.setXYZ(idx, tempColor.r, tempColor.g, tempColor.b);
+      colorAttr.setXYZ(idx + 1, tempColor.r, tempColor.g, tempColor.b);
+      colorAttr.setXYZ(idx + 2, tempColor.r, tempColor.g, tempColor.b);
+    }
+    colorAttr.needsUpdate = true;
 
     for (let i = 0; i < soundWaves.length; i++) {
       const w = soundWaves[i];
