@@ -99,8 +99,7 @@ window.init3DBoard = function (container) {
   );
   scene.add(groundMesh);
 
-  // 2. LOW-POLY-FACETTEN UNTER DEM TISCH:
-  // Verschmelzen nach außen hin weich mit dem Nebel statt abzubrechen oder zu verdunkeln
+  // 2. DEZENTE LOW-POLY-FACETTEN UNTER DEM TISCH
   const facetBaseGeo = new THREE.PlaneGeometry(15.6, 11.0, 28, 22);
   facetBaseGeo.rotateX(-Math.PI / 2);
 
@@ -135,7 +134,7 @@ window.init3DBoard = function (container) {
 
   const colorCenter = new THREE.Color("#f59611");
   const colorMid = new THREE.Color("#d9260b");
-  const colorMistBlend = new THREE.Color("#14223d"); // Sanfter Übergang zum blauen Hintergrundnebel
+  const colorMistBlend = new THREE.Color("#14223d");
 
   for (let i = 0; i < fPos.count; i += 3) {
     const x0 = fPos.getX(i);
@@ -156,21 +155,16 @@ window.init3DBoard = function (container) {
       baseColor.copy(colorMid);
     }
 
-    // Verschmelzungsfaktor nach außen: Facetten-Kanten werden weicher und lösen sich in den Nebel auf
-    const blendT = Math.pow(Math.min(Math.max((centerDist - 0.46) / 0.54, 0), 1), 1.35);
-
-    // Dreiecks-Schattierung nach außen hin stark abschwächen, damit Kanten verschwimmen
-    const shadeAmount = 0.16 * (1 - blendT * 0.92);
+    const blendT = Math.pow(Math.min(Math.max((centerDist - 0.45) / 0.55, 0), 1), 1.35);
+    const shadeAmount = 0.14 * (1 - blendT * 0.92);
     baseColor.offsetHSL(0, 0, (Math.random() - 0.5) * shadeAmount);
-
-    // Nach außen weich in den Nebelton überblenden
     baseColor.lerp(colorMistBlend, blendT * 0.85);
 
     facetMeta.push({
       baseColor: baseColor.clone(),
       phase: Math.random() * Math.PI * 2,
       speed: 0.7 + Math.random() * 1.1,
-      shimmerAmp: 0.038 * (1 - blendT * 0.92)
+      shimmerAmp: 0.03 * (1 - blendT * 0.9)
     });
 
     for (let v = 0; v < 3; v++) {
@@ -188,62 +182,116 @@ window.init3DBoard = function (container) {
   boardMesh.position.y = 0.01;
   scene.add(boardMesh);
 
-  // Weicher Nebel-Schleier direkt über dem äußeren Rand der Facetten zum Verschmelzen
-  function createEdgeMistRingTexture() {
+  // 3. DREHENDE SCHALLPLATTE IN DER MITTE
+  function createVinylTexture() {
+    const size = 1024;
     const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 512;
+    canvas.width = size;
+    canvas.height = size;
     const ctx = canvas.getContext("2d");
-    const cx = 256;
-    const cy = 256;
-    ctx.clearRect(0, 0, 512, 512);
+    const cx = size / 2;
+    const cy = size / 2;
+    const outerR = 490;
 
-    const grad = ctx.createRadialGradient(cx, cy, 115, cx, cy, 250);
-    grad.addColorStop(0.0, "rgba(10, 25, 54, 0.0)");
-    grad.addColorStop(0.58, "rgba(10, 25, 54, 0.04)");
-    grad.addColorStop(0.84, "rgba(10, 25, 54, 0.24)");
-    grad.addColorStop(1.0, "rgba(6, 16, 36, 0.42)");
+    ctx.clearRect(0, 0, size, size);
 
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 512);
+    // Dunkles Vinyl
+    const vinylGrad = ctx.createRadialGradient(cx, cy, 120, cx, cy, outerR);
+    vinylGrad.addColorStop(0.0, "#151821");
+    vinylGrad.addColorStop(0.5, "#0b0d13");
+    vinylGrad.addColorStop(1.0, "#141824");
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+    ctx.fillStyle = vinylGrad;
+    ctx.fill();
+
+    // Feine Schallplatten-Rillen
+    for (let r = 175; r < outerR - 14; r += 5) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle =
+        r % 10 === 0
+          ? "rgba(255, 255, 255, 0.055)"
+          : "rgba(0, 0, 0, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // Glanz-Sektor auf der Schallplatte (damit die Drehung klar erkennbar ist)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR - 6, 0, Math.PI * 2);
+    ctx.clip();
+
+    const sheen1 = ctx.createLinearGradient(-450, -450, 450, 450);
+    sheen1.addColorStop(0.0, "rgba(255, 255, 255, 0.0)");
+    sheen1.addColorStop(0.36, "rgba(255, 255, 255, 0.0)");
+    sheen1.addColorStop(0.48, "rgba(175, 215, 255, 0.14)");
+    sheen1.addColorStop(0.52, "rgba(255, 240, 195, 0.18)");
+    sheen1.addColorStop(0.64, "rgba(255, 255, 255, 0.0)");
+    sheen1.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
+    ctx.fillStyle = sheen1;
+    ctx.fillRect(-512, -512, 1024, 1024);
+
+    // Marker-Linie / Markierung auf dem Vinyl für sichtbare Rotation
+    ctx.rotate(0.4);
+    ctx.strokeStyle = "rgba(255, 200, 95, 0.38)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(175, 0);
+    ctx.lineTo(outerR - 18, 0);
+    ctx.stroke();
+    ctx.restore();
+
+    // Mittleres Label (warmes Gold/Rot)
+    const labelGrad = ctx.createRadialGradient(cx, cy, 18, cx, cy, 165);
+    labelGrad.addColorStop(0.0, "#f59611");
+    labelGrad.addColorStop(0.75, "#d9260b");
+    labelGrad.addColorStop(1.0, "#7a0912");
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 165, 0, Math.PI * 2);
+    ctx.fillStyle = labelGrad;
+    ctx.fill();
+
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "rgba(255, 235, 180, 0.45)";
+    ctx.stroke();
+
+    // Spindel-Loch in der Mitte
+    ctx.beginPath();
+    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.fillStyle = "#061024";
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.stroke();
+
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
 
-  const edgeMistMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(15.4, 10.8),
+  const vinylGroup = new THREE.Group();
+  vinylGroup.scale.set(1.18, 1, 0.92);
+  vinylGroup.position.set(0, 0.06, 0);
+  scene.add(vinylGroup);
+
+  const vinylMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(8.2, 8.2),
     new THREE.MeshBasicMaterial({
-      map: createEdgeMistRingTexture(),
+      map: createVinylTexture(),
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.92,
       depthWrite: false
     })
   );
-  edgeMistMesh.rotation.x = -Math.PI / 2;
-  edgeMistMesh.position.set(0, 0.025, 0);
-  scene.add(edgeMistMesh);
+  vinylMesh.rotation.x = -Math.PI / 2;
+  vinylGroup.add(vinylMesh);
 
-  // 3. WEICHES ZENTRALES LICHT UNTER DEM TISCH
-  const centerGlowTex = createRadialTexture(
-    "rgba(255, 225, 140, 0.36)",
-    "rgba(255, 145, 45, 0.15)",
-    "rgba(255, 90, 20, 0)"
-  );
-  const centerGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(12.5, 9.5),
-    new THREE.MeshBasicMaterial({
-      map: centerGlowTex,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    })
-  );
-  centerGlow.rotation.x = -Math.PI / 2;
-  centerGlow.position.set(0, 0.04, 0);
-  scene.add(centerGlow);
-
-  // 4. RUHIGE GLASSCHEIBE IN DER MITTE
+  // 4. RUHIGE GLASSCHEIBE DARÜBER
   function createGlassTableTexture() {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -255,45 +303,15 @@ window.init3DBoard = function (container) {
     ctx.clearRect(0, 0, 1024, 1024);
 
     const glassBody = ctx.createRadialGradient(cx, cy, 40, cx, cy, 495);
-    glassBody.addColorStop(0.0, "rgba(255, 248, 230, 0.05)");
-    glassBody.addColorStop(0.75, "rgba(255, 240, 210, 0.08)");
-    glassBody.addColorStop(0.96, "rgba(255, 235, 195, 0.14)");
+    glassBody.addColorStop(0.0, "rgba(255, 248, 230, 0.03)");
+    glassBody.addColorStop(0.75, "rgba(255, 240, 210, 0.06)");
+    glassBody.addColorStop(0.96, "rgba(255, 235, 195, 0.12)");
     glassBody.addColorStop(1.0, "rgba(255, 235, 195, 0.0)");
 
     ctx.fillStyle = glassBody;
     ctx.beginPath();
     ctx.arc(cx, cy, 495, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.save();
-    for (let r = 240; r <= 482; r += 5) {
-      const norm = (r - 240) / (482 - 240);
-      const fade = Math.sin(norm * Math.PI);
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(255, 242, 210, ${fade * 0.08})`;
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, 490, 0, Math.PI * 2);
-    ctx.clip();
-
-    const sheen = ctx.createLinearGradient(120, 120, 900, 900);
-    sheen.addColorStop(0.0, "rgba(255, 255, 255, 0.0)");
-    sheen.addColorStop(0.32, "rgba(255, 255, 255, 0.0)");
-    sheen.addColorStop(0.42, "rgba(255, 252, 240, 0.08)");
-    sheen.addColorStop(0.5, "rgba(255, 255, 255, 0.0)");
-    sheen.addColorStop(0.58, "rgba(255, 252, 240, 0.05)");
-    sheen.addColorStop(0.68, "rgba(255, 255, 255, 0.0)");
-    sheen.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
-
-    ctx.fillStyle = sheen;
-    ctx.fillRect(0, 0, 1024, 1024);
-    ctx.restore();
 
     ctx.save();
     ctx.beginPath();
@@ -440,131 +458,4 @@ window.init3DBoard = function (container) {
         x = (Math.random() < 0.5 ? -1 : 1) * (9.5 + Math.random() * 14);
         z = -18 + Math.random() * 26;
       } else {
-        x = (Math.random() - 0.5) * 34;
-        z = -9.5 - Math.random() * 16;
-      }
-      guard++;
-    } while (getTableNormDist(x, z) < 1.25 && guard < 20);
-
-    plate.position.set(x, 0.35 + Math.random() * 1.8, z);
-  }
-
-  const plateTex = createGlossyPlateTexture();
-  const plateGeo = new THREE.PlaneGeometry(1.1, 1.1);
-  const plates = [];
-
-  for (let i = 0; i < 18; i++) {
-    const mat = new THREE.MeshBasicMaterial({
-      map: plateTex,
-      transparent: true,
-      opacity: 0.78,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
-
-    const plate = new THREE.Mesh(plateGeo, mat);
-    placeOutsideTable(plate);
-
-    plate.rotation.set(
-      -Math.PI / 2 + (Math.random() - 0.5) * 0.65,
-      (Math.random() - 0.5) * 0.65,
-      Math.random() * Math.PI * 2
-    );
-
-    scene.add(plate);
-    plates.push({
-      mesh: plate,
-      baseY: plate.position.y,
-      vx: (Math.random() - 0.5) * 0.16,
-      vz: (Math.random() - 0.5) * 0.12,
-      rotSpeedZ: (Math.random() - 0.5) * 0.22,
-      phase: Math.random() * Math.PI * 2,
-      blurSpeed: 0.55 + Math.random() * 0.45
-    });
-  }
-
-  // 7. ANIMATION LOOP
-  const clock = new THREE.Clock();
-  const tempColor = new THREE.Color();
-
-  function animate() {
-    currentAnimFrameId = requestAnimationFrame(animate);
-    const delta = clock.getDelta();
-    const time = clock.getElapsedTime();
-
-    glassTableMat.opacity = 0.88 + Math.sin(time * 1.8) * 0.06;
-
-    const pulse = 1 + Math.sin(time * 2.0) * 0.03;
-    centerGlow.scale.set(pulse, pulse, 1);
-
-    const colorAttr = facetGeo.attributes.color;
-    for (let i = 0; i < facetMeta.length; i++) {
-      const meta = facetMeta[i];
-      const shimmer = Math.sin(time * meta.speed + meta.phase) * meta.shimmerAmp;
-      tempColor.copy(meta.baseColor).offsetHSL(0, 0, shimmer);
-      const idx = i * 3;
-      colorAttr.setXYZ(idx, tempColor.r, tempColor.g, tempColor.b);
-      colorAttr.setXYZ(idx + 1, tempColor.r, tempColor.g, tempColor.b);
-      colorAttr.setXYZ(idx + 2, tempColor.r, tempColor.g, tempColor.b);
-    }
-    colorAttr.needsUpdate = true;
-
-    for (let i = 0; i < mistClouds.length; i++) {
-      const c = mistClouds[i];
-      c.mesh.position.x += c.vx * delta;
-      c.mesh.position.z += c.vz * delta;
-      c.mesh.material.opacity = 0.18 + Math.sin(time * 0.7 + c.phase) * 0.06;
-      if (c.mesh.position.x > 24) c.mesh.position.x = -24;
-      if (c.mesh.position.x < -24) c.mesh.position.x = 24;
-      if (c.mesh.position.z > 14) c.mesh.position.z = -28;
-      if (c.mesh.position.z < -28) c.mesh.position.z = 14;
-    }
-
-    for (let i = 0; i < plates.length; i++) {
-      const p = plates[i];
-      const nextX = p.mesh.position.x + p.vx * delta;
-      const nextZ = p.mesh.position.z + p.vz * delta;
-
-      if (getTableNormDist(nextX, nextZ) < 1.22) {
-        p.vx *= -1;
-        p.vz *= -1;
-      } else {
-        p.mesh.position.x = nextX;
-        p.mesh.position.z = nextZ;
-      }
-
-      p.mesh.position.y = p.baseY + Math.sin(time * 0.8 + p.phase) * 0.18;
-      p.mesh.rotation.z += p.rotSpeedZ * delta;
-
-      const softFactor = 0.5 + 0.5 * Math.sin(time * p.blurSpeed + p.phase);
-      const scale = 0.92 + softFactor * 0.42;
-      p.mesh.scale.set(scale, scale, 1);
-      p.mesh.material.opacity = 0.85 - softFactor * 0.35;
-
-      if (
-        p.mesh.position.x > 24 ||
-        p.mesh.position.x < -24 ||
-        p.mesh.position.z > 14 ||
-        p.mesh.position.z < -28 ||
-        getTableNormDist(p.mesh.position.x, p.mesh.position.z) < 1.2
-      ) {
-        placeOutsideTable(p.mesh);
-        p.baseY = p.mesh.position.y;
-      }
-    }
-
-    renderer.render(scene, camera);
-  }
-  animate();
-
-  currentResizeHandler = function () {
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    if (!w || !h) return;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-  };
-  window.addEventListener("resize", currentResizeHandler);
-};
+        x = (Math.random() - 0.5) * 34
