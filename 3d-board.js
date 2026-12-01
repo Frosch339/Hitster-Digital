@@ -35,7 +35,7 @@ window.init3DBoard = function (container) {
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.06;
   container.appendChild(renderer.domElement);
 
   function createRadialTexture(innerColor, midColor, outerColor) {
@@ -100,7 +100,7 @@ window.init3DBoard = function (container) {
   scene.add(groundMesh);
 
   // 2. LOW-POLY-FACETTEN UNTER DEM TISCH:
-  // Nach außen hin sauber in den Nebel auflösend (kein Aufhellen nach Weiß, keine Lücke)
+  // Nach außen hin sauber in den Nebel auflösend
   const facetBaseGeo = new THREE.PlaneGeometry(15.6, 11.0, 28, 22);
   facetBaseGeo.rotateX(-Math.PI / 2);
 
@@ -156,12 +156,13 @@ window.init3DBoard = function (container) {
       baseColor.lerpColors(colorMid, colorEdge, Math.min((centerDist - 0.52) / 0.48, 1));
     }
 
-    // Facetten-Schattierung innerhalb der Scheibe
     const shadeOffset = (Math.random() - 0.5) * 0.16;
     baseColor.offsetHSL(0, 0, shadeOffset);
 
-    // Nach außen hin (ab ca. 0.65 bis 1.0) weich in die Nebelfarbe cFog auflösen
-    const dissolveT = Math.pow(Math.min(Math.max((centerDist - 0.62) / 0.38, 0), 1), 1.35);
+    const dissolveT = Math.pow(
+      Math.min(Math.max((centerDist - 0.62) / 0.38, 0), 1),
+      1.35
+    );
     baseColor.lerp(cFog, dissolveT);
 
     facetMeta.push({
@@ -329,32 +330,35 @@ window.init3DBoard = function (container) {
     });
   }
 
-  // 6. 3D-PLÄTTCHEN MIT ÜBERGANG VON SCHARF ZU UNSCHAFREM HOF
-  // Jedes Plättchen hat einen klaren inneren Kern + weichen unscharfen Halo auf einer Textur
-  function createSharpToBlurPlateTexture() {
+  // 6. SCHÄRFERE, GLÄNZENDE 3D-PLÄTTCHEN NUR NEBEN / AUSSERHALB DER SPIELFLÄCHE
+  function createGlossyPlateTexture() {
     const canvas = document.createElement("canvas");
     canvas.width = 256;
     canvas.height = 256;
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, 256, 256);
 
-    // Weicher, verschwommener Halo außen
-    const halo = ctx.createRadialGradient(128, 128, 12, 128, 128, 122);
-    halo.addColorStop(0.0, "rgba(215, 235, 255, 0.45)");
-    halo.addColorStop(0.45, "rgba(130, 185, 255, 0.18)");
-    halo.addColorStop(1.0, "rgba(20, 60, 140, 0)");
-    ctx.fillStyle = halo;
+    // Dezenter Glanz-Hof direkt um das Plättchen
+    const glow = ctx.createRadialGradient(128, 128, 16, 128, 128, 92);
+    glow.addColorStop(0.0, "rgba(225, 245, 255, 0.42)");
+    glow.addColorStop(0.55, "rgba(110, 175, 255, 0.14)");
+    glow.addColorStop(1.0, "rgba(15, 45, 110, 0)");
+    ctx.fillStyle = glow;
     ctx.fillRect(0, 0, 256, 256);
 
-    // Schärferes 3D-Plättchen im Zentrum (leicht abgerundete Kante, klarer Glanz)
+    // Klares, glänzendes Plättchen
     ctx.save();
     ctx.translate(128, 128);
-    ctx.fillStyle = "rgba(245, 250, 255, 0.88)";
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
-    ctx.lineWidth = 3;
+    ctx.rotate(-0.18);
 
-    const r = 34;
-    const rad = 7;
+    const r = 38;
+    const rad = 8;
+
+    const bodyGrad = ctx.createLinearGradient(-r, -r, r, r);
+    bodyGrad.addColorStop(0.0, "rgba(255, 255, 255, 0.98)");
+    bodyGrad.addColorStop(0.45, "rgba(195, 228, 255, 0.86)");
+    bodyGrad.addColorStop(1.0, "rgba(105, 165, 245, 0.72)");
+
     ctx.beginPath();
     ctx.moveTo(-r + rad, -r);
     ctx.lineTo(r - rad, -r);
@@ -366,12 +370,26 @@ window.init3DBoard = function (container) {
     ctx.lineTo(-r, -r + rad);
     ctx.quadraticCurveTo(-r, -r, -r + rad, -r);
     ctx.closePath();
+
+    ctx.fillStyle = bodyGrad;
     ctx.fill();
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 1)";
+    ctx.lineWidth = 3.5;
     ctx.stroke();
 
-    // Kleiner Glanzstreifen auf dem Plättchen
-    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
-    ctx.fillRect(-r + 6, -r + 6, (r - 6) * 2, 7);
+    // Heller Glanzreflex oben links
+    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.beginPath();
+    ctx.roundRect(-r + 7, -r + 7, r * 2 - 14, 11, 5);
+    ctx.fill();
+
+    // Kleiner Glanzpunkt
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(-14, -14, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -379,43 +397,60 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  const plateTex = createSharpToBlurPlateTexture();
-  const plateGeo = new THREE.PlaneGeometry(1.15, 1.15);
+  function placeOutsideTable(plate) {
+    // Platzierung seitlich oder weiter nach hinten im Raum, nie über dem Tisch
+    let x = 0;
+    let z = 0;
+    let guard = 0;
+    do {
+      const side = Math.random();
+      if (side < 0.42) {
+        // Links oder rechts neben dem Tisch
+        x = (Math.random() < 0.5 ? -1 : 1) * (9.5 + Math.random() * 14);
+        z = -18 + Math.random() * 26;
+      } else {
+        // Weiter hinten im Nebelraum
+        x = (Math.random() - 0.5) * 34;
+        z = -9.5 - Math.random() * 16;
+      }
+      guard++;
+    } while (getTableNormDist(x, z) < 1.25 && guard < 20);
+
+    plate.position.set(x, 0.35 + Math.random() * 1.8, z);
+  }
+
+  const plateTex = createGlossyPlateTexture();
+  const plateGeo = new THREE.PlaneGeometry(1.1, 1.1);
   const plates = [];
 
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 18; i++) {
     const mat = new THREE.MeshBasicMaterial({
       map: plateTex,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.78,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
 
     const plate = new THREE.Mesh(plateGeo, mat);
-    const px = (Math.random() - 0.5) * 38;
-    const pz = -26 + Math.random() * 36;
-    const py = 0.25 + Math.random() * 2.2;
+    placeOutsideTable(plate);
 
-    plate.position.set(px, py, pz);
-    // Als echtes 3D-Plättchen leicht in den Raum gekippt
     plate.rotation.set(
-      -Math.PI / 2 + (Math.random() - 0.5) * 0.85,
-      (Math.random() - 0.5) * 0.9,
+      -Math.PI / 2 + (Math.random() - 0.5) * 0.65,
+      (Math.random() - 0.5) * 0.65,
       Math.random() * Math.PI * 2
     );
 
     scene.add(plate);
     plates.push({
       mesh: plate,
-      baseY: py,
-      vx: (Math.random() - 0.5) * 0.26,
-      vz: (Math.random() - 0.5) * 0.18,
-      rotSpeedX: (Math.random() - 0.5) * 0.25,
-      rotSpeedZ: (Math.random() - 0.5) * 0.3,
+      baseY: plate.position.y,
+      vx: (Math.random() - 0.5) * 0.16,
+      vz: (Math.random() - 0.5) * 0.12,
+      rotSpeedZ: (Math.random() - 0.5) * 0.22,
       phase: Math.random() * Math.PI * 2,
-      blurSpeed: 0.65 + Math.random() * 0.65
+      blurSpeed: 0.55 + Math.random() * 0.45
     });
   }
 
@@ -433,7 +468,6 @@ window.init3DBoard = function (container) {
     const pulse = 1 + Math.sin(time * 2.0) * 0.03;
     centerGlow.scale.set(pulse, pulse, 1);
 
-    // Low-Poly-Facetten schimmern lassen und nach außen weich auflösen
     const colorAttr = facetGeo.attributes.color;
     for (let i = 0; i < facetMeta.length; i++) {
       const meta = facetMeta[i];
@@ -446,7 +480,6 @@ window.init3DBoard = function (container) {
     }
     colorAttr.needsUpdate = true;
 
-    // Nebelwolken langsam ziehen lassen
     for (let i = 0; i < mistClouds.length; i++) {
       const c = mistClouds[i];
       c.mesh.position.x += c.vx * delta;
@@ -458,26 +491,39 @@ window.init3DBoard = function (container) {
       if (c.mesh.position.z < -28) c.mesh.position.z = 14;
     }
 
-    // 3D-Plättchen: sanftes Driften + Übergang von schärfer (kleiner/klarer) zu unschärfer (größer/weicher)
+    // 3D-Plättchen: glänzend, nur neben/hinter dem Tisch und sanft in weicheren Hof übergehend
     for (let i = 0; i < plates.length; i++) {
       const p = plates[i];
-      p.mesh.position.x += p.vx * delta;
-      p.mesh.position.z += p.vz * delta;
-      p.mesh.position.y = p.baseY + Math.sin(time * 0.8 + p.phase) * 0.25;
+      const nextX = p.mesh.position.x + p.vx * delta;
+      const nextZ = p.mesh.position.z + p.vz * delta;
 
-      p.mesh.rotation.x += p.rotSpeedX * delta;
+      // Falls das Plättchen in den Tischbereich wandern würde, Richtung umkehren oder neu setzen
+      if (getTableNormDist(nextX, nextZ) < 1.22) {
+        p.vx *= -1;
+        p.vz *= -1;
+      } else {
+        p.mesh.position.x = nextX;
+        p.mesh.position.z = nextZ;
+      }
+
+      p.mesh.position.y = p.baseY + Math.sin(time * 0.8 + p.phase) * 0.18;
       p.mesh.rotation.z += p.rotSpeedZ * delta;
 
-      // blurFactor: 0 = schärferer Zustand, 1 = weicherer/verschwommener Zustand
-      const blurFactor = 0.5 + 0.5 * Math.sin(time * p.blurSpeed + p.phase);
-      const scale = 0.85 + blurFactor * 0.95;
+      const softFactor = 0.5 + 0.5 * Math.sin(time * p.blurSpeed + p.phase);
+      const scale = 0.92 + softFactor * 0.42;
       p.mesh.scale.set(scale, scale, 1);
-      p.mesh.material.opacity = 0.55 - blurFactor * 0.36;
+      p.mesh.material.opacity = 0.85 - softFactor * 0.35;
 
-      if (p.mesh.position.x > 23) p.mesh.position.x = -23;
-      if (p.mesh.position.x < -23) p.mesh.position.x = 23;
-      if (p.mesh.position.z > 13) p.mesh.position.z = -27;
-      if (p.mesh.position.z < -27) p.mesh.position.z = 13;
+      if (
+        p.mesh.position.x > 24 ||
+        p.mesh.position.x < -24 ||
+        p.mesh.position.z > 14 ||
+        p.mesh.position.z < -28 ||
+        getTableNormDist(p.mesh.position.x, p.mesh.position.z) < 1.2
+      ) {
+        placeOutsideTable(p.mesh);
+        p.baseY = p.mesh.position.y;
+      }
     }
 
     renderer.render(scene, camera);
