@@ -47,9 +47,9 @@ window.init3DBoard = function (container) {
 
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(width, height),
-    0.36, // strength: angenehm und kontrolliert
-    0.32,  // radius
-    0.35  // threshold: nur helle Spitzen glühen leicht
+    0.36, // strength: angenehm dosiert, nicht zu grell
+    0.32, // radius
+    0.35  // threshold
   );
   composer.addPass(bloomPass);
 
@@ -228,50 +228,66 @@ window.init3DBoard = function (container) {
     "x-"
   );
 
-  // 3. LEUCHTENDER MITTEL-RING (OHNE KARTE DARIN)
+  // 3. MITTEL-RING: EINGELASSENER BODENRING + KLEINE METALL-ERHÖHUNG + OBERER LEUCHTRING
   const centerRingGroup = new THREE.Group();
   centerRingGroup.scale.set(1.15, 1, 0.88);
-  centerRingGroup.position.set(0, 0.035, 0);
+  centerRingGroup.position.set(0, 0.015, 0);
   boardGroup.add(centerRingGroup);
 
-  const outerGlowRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.75, 2.02, 72),
+  // A) Eingelassener äußerer Leuchtring im Boden
+  const recessedGlowRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.78, 2.04, 80),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color("#7dd3fc").multiplyScalar(1.2),
+      color: new THREE.Color("#38bdf8").multiplyScalar(1.35),
       transparent: true,
-      opacity: 0.8,
+      opacity: 0.78,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     })
   );
-  outerGlowRing.rotation.x = -Math.PI / 2;
-  centerRingGroup.add(outerGlowRing);
+  recessedGlowRing.rotation.x = -Math.PI / 2;
+  recessedGlowRing.position.y = 0.012;
+  centerRingGroup.add(recessedGlowRing);
 
-  const innerGrooveRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.25, 1.38, 72),
+  // B) Kleine runde Metall-Erhöhung (flacher, feiner Metall-Steg auf dem Boden)
+  const metalLipMesh = new THREE.Mesh(
+    new THREE.TorusGeometry(1.56, 0.065, 20, 80),
     new THREE.MeshBasicMaterial({
-      color: "#38bdf8",
+      color: "#8ea6c8"
+    })
+  );
+  metalLipMesh.rotation.x = Math.PI / 2;
+  metalLipMesh.scale.set(1, 1, 2.2);
+  metalLipMesh.position.y = 0.045;
+  centerRingGroup.add(metalLipMesh);
+
+  // C) Kleiner leuchtender Ring oben auf der Metall-Erhöhung
+  const topSmallGlowRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.48, 1.62, 80),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color("#7dd3fc").multiplyScalar(1.65),
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.92,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     })
   );
-  innerGrooveRing.rotation.x = -Math.PI / 2;
-  centerRingGroup.add(innerGrooveRing);
+  topSmallGlowRing.rotation.x = -Math.PI / 2;
+  topSmallGlowRing.position.y = 0.118;
+  centerRingGroup.add(topSmallGlowRing);
 
-  // 4. EQUALIZER-SEGMENTE IN DER INNENWAND (KLAR SICHTBAR + DEZENTER BLOOM)
+  // 4. EQUALIZER-SEGMENTE IN DER INNENWAND
   const eqColumns = [];
   const segmentsPerColumn = 5;
   const segGeo = new THREE.BoxGeometry(0.52, 0.055, 0.03);
 
   const paletteConfig = [
-    { hex: "#ff2e9f", boost: 2.5 },  // Pink kräftiger, damit es klar glüht
-    { hex: "#18d2ff", boost: 1.75 }, // Cyan klar leuchtend
-    { hex: "#39ff88", boost: 1.2 },  // Grün etwas gezügelt, damit es nicht dominiert
-    { hex: "#c05cff", boost: 2.25 }   // Violett kräftig gebündelt
+    { hex: "#ff2e9f", boost: 2.5 },
+    { hex: "#18d2ff", boost: 1.75 },
+    { hex: "#39ff88", boost: 1.2 },
+    { hex: "#c05cff", boost: 2.25 }
   ];
   const activeColorsBoosted = paletteConfig.map((cfg) =>
     new THREE.Color(cfg.hex).multiplyScalar(cfg.boost)
@@ -331,7 +347,6 @@ window.init3DBoard = function (container) {
         const cell = new THREE.Mesh(segGeo, mat);
         const y = 0.11 + s * 0.095;
 
-        // Deutlich vor der Innenwand-Ebene (+0.025), damit nichts verdeckt wird
         if (wallSide === "back") {
           cell.position.set(baseX, y, -boardDepth / 2 + 0.025);
         } else if (wallSide === "left") {
@@ -423,8 +438,9 @@ window.init3DBoard = function (container) {
     const delta = Math.min(clock.getDelta(), 0.05);
     const time = clock.getElapsedTime();
 
-    const ringPulse = 1 + Math.sin(time * 2.2) * 0.025;
-    outerGlowRing.scale.set(ringPulse, ringPulse, 1);
+    const ringPulse = 1 + Math.sin(time * 2.2) * 0.02;
+    recessedGlowRing.scale.set(ringPulse, ringPulse, 1);
+    topSmallGlowRing.material.opacity = 0.84 + Math.sin(time * 2.2) * 0.12;
 
     let hasLiveAudio = false;
     if (analyser && freqData) {
