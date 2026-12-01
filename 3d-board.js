@@ -20,10 +20,10 @@ window.init3DBoard = function (container) {
   const width = Math.max(container.clientWidth, 1);
   const height = Math.max(container.clientHeight, 1);
 
-  const fogColor = new THREE.Color("#1f0308");
+  const fogColor = new THREE.Color("#1a0207");
   const scene = new THREE.Scene();
   scene.background = fogColor.clone();
-  scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.02);
+  scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.024);
 
   // Mittige Ausrichtung auf (0, 0, 0)
   const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 150);
@@ -35,7 +35,7 @@ window.init3DBoard = function (container) {
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 1.05;
   container.appendChild(renderer.domElement);
 
   function createRadialTexture(innerColor, midColor, outerColor) {
@@ -54,33 +54,36 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // 1. WEITER NEBEL-BODEN AUSSERHALB / INS UNENDLICHE
-  const groundGeo = new THREE.PlaneGeometry(220, 220, 64, 64);
+  // Hilfsfunktion: Normalisierter Abstand zur ovalen Glasscheibe
+  // <= 1.0 bedeutet: liegt innerhalb / unter der Scheibe
+  const tableRadiusX = 7.25;
+  const tableRadiusZ = 5.05;
+  function getTableNormDist(x, z) {
+    return Math.hypot(x / tableRadiusX, z / tableRadiusZ);
+  }
+
+  // 1. WEITER NEBEL-BODEN AUSSERHALB INS UNENDLICHE
+  const groundGeo = new THREE.PlaneGeometry(240, 240, 64, 64);
   groundGeo.rotateX(-Math.PI / 2);
 
   const gPos = groundGeo.attributes.position;
   const gColors = new Float32Array(gPos.count * 3);
-  const cOuterRed = new THREE.Color("#45040d");
   const cFog = fogColor.clone();
-  const tmpColor = new THREE.Color();
 
   for (let i = 0; i < gPos.count; i++) {
     const x = gPos.getX(i);
     const z = gPos.getZ(i);
-    const dist = Math.hypot(x * 0.85, z * 1.1);
+    const normDist = getTableNormDist(x, z);
+    gPos.setY(
+      i,
+      normDist > 1.15
+        ? -0.05 + Math.sin(x * 0.06) * Math.cos(z * 0.06) * 0.45
+        : -0.05
+    );
 
-    if (dist > 9) {
-      gPos.setY(i, -0.04 + Math.sin(x * 0.06) * Math.cos(z * 0.06) * 0.4);
-    } else {
-      gPos.setY(i, -0.04);
-    }
-
-    const t = Math.min(Math.max((dist - 7) / 28, 0), 1);
-    tmpColor.lerpColors(cOuterRed, cFog, t);
-
-    gColors[i * 3] = tmpColor.r;
-    gColors[i * 3 + 1] = tmpColor.g;
-    gColors[i * 3 + 2] = tmpColor.b;
+    gColors[i * 3] = cFog.r;
+    gColors[i * 3 + 1] = cFog.g;
+    gColors[i * 3 + 2] = cFog.b;
   }
   groundGeo.setAttribute("color", new THREE.BufferAttribute(gColors, 3));
 
@@ -90,19 +93,31 @@ window.init3DBoard = function (container) {
   );
   scene.add(groundMesh);
 
-  // 2. LOW-POLY KRISTALL-FACETTEN NUR IN DER MITTE UNTER DEM TISCH
-  const facetBaseGeo = new THREE.PlaneGeometry(22, 16, 16, 12);
+  // 2. LOW-POLY KRISTALL-FACETTEN NUR UNTER DER RUNDEN/OVALEN SCHEIBE
+  const facetBaseGeo = new THREE.PlaneGeometry(16, 12, 18, 14);
   facetBaseGeo.rotateX(-Math.PI / 2);
 
   const fBasePos = facetBaseGeo.attributes.position;
   for (let i = 0; i < fBasePos.count; i++) {
     const x = fBasePos.getX(i);
     const z = fBasePos.getZ(i);
-    // Äußere Randpunkte ungestört lassen, damit der Übergang weich bleibt
-    if (Math.abs(x) < 9.8 && Math.abs(z) < 6.8) {
-      fBasePos.setX(i, x + (Math.random() - 0.5) * 1.25);
-      fBasePos.setZ(i, z + (Math.random() - 0.5) * 1.25);
-      fBasePos.setY(i, (Math.random() - 0.5) * 0.07);
+    const normDist = getTableNormDist(x, z);
+
+    // Eckpunkte außerhalb der Scheibe auf den Scheibenrand ziehen,
+    // damit kein eckiges Netz über die runde Scheibe hinausragt
+    if (normDist > 1.0) {
+      const scale = 1.0 / normDist;
+      fBasePos.setX(i, x * scale);
+      fBasePos.setZ(i, z * scale);
+    } else if (normDist > 0.15) {
+      const jx = x + (Math.random() - 0.5) * 0.85;
+      const jz = z + (Math.random() - 0.5) * 0.85;
+      const jNorm = getTableNormDist(jx, jz);
+      if (jNorm <= 1.0) {
+        fBasePos.setX(i, jx);
+        fBasePos.setZ(i, jz);
+      }
+      fBasePos.setY(i, (Math.random() - 0.5) * 0.05);
     }
   }
 
@@ -118,25 +133,44 @@ window.init3DBoard = function (container) {
   const colorEdge = new THREE.Color("#5c0610");
 
   for (let i = 0; i < fPos.count; i += 3) {
-    const cx = (fPos.getX(i) + fPos.getX(i + 1) + fPos.getX(i + 2)) / 3;
-    const cz = (fPos.getZ(i) + fPos.getZ(i + 1) + fPos.getZ(i + 2)) / 3;
-    const dist = Math.hypot(cx * 0.85, cz * 1.2);
+    const x0 = fPos.getX(i);
+    const z0 = fPos.getZ(i);
+    const x1 = fPos.getX(i + 1);
+    const z1 = fPos.getZ(i + 1);
+    const x2 = fPos.getX(i + 2);
+    const z2 = fPos.getZ(i + 2);
+
+    const cx = (x0 + x1 + x2) / 3;
+    const cz = (z0 + z1 + z2) / 3;
+
+    const maxVertexDist = Math.max(
+      getTableNormDist(x0, z0),
+      getTableNormDist(x1, z1),
+      getTableNormDist(x2, z2)
+    );
+    const centerDist = getTableNormDist(cx, cz);
 
     const baseColor = new THREE.Color();
-    if (dist < 5.6) {
-      baseColor.lerpColors(colorCenter, colorMid, Math.pow(dist / 5.6, 1.3));
+    // Dreiecke, die außerhalb der Scheibe liegen, in den dunklen Nebel setzen
+    if (maxVertexDist > 1.01) {
+      baseColor.copy(cFog);
+    } else if (centerDist < 0.55) {
+      baseColor.lerpColors(colorCenter, colorMid, Math.pow(centerDist / 0.55, 1.3));
     } else {
-      const t = Math.min((dist - 5.6) / 6.5, 1);
+      const t = Math.min((centerDist - 0.55) / 0.45, 1);
       baseColor.lerpColors(colorMid, colorEdge, t);
     }
 
-    const shadeOffset = (Math.random() - 0.5) * 0.16;
-    baseColor.offsetHSL(0, 0, shadeOffset);
+    const insideTable = maxVertexDist <= 1.01;
+    if (insideTable) {
+      baseColor.offsetHSL(0, 0, (Math.random() - 0.5) * 0.15);
+    }
 
     facetMeta.push({
       baseColor: baseColor.clone(),
       phase: Math.random() * Math.PI * 2,
-      speed: 0.7 + Math.random() * 1.2
+      speed: 0.7 + Math.random() * 1.2,
+      insideTable
     });
 
     for (let v = 0; v < 3; v++) {
@@ -156,12 +190,12 @@ window.init3DBoard = function (container) {
 
   // 3. WARMES ZENTRALES LICHT UNTER DEM TISCH
   const centerGlowTex = createRadialTexture(
-    "rgba(255, 220, 125, 0.38)",
-    "rgba(255, 135, 20, 0.16)",
+    "rgba(255, 220, 125, 0.36)",
+    "rgba(255, 135, 20, 0.15)",
     "rgba(255, 80, 0, 0)"
   );
   const centerGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(13.0, 10.0),
+    new THREE.PlaneGeometry(12.0, 9.0),
     new THREE.MeshBasicMaterial({
       map: centerGlowTex,
       transparent: true,
@@ -351,11 +385,11 @@ window.init3DBoard = function (container) {
   const soundWaves = [];
   for (let i = 0; i < 3; i++) {
     const waveRing = new THREE.Mesh(
-      new THREE.RingGeometry(8.2, 8.34, 96),
+      new THREE.RingGeometry(8.5, 8.64, 96),
       new THREE.MeshBasicMaterial({
         color: "#ff9b38",
         transparent: true,
-        opacity: 0.09,
+        opacity: 0.08,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false
@@ -377,45 +411,41 @@ window.init3DBoard = function (container) {
     ctx.font = "600 72px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(255, 224, 175, 0.55)";
+    ctx.fillStyle = "rgba(255, 224, 175, 0.5)";
     ctx.fillText(glyph, 64, 68);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
 
-  const noteTextures = [
-    createNoteTexture("♪"),
-    createNoteTexture("♫")
-  ];
-
+  const noteTextures = [createNoteTexture("♪"), createNoteTexture("♫")];
   const musicNotes = [];
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 14; i++) {
     const mat = new THREE.SpriteMaterial({
       map: noteTextures[i % noteTextures.length],
       transparent: true,
-      opacity: 0.11 + Math.random() * 0.14,
+      opacity: 0.09 + Math.random() * 0.12,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
     const sprite = new THREE.Sprite(mat);
 
-    const angle = (i / 16) * Math.PI * 2 + Math.random() * 0.35;
-    const radius = 12 + Math.random() * 28;
+    const angle = (i / 14) * Math.PI * 2 + Math.random() * 0.35;
+    const radius = 13 + Math.random() * 28;
     const x = Math.cos(angle) * radius;
     const z = Math.sin(angle) * radius - 6;
-    const y = 1.2 + Math.random() * 5.0;
+    const y = 1.4 + Math.random() * 4.5;
 
     sprite.position.set(x, y, z);
-    const s = 1.1 + Math.random() * 1.4;
+    const s = 1.1 + Math.random() * 1.3;
     sprite.scale.set(s, s, 1);
 
     scene.add(sprite);
     musicNotes.push({
       sprite,
       baseY: y,
-      speedY: 0.2 + Math.random() * 0.25,
-      driftX: (Math.random() - 0.5) * 0.2,
+      speedY: 0.2 + Math.random() * 0.22,
+      driftX: (Math.random() - 0.5) * 0.18,
       phase: Math.random() * Math.PI * 2
     });
   }
@@ -454,34 +484,34 @@ window.init3DBoard = function (container) {
 
   // 8. SANFTE BOKEH-PARTIKEL
   const bokehTex = createRadialTexture(
-    "rgba(255, 225, 165, 0.36)",
-    "rgba(255, 130, 50, 0.12)",
+    "rgba(255, 225, 165, 0.34)",
+    "rgba(255, 130, 50, 0.11)",
     "rgba(255, 70, 15, 0)"
   );
   const bokehParticles = [];
-  for (let i = 0; i < 18; i++) {
-    const size = 1.6 + Math.random() * 2.5;
+  for (let i = 0; i < 16; i++) {
+    const size = 1.6 + Math.random() * 2.4;
     const pMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(size, size),
       new THREE.MeshBasicMaterial({
         map: bokehTex,
         transparent: true,
-        opacity: 0.12 + Math.random() * 0.16,
+        opacity: 0.1 + Math.random() * 0.14,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       })
     );
     pMesh.rotation.x = -Math.PI / 2;
     pMesh.position.set(
-      (Math.random() - 0.5) * 42,
+      (Math.random() - 0.5) * 40,
       0.08 + Math.random() * 0.04,
-      -26 + Math.random() * 36
+      -26 + Math.random() * 34
     );
     scene.add(pMesh);
     bokehParticles.push({
       mesh: pMesh,
-      vx: (Math.random() - 0.5) * 0.3,
-      vz: (Math.random() - 0.5) * 0.2,
+      vx: (Math.random() - 0.5) * 0.28,
+      vz: (Math.random() - 0.5) * 0.18,
       phase: Math.random() * Math.PI * 2
     });
   }
@@ -503,10 +533,10 @@ window.init3DBoard = function (container) {
     const pulse = 1 + Math.sin(time * 2.0) * 0.03;
     centerGlow.scale.set(pulse, pulse, 1);
 
-    // Low-Poly Kristall-Dreiecke unter dem Tisch schimmern lassen
     const colorAttr = facetGeo.attributes.color;
     for (let i = 0; i < facetMeta.length; i++) {
       const meta = facetMeta[i];
+      if (!meta.insideTable) continue;
       const shimmer = Math.sin(time * meta.speed + meta.phase) * 0.038;
       tempColor.copy(meta.baseColor).offsetHSL(0, 0, shimmer);
       const idx = i * 3;
@@ -521,12 +551,12 @@ window.init3DBoard = function (container) {
       const progress = (time * 0.1 + w.offset) % 1;
       const scaleXY = 1 + progress * 2.6;
       w.mesh.scale.set(1.18 * scaleXY, 0.92 * scaleXY, 1);
-      w.mesh.material.opacity = (1 - progress) * 0.11;
+      w.mesh.material.opacity = (1 - progress) * 0.1;
     }
 
     for (let i = 0; i < musicNotes.length; i++) {
       const n = musicNotes[i];
-      n.sprite.position.y = n.baseY + Math.sin(time * n.speedY + n.phase) * 0.45;
+      n.sprite.position.y = n.baseY + Math.sin(time * n.speedY + n.phase) * 0.42;
       n.sprite.position.x += n.driftX * delta;
       if (n.sprite.position.x > 26) n.sprite.position.x = -26;
       if (n.sprite.position.x < -26) n.sprite.position.x = 26;
@@ -536,7 +566,7 @@ window.init3DBoard = function (container) {
       const p = bokehParticles[i];
       p.mesh.position.x += p.vx * delta;
       p.mesh.position.z += p.vz * delta;
-      p.mesh.material.opacity = 0.1 + Math.sin(time * 1.1 + p.phase) * 0.07;
+      p.mesh.material.opacity = 0.09 + Math.sin(time * 1.1 + p.phase) * 0.06;
       if (p.mesh.position.x > 24) p.mesh.position.x = -24;
       if (p.mesh.position.x < -24) p.mesh.position.x = 24;
       if (p.mesh.position.z > 14) p.mesh.position.z = -28;
