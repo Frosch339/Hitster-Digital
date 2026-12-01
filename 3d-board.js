@@ -41,14 +41,14 @@ window.init3DBoard = function (container) {
   renderer.toneMappingExposure = 1.05;
   container.appendChild(renderer.domElement);
 
-  // Postprocessing für echtes Neon-Glühen (Bloom)
+  // Postprocessing-Pipeline mit UnrealBloomPass
   const composer = new EffectComposer(renderer);
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
 
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(width, height),
-    0.72, // strength: Strahlkraft des Neonlichts
+    0.72, // strength: Stärke des Neon-Glühens
     0.45, // radius: Weite des Lichthofs
     0.55  // threshold: ab welcher Helligkeit geleuchtet wird
   );
@@ -75,10 +75,9 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // HDR-ähnliche Farben (> 1.0), damit UnrealBloomPass gezielt auf den Neon-Segmenten anspringt
+  // Werte > 1.0 sorgen dafür, dass UnrealBloomPass gezielt an diesen Segmenten anspringt
   function createNeonSegmentMaterial(hexColor) {
     const base = new THREE.Color(hexColor);
-    // Boost über 1.0 sorgt für echtes Neon-Überstrahlen im Bloom-Pass
     const boosted = base.clone().multiplyScalar(2.4);
     return new THREE.MeshBasicMaterial({
       color: boosted,
@@ -352,7 +351,6 @@ window.init3DBoard = function (container) {
         cells.push(cell);
       }
 
-      // Lichtschein/Spiegelung direkt auf dem gebürsteten Metall vor der Wand
       const spillMat = new THREE.MeshBasicMaterial({
         map: metalGlowTex,
         color: activeColor,
@@ -389,7 +387,6 @@ window.init3DBoard = function (container) {
   addInnerWallEqualizerRow(-boardWidth / 2, -4.3, -boardWidth / 2, 4.3, 11, "left", 2);
   addInnerWallEqualizerRow(boardWidth / 2, -4.3, boardWidth / 2, 4.3, 11, "right", 5);
 
-  // Optionale API für echte Musikdaten
   let externalAudioLevels = null;
   let lastExternalUpdate = 0;
 
@@ -420,9 +417,7 @@ window.init3DBoard = function (container) {
       if (audioCtx.state === "suspended") {
         audioCtx.resume();
       }
-    } catch (_) {
-      // Fallback aktiv lassen
-    }
+    } catch (_) {}
   };
 
   // 5. ANIMATION LOOP
