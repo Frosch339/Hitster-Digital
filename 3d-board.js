@@ -34,12 +34,28 @@ window.init3DBoard = function (container) {
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.14;
   container.appendChild(renderer.domElement);
 
   const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 16);
 
-  // 1. HELLERES, SCHÄRFERES GEBÜRSTETES METALL FÜR DAS SPIELFELD
+  function createRadialTexture(innerColor, midColor, outerColor) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    grad.addColorStop(0, innerColor);
+    grad.addColorStop(0.55, midColor);
+    grad.addColorStop(1, outerColor);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // 1. GEBÜRSTETES METALL FÜR DAS SPIELFELD
   function createBrushedMetalTexture() {
     const size = 2048;
     const canvas = document.createElement("canvas");
@@ -47,7 +63,6 @@ window.init3DBoard = function (container) {
     canvas.height = size;
     const ctx = canvas.getContext("2d");
 
-    // Hellerer silbrig-grauer Metallgrundton mit kräftigem Glanzverlauf
     const baseGrad = ctx.createLinearGradient(0, 0, size, size);
     baseGrad.addColorStop(0.0, "#2b364b");
     baseGrad.addColorStop(0.28, "#3a4863");
@@ -57,7 +72,6 @@ window.init3DBoard = function (container) {
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, size, size);
 
-    // Scharfe, helle und dunkle Bürstfasern über die gesamte Fläche
     for (let i = 0; i < 6500; i++) {
       const y = Math.random() * size;
       const x = Math.random() * size;
@@ -75,7 +89,6 @@ window.init3DBoard = function (container) {
       ctx.stroke();
     }
 
-    // Klarer metallischer Lichtreflex (Sheen)
     const sheenGrad = ctx.createLinearGradient(0, size * 0.1, size, size * 0.9);
     sheenGrad.addColorStop(0.0, "rgba(220, 238, 255, 0.0)");
     sheenGrad.addColorStop(0.32, "rgba(220, 238, 255, 0.05)");
@@ -86,7 +99,6 @@ window.init3DBoard = function (container) {
     ctx.fillStyle = sheenGrad;
     ctx.fillRect(0, 0, size, size);
 
-    // Scharf gefräste Kachel-Fugen + helle Facettenkante
     const cells = 4;
     const step = size / cells;
     for (let i = 1; i < cells; i++) {
@@ -103,7 +115,6 @@ window.init3DBoard = function (container) {
       ctx.fillRect(0, pos + 1, size, 2);
     }
 
-    // Scharfe innere Metall-Einfassung
     ctx.strokeStyle = "rgba(225, 240, 255, 0.36)";
     ctx.lineWidth = 6;
     ctx.strokeRect(28, 28, size - 56, size - 56);
@@ -130,70 +141,78 @@ window.init3DBoard = function (container) {
   boardSurface.position.y = 0.01;
   boardGroup.add(boardSurface);
 
-  // 2. HELLERER METALL-RANDRAHMEN MIT EINGELASSENER EQUALIZER-WAND/RINNE
-  const outerFrameMat = new THREE.MeshBasicMaterial({ color: "#47556e" });
-  const recessMat = new THREE.MeshBasicMaterial({ color: "#0b101b" });
-  const trimMat = new THREE.MeshBasicMaterial({ color: "#93a8c9" });
+  // 2. HÖHERER METALL-RAND MIT INNENWAND FÜR EQUALIZER-SEGMENTE
+  const railThickness = 0.72;
+  const railHeight = 0.62;
 
-  const railThickness = 0.65;
-  const railHeight = 0.22;
+  const outerWallMat = new THREE.MeshBasicMaterial({ color: "#3d4b63" });
+  const innerWallMat = new THREE.MeshBasicMaterial({ color: "#121927" });
+  const topCapMat = new THREE.MeshBasicMaterial({ color: "#8fa6c9" });
 
-  function createWallSection(w, d, x, z) {
-    // Äußere helle Metallwand
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, railHeight, d), outerFrameMat);
+  function createHighWall(w, d, x, z, innerFaceAxis) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, railHeight, d), outerWallMat);
     wall.position.set(x, railHeight / 2, z);
     boardGroup.add(wall);
 
-    // Scharfe obere Glanzkante
-    const trim = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.03, 0.02, d + 0.03),
-      trimMat
+    // Obere scharfe Metall-Deckkante
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.02, 0.03, d + 0.02),
+      topCapMat
     );
-    trim.position.set(x, railHeight + 0.005, z);
-    boardGroup.add(trim);
+    cap.position.set(x, railHeight + 0.015, z);
+    boardGroup.add(cap);
+
+    // Dunkle Innenwand-Blende zur Spielfläche hin, damit die LED-Segmente sauber eingebettet wirken
+    if (innerFaceAxis === "z+") {
+      const innerPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(w - 0.1, railHeight - 0.08),
+        innerWallMat
+      );
+      innerPanel.position.set(x, railHeight / 2, z + d / 2 + 0.004);
+      boardGroup.add(innerPanel);
+    } else if (innerFaceAxis === "x+") {
+      const innerPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(d - 0.1, railHeight - 0.08),
+        innerWallMat
+      );
+      innerPanel.rotation.y = Math.PI / 2;
+      innerPanel.position.set(x + w / 2 + 0.004, railHeight / 2, z);
+      boardGroup.add(innerPanel);
+    } else if (innerFaceAxis === "x-") {
+      const innerPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(d - 0.1, railHeight - 0.08),
+        innerWallMat
+      );
+      innerPanel.rotation.y = -Math.PI / 2;
+      innerPanel.position.set(x - w / 2 - 0.004, railHeight / 2, z);
+      boardGroup.add(innerPanel);
+    }
   }
 
-  // Hintere Wand (oben), linke Wand und rechte Wand
-  createWallSection(
+  // Hintere Wand (oben im Bild -> Innenfläche zeigt nach +z)
+  createHighWall(
     boardWidth + railThickness * 2,
     railThickness,
     0,
-    -boardDepth / 2 - railThickness / 2
+    -boardDepth / 2 - railThickness / 2,
+    "z+"
   );
-  createWallSection(
+  // Linke Wand (Innenfläche zeigt nach +x)
+  createHighWall(
     railThickness,
     boardDepth,
     -boardWidth / 2 - railThickness / 2,
-    0
+    0,
+    "x+"
   );
-  createWallSection(
+  // Rechte Wand (Innenfläche zeigt nach -x)
+  createHighWall(
     railThickness,
     boardDepth,
     boardWidth / 2 + railThickness / 2,
-    0
+    0,
+    "x-"
   );
-
-  // Dunkle Einlass-Leiste direkt auf/in der Wandfläche für die Equalizer-Segmente
-  const backRecess = new THREE.Mesh(
-    new THREE.BoxGeometry(boardWidth - 0.6, 0.02, 0.36),
-    recessMat
-  );
-  backRecess.position.set(0, railHeight + 0.012, -boardDepth / 2 - railThickness / 2);
-  boardGroup.add(backRecess);
-
-  const leftRecess = new THREE.Mesh(
-    new THREE.BoxGeometry(0.36, 0.02, boardDepth - 1.2),
-    recessMat
-  );
-  leftRecess.position.set(-boardWidth / 2 - railThickness / 2, railHeight + 0.012, -0.3);
-  boardGroup.add(leftRecess);
-
-  const rightRecess = new THREE.Mesh(
-    new THREE.BoxGeometry(0.36, 0.02, boardDepth - 1.2),
-    recessMat
-  );
-  rightRecess.position.set(boardWidth / 2 + railThickness / 2, railHeight + 0.012, -0.3);
-  boardGroup.add(rightRecess);
 
   // 3. LEUCHTENDER MITTEL-RING (OHNE KARTE DARIN)
   const centerRingGroup = new THREE.Group();
@@ -229,12 +248,18 @@ window.init3DBoard = function (container) {
   innerGrooveRing.rotation.x = -Math.PI / 2;
   centerRingGroup.add(innerGrooveRing);
 
-  // 4. SEGMENTIERTE EQUALIZER-FELDER FEST IN DER WAND
-  // Jede Säule besteht aus einzelnen gestapelten Segment-Kacheln (keine skalierten Vollbalken)
+  // 4. SEGMENTIERTE EQUALIZER IN DER INNENWAND + LICHTREFLEX AUF DEM METALL
   const eqColumns = [];
-  const segmentsPerColumn = 4;
-  const segGeo = new THREE.BoxGeometry(0.24, 0.024, 0.055);
-  const segOffColor = new THREE.Color("#182236");
+  const segmentsPerColumn = 5;
+  // Ein einzelnes Segment in der Innenwand: breit genug für Säulenabstand, flach in der Höhe
+  const segGeo = new THREE.BoxGeometry(0.24, 0.055, 0.03);
+  const segOffColor = new THREE.Color("#1b263b");
+
+  const glowTex = createRadialTexture(
+    "rgba(255, 255, 255, 0.75)",
+    "rgba(140, 205, 255, 0.28)",
+    "rgba(20, 60, 140, 0.0)"
+  );
 
   const palette = [
     new THREE.Color("#f472b6"), // Pink
@@ -243,13 +268,13 @@ window.init3DBoard = function (container) {
     new THREE.Color("#4ade80")  // Grün
   ];
 
-  function addSegmentedEqualizerRow(
+  function addInnerWallEqualizerRow(
     startX,
     startZ,
     endX,
     endZ,
     count,
-    orientAlongZ = false,
+    wallSide, // "back" | "left" | "right"
     colorOffset = 0
   ) {
     for (let c = 0; c < count; c++) {
@@ -263,27 +288,54 @@ window.init3DBoard = function (container) {
         const mat = new THREE.MeshBasicMaterial({
           color: segOffColor.clone(),
           transparent: true,
-          opacity: 0.32,
+          opacity: 0.3,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         });
 
         const cell = new THREE.Mesh(segGeo, mat);
-        const stepOffset = (s - (segmentsPerColumn - 1) / 2) * 0.075;
+        // Vertikal in der Innenwand übereinander gestapelt
+        const y = 0.11 + s * 0.095;
 
-        if (orientAlongZ) {
-          cell.position.set(baseX + stepOffset, railHeight + 0.026, baseZ);
+        if (wallSide === "back") {
+          cell.position.set(baseX, y, -boardDepth / 2 + 0.012);
+        } else if (wallSide === "left") {
+          cell.position.set(-boardWidth / 2 + 0.012, y, baseZ);
           cell.rotation.y = Math.PI / 2;
-        } else {
-          cell.position.set(baseX, railHeight + 0.026, baseZ + stepOffset);
+        } else if (wallSide === "right") {
+          cell.position.set(boardWidth / 2 - 0.012, y, baseZ);
+          cell.rotation.y = -Math.PI / 2;
         }
 
         boardGroup.add(cell);
         cells.push(cell);
       }
 
+      // Sanfter Lichtreflex direkt auf dem gebürsteten Metall vor dem Segment
+      const spillMat = new THREE.MeshBasicMaterial({
+        map: glowTex,
+        color: activeColor.clone(),
+        transparent: true,
+        opacity: 0.12,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.95), spillMat);
+      spill.rotation.x = -Math.PI / 2;
+
+      if (wallSide === "back") {
+        spill.position.set(baseX, 0.02, -boardDepth / 2 + 0.36);
+      } else if (wallSide === "left") {
+        spill.position.set(-boardWidth / 2 + 0.36, 0.02, baseZ);
+      } else if (wallSide === "right") {
+        spill.position.set(boardWidth / 2 - 0.36, 0.02, baseZ);
+      }
+
+      boardGroup.add(spill);
+
       eqColumns.push({
         cells,
+        spillMat,
         activeColor,
         phase: c * 0.42 + colorOffset,
         speed: 2.4 + (c % 5) * 0.35,
@@ -292,36 +344,11 @@ window.init3DBoard = function (container) {
     }
   }
 
-  // Fest in der hinteren, linken und rechten Randwand verankert
-  addSegmentedEqualizerRow(
-    -7.1,
-    -boardDepth / 2 - railThickness / 2,
-    7.1,
-    -boardDepth / 2 - railThickness / 2,
-    40,
-    false,
-    0
-  );
-  addSegmentedEqualizerRow(
-    -boardWidth / 2 - railThickness / 2,
-    -4.4,
-    -boardWidth / 2 - railThickness / 2,
-    3.8,
-    20,
-    true,
-    1
-  );
-  addSegmentedEqualizerRow(
-    boardWidth / 2 + railThickness / 2,
-    -4.4,
-    boardWidth / 2 + railThickness / 2,
-    3.8,
-    20,
-    true,
-    2
-  );
+  addInnerWallEqualizerRow(-7.1, -boardDepth / 2, 7.1, -boardDepth / 2, 42, "back", 0);
+  addInnerWallEqualizerRow(-boardWidth / 2, -4.5, -boardWidth / 2, 4.5, 22, "left", 1);
+  addInnerWallEqualizerRow(boardWidth / 2, -4.5, boardWidth / 2, 4.5, 22, "right", 2);
 
-  // Optionale API für echte Musikdaten (Array mit Werten zwischen 0 und 1)
+  // Optionale API für echte Musikdaten
   let externalAudioLevels = null;
   let lastExternalUpdate = 0;
 
@@ -332,7 +359,6 @@ window.init3DBoard = function (container) {
     }
   };
 
-  // Optionales Hilfs-Binding für ein HTML-<audio>-Element über Web Audio API
   let audioCtx = null;
   let analyser = null;
   let freqData = null;
@@ -354,7 +380,7 @@ window.init3DBoard = function (container) {
         audioCtx.resume();
       }
     } catch (_) {
-      // Falls bereits verbunden oder CORS blockiert, sanft auf Fallback bleiben
+      // Fallback aktiv lassen
     }
   };
 
@@ -370,7 +396,6 @@ window.init3DBoard = function (container) {
     outerGlowRing.scale.set(ringPulse, ringPulse, 1);
     outerGlowRing.material.opacity = 0.68 + Math.sin(time * 2.2) * 0.14;
 
-    // Frequenzdaten lesen, falls vorhanden
     let hasLiveAudio = false;
     if (analyser && freqData) {
       analyser.getByteFrequencyData(freqData);
@@ -393,7 +418,6 @@ window.init3DBoard = function (container) {
         const idx = Math.floor((i / eqColumns.length) * externalAudioLevels.length);
         targetLevel = THREE.MathUtils.clamp(Number(externalAudioLevels[idx]) || 0, 0, 1);
       } else {
-        // Rhythmische Wellenbewegung als Fallback ohne Audioquelle
         const beat = 0.5 + 0.5 * Math.sin(time * col.speed + col.phase);
         const pulseMod = 0.5 + 0.5 * Math.sin(time * 1.4 + i * 0.25);
         targetLevel = THREE.MathUtils.clamp(beat * (0.45 + 0.55 * pulseMod), 0.08, 1);
@@ -409,12 +433,15 @@ window.init3DBoard = function (container) {
         const cellMat = col.cells[s].material;
         if (s < activeCount) {
           cellMat.color.copy(col.activeColor);
-          cellMat.opacity = 0.55 + (s / segmentsPerColumn) * 0.42;
+          cellMat.opacity = 0.65 + (s / segmentsPerColumn) * 0.35;
         } else {
           cellMat.color.copy(segOffColor);
-          cellMat.opacity = 0.25;
+          cellMat.opacity = 0.24;
         }
       }
+
+      // Lichtreflex auf dem Metall passend zum aktuellen Pegel anpassen
+      col.spillMat.opacity = 0.06 + col.currentLevel * 0.26;
     }
 
     renderer.render(scene, camera);
