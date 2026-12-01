@@ -1,261 +1,599 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hitster Stage (Weg B)</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+import * as THREE from "three";
 
-    body {
-      min-height: 100vh;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      color: #f5efe6;
-      background:
-        radial-gradient(circle at 50% 18%, rgba(255, 178, 92, 0.14), transparent 45%),
-        radial-gradient(circle at 80% 75%, rgba(236, 72, 153, 0.08), transparent 40%),
-        linear-gradient(180deg, #11141d 0%, #0b0d13 100%);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 28px 36px;
-      overflow: hidden;
-    }
+let currentAnimFrameId = null;
+let currentResizeHandler = null;
 
-    /* Oben: Spielerleiste */
-    .player-bar {
-      display: flex;
-      justify-content: center;
-      gap: 18px;
-      flex-wrap: wrap;
-    }
+window.init3DBoard = function (container) {
+  if (!container) return;
 
-    .player-pill {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 12px 20px;
-      border-radius: 16px;
-      background: rgba(24, 28, 40, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      opacity: 0.55;
-      transition: transform 0.25s ease, opacity 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-    }
+  if (currentAnimFrameId !== null) {
+    cancelAnimationFrame(currentAnimFrameId);
+    currentAnimFrameId = null;
+  }
+  if (currentResizeHandler) {
+    window.removeEventListener("resize", currentResizeHandler);
+    currentResizeHandler = null;
+  }
 
-    .player-pill.active {
-      opacity: 1;
-      transform: translateY(-2px) scale(1.03);
-      border-color: #fbbf24;
-      box-shadow: 0 0 28px rgba(251, 191, 36, 0.22);
-    }
+  container.innerHTML = "";
 
-    .player-name { font-weight: 700; font-size: 1.05rem; }
-    .player-meta { font-size: 0.85rem; color: #cbd5e1; }
-    .chips { display: flex; gap: 6px; margin-left: 6px; }
-    .chip {
-      width: 14px; height: 14px; border-radius: 50%;
-      background: radial-gradient(circle at 35% 35%, #fde047, #d97706);
-      box-shadow: 0 0 8px rgba(251, 191, 36, 0.5);
-    }
+  const width = Math.max(container.clientWidth, 1);
+  const height = Math.max(container.clientHeight, 1);
 
-    /* Mitte: Timeline */
-    .timeline-stage {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      padding: 20px 0;
-    }
+  const fogColor = new THREE.Color("#1a0207");
+  const scene = new THREE.Scene();
+  scene.background = fogColor.clone();
+  scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.024);
 
-    .slot-btn {
-      width: 58px;
-      height: 156px;
-      border-radius: 14px;
-      border: 2px dashed rgba(251, 191, 36, 0.35);
-      background: rgba(255, 255, 255, 0.02);
-      color: #fde68a;
-      font-size: 1.8rem;
-      font-weight: 300;
-      cursor: pointer;
-      transition: all 0.22s ease;
-    }
+  // Mittige Ausrichtung auf (0, 0, 0)
+  const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 150);
+  camera.position.set(0, 14, 11);
+  camera.lookAt(0, 0, 0);
 
-    .slot-btn.selected {
-      width: 74px;
-      height: 176px;
-      border-style: solid;
-      border-color: #fbbf24;
-      background: rgba(251, 191, 36, 0.16);
-      box-shadow: 0 0 24px rgba(251, 191, 36, 0.28);
-      font-size: 2.2rem;
-    }
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(width, height);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  container.appendChild(renderer.domElement);
 
-    .card {
-      width: 156px;
-      height: 176px;
-      border-radius: 16px;
-      background: #f5efe6;
-      color: #18181b;
-      padding: 14px 12px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      text-align: center;
-      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
-      border-top: 6px solid var(--accent, #f59e0b);
-      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-    }
+  function createRadialTexture(innerColor, midColor, outerColor) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    grad.addColorStop(0, innerColor);
+    grad.addColorStop(0.55, midColor);
+    grad.addColorStop(1, outerColor);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
 
-    .card.shifted { transform: translateX(8px); }
-    .card-artist { font-size: 0.82rem; font-weight: 700; color: #3f3f46; line-height: 1.2; }
-    .card-year { font-size: 2.5rem; font-weight: 900; letter-spacing: -1px; color: var(--accent, #d97706); }
-    .card-title { font-size: 0.78rem; font-style: italic; color: #52525b; line-height: 1.2; }
+  // Hilfsfunktion: Normalisierter Abstand zur ovalen Glasscheibe
+  // <= 1.0 bedeutet: liegt innerhalb / unter der Scheibe
+  const tableRadiusX = 7.25;
+  const tableRadiusZ = 5.05;
+  function getTableNormDist(x, z) {
+    return Math.hypot(x / tableRadiusX, z / tableRadiusZ);
+  }
 
-    /* Unten: Audio-Bühne */
-    .audio-stage {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      max-width: 860px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 16px 24px;
-      border-radius: 20px;
-      background: rgba(20, 24, 36, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
+  // 1. WEITER NEBEL-BODEN AUSSERHALB INS UNENDLICHE
+  const groundGeo = new THREE.PlaneGeometry(240, 240, 64, 64);
+  groundGeo.rotateX(-Math.PI / 2);
 
-    .deck-badge {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+  const gPos = groundGeo.attributes.position;
+  const gColors = new Float32Array(gPos.count * 3);
+  const cFog = fogColor.clone();
 
-    .deck-mini {
-      width: 44px;
-      height: 44px;
-      border-radius: 10px;
-      background: conic-gradient(from 45deg, #f59e0b, #ec4899, #38bdf8, #f59e0b);
-      display: grid;
-      place-items: center;
-      font-weight: 900;
-      color: #111318;
-      font-size: 0.85rem;
-    }
+  for (let i = 0; i < gPos.count; i++) {
+    const x = gPos.getX(i);
+    const z = gPos.getZ(i);
+    const normDist = getTableNormDist(x, z);
+    gPos.setY(
+      i,
+      normDist > 1.15
+        ? -0.05 + Math.sin(x * 0.06) * Math.cos(z * 0.06) * 0.45
+        : -0.05
+    );
 
-    .now-playing {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
+    gColors[i * 3] = cFog.r;
+    gColors[i * 3 + 1] = cFog.g;
+    gColors[i * 3 + 2] = cFog.b;
+  }
+  groundGeo.setAttribute("color", new THREE.BufferAttribute(gColors, 3));
 
-    .bars {
-      display: flex;
-      align-items: flex-end;
-      gap: 4px;
-      height: 28px;
-    }
+  const groundMesh = new THREE.Mesh(
+    groundGeo,
+    new THREE.MeshBasicMaterial({ vertexColors: true })
+  );
+  scene.add(groundMesh);
 
-    .bars span {
-      width: 5px;
-      height: 10px;
-      border-radius: 99px;
-      background: #fbbf24;
-      animation: pulseBar 1s infinite ease-in-out;
-    }
+  // 2. LOW-POLY KRISTALL-FACETTEN NUR UNTER DER RUNDEN/OVALEN SCHEIBE
+  const facetBaseGeo = new THREE.PlaneGeometry(16, 12, 18, 14);
+  facetBaseGeo.rotateX(-Math.PI / 2);
 
-    .bars span:nth-child(2) { animation-delay: 0.15s; }
-    .bars span:nth-child(3) { animation-delay: 0.3s; }
-    .bars span:nth-child(4) { animation-delay: 0.45s; }
-    .bars span:nth-child(5) { animation-delay: 0.6s; }
+  const fBasePos = facetBaseGeo.attributes.position;
+  for (let i = 0; i < fBasePos.count; i++) {
+    const x = fBasePos.getX(i);
+    const z = fBasePos.getZ(i);
+    const normDist = getTableNormDist(x, z);
 
-    @keyframes pulseBar {
-      0%, 100% { height: 8px; opacity: 0.5; }
-      50% { height: 28px; opacity: 1; }
-    }
-
-    .hint { font-size: 0.85rem; color: #94a3b8; }
-  </style>
-</head>
-<body>
-  <header class="player-bar" id="playerBar"></header>
-
-  <main class="timeline-stage" id="timelineStage"></main>
-
-  <footer class="audio-stage">
-    <div class="deck-badge">
-      <div class="deck-mini">♪</div>
-      <div>
-        <div style="font-weight: 700;">Stapel bereit</div>
-        <div class="hint" id="deckCount">34 Karten übrig</div>
-      </div>
-    </div>
-
-    <div class="now-playing">
-      <div class="bars" aria-hidden="true">
-        <span></span><span></span><span></span><span></span><span></span>
-      </div>
-      <div>
-        <div style="font-weight: 700;">Song läuft — Slot per Handy wählen</div>
-        <div class="hint">Keine Spoiler auf dem Spielbrett</div>
-      </div>
-    </div>
-
-    <div class="hint">TV / Tablet Stage</div>
-  </footer>
-
-  <script>
-    const players = [
-      { name: "Stefan", cards: 4, chips: 2, active: true },
-      { name: "Anna", cards: 5, chips: 2, active: false },
-      { name: "Lukas", cards: 3, chips: 1, active: false }
-    ];
-
-    const timeline = [
-      { year: 1965, artist: "Simon & Garfunkel", title: "The Sound of Silence", accent: "#c2410c" },
-      { year: 1985, artist: "a-ha", title: "Take On Me", accent: "#db2777" },
-      { year: 2005, artist: "Nickelback", title: "Photograph", accent: "#2563eb" }
-    ];
-
-    let selectedSlot = 1;
-
-    function render() {
-      const playerBar = document.getElementById("playerBar");
-      playerBar.innerHTML = players.map(p => `
-        <div class="player-pill ${p.active ? "active" : ""}">
-          <div>
-            <div class="player-name">${p.name}</div>
-            <div class="player-meta">${p.cards} Karten in Timeline</div>
-          </div>
-          <div class="chips">${Array.from({ length: p.chips }).map(() => `<span class="chip"></span>`).join("")}</div>
-        </div>
-      `).join("");
-
-      const stage = document.getElementById("timelineStage");
-      const parts = [];
-      for (let i = 0; i <= timeline.length; i++) {
-        parts.push(`<button class="slot-btn ${i === selectedSlot ? "selected" : ""}" onclick="selectSlot(${i})">+</button>`);
-        if (i < timeline.length) {
-          const c = timeline[i];
-          const shifted = i >= selectedSlot ? "shifted" : "";
-          parts.push(`
-            <article class="card ${shifted}" style="--accent:${c.accent}">
-              <div class="card-artist">${c.artist}</div>
-              <div class="card-year">${c.year}</div>
-              <div class="card-title">${c.title}</div>
-            </article>
-          `);
-        }
+    // Eckpunkte außerhalb der Scheibe auf den Scheibenrand ziehen,
+    // damit kein eckiges Netz über die runde Scheibe hinausragt
+    if (normDist > 1.0) {
+      const scale = 1.0 / normDist;
+      fBasePos.setX(i, x * scale);
+      fBasePos.setZ(i, z * scale);
+    } else if (normDist > 0.15) {
+      const jx = x + (Math.random() - 0.5) * 0.85;
+      const jz = z + (Math.random() - 0.5) * 0.85;
+      const jNorm = getTableNormDist(jx, jz);
+      if (jNorm <= 1.0) {
+        fBasePos.setX(i, jx);
+        fBasePos.setZ(i, jz);
       }
-      stage.innerHTML = parts.join("");
+      fBasePos.setY(i, (Math.random() - 0.5) * 0.05);
+    }
+  }
+
+  const facetGeo = facetBaseGeo.toNonIndexed();
+  facetGeo.computeVertexNormals();
+
+  const fPos = facetGeo.attributes.position;
+  const fColors = new Float32Array(fPos.count * 3);
+  const facetMeta = [];
+
+  const colorCenter = new THREE.Color("#f59611");
+  const colorMid = new THREE.Color("#d9260b");
+  const colorEdge = new THREE.Color("#5c0610");
+
+  for (let i = 0; i < fPos.count; i += 3) {
+    const x0 = fPos.getX(i);
+    const z0 = fPos.getZ(i);
+    const x1 = fPos.getX(i + 1);
+    const z1 = fPos.getZ(i + 1);
+    const x2 = fPos.getX(i + 2);
+    const z2 = fPos.getZ(i + 2);
+
+    const cx = (x0 + x1 + x2) / 3;
+    const cz = (z0 + z1 + z2) / 3;
+
+    const maxVertexDist = Math.max(
+      getTableNormDist(x0, z0),
+      getTableNormDist(x1, z1),
+      getTableNormDist(x2, z2)
+    );
+    const centerDist = getTableNormDist(cx, cz);
+
+    const baseColor = new THREE.Color();
+    // Dreiecke, die außerhalb der Scheibe liegen, in den dunklen Nebel setzen
+    if (maxVertexDist > 1.01) {
+      baseColor.copy(cFog);
+    } else if (centerDist < 0.55) {
+      baseColor.lerpColors(colorCenter, colorMid, Math.pow(centerDist / 0.55, 1.3));
+    } else {
+      const t = Math.min((centerDist - 0.55) / 0.45, 1);
+      baseColor.lerpColors(colorMid, colorEdge, t);
     }
 
-    window.selectSlot = function(idx) {
-      selectedSlot = idx;
-      render();
-    };
+    const insideTable = maxVertexDist <= 1.01;
+    if (insideTable) {
+      baseColor.offsetHSL(0, 0, (Math.random() - 0.5) * 0.15);
+    }
 
-    render();
-  </script>
-</body>
-</html>
+    facetMeta.push({
+      baseColor: baseColor.clone(),
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.7 + Math.random() * 1.2,
+      insideTable
+    });
+
+    for (let v = 0; v < 3; v++) {
+      fColors[(i + v) * 3] = baseColor.r;
+      fColors[(i + v) * 3 + 1] = baseColor.g;
+      fColors[(i + v) * 3 + 2] = baseColor.b;
+    }
+  }
+  facetGeo.setAttribute("color", new THREE.BufferAttribute(fColors, 3));
+
+  const boardMesh = new THREE.Mesh(
+    facetGeo,
+    new THREE.MeshBasicMaterial({ vertexColors: true })
+  );
+  boardMesh.position.y = 0.01;
+  scene.add(boardMesh);
+
+  // 3. WARMES ZENTRALES LICHT UNTER DEM TISCH
+  const centerGlowTex = createRadialTexture(
+    "rgba(255, 220, 125, 0.36)",
+    "rgba(255, 135, 20, 0.15)",
+    "rgba(255, 80, 0, 0)"
+  );
+  const centerGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(12.0, 9.0),
+    new THREE.MeshBasicMaterial({
+      map: centerGlowTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  centerGlow.rotation.x = -Math.PI / 2;
+  centerGlow.position.set(0, 0.04, 0);
+  scene.add(centerGlow);
+
+  // 4. ROTIERENDER RICHTUNGSRING MIT ZWEI PFEILEN
+  function createDirectionRingTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 1024;
+    const ctx = canvas.getContext("2d");
+    const cx = 512;
+    const cy = 512;
+    const radius = 365;
+
+    ctx.clearRect(0, 0, 1024, 1024);
+
+    for (let i = 0; i < 2; i++) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(i * Math.PI);
+
+      const segments = 50;
+      const startAngle = -0.35 * Math.PI;
+      const endAngle = 0.38 * Math.PI;
+
+      for (let s = 0; s < segments; s++) {
+        const t1 = s / segments;
+        const t2 = (s + 1) / segments;
+        const a1 = startAngle + (endAngle - startAngle) * t1;
+        const a2 = startAngle + (endAngle - startAngle) * t2;
+
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, a1, a2 + 0.015);
+        ctx.strokeStyle = `rgba(255, 250, 225, ${0.06 + t1 * 0.68})`;
+        ctx.lineWidth = 26;
+        ctx.lineCap = "butt";
+        ctx.stroke();
+      }
+
+      const tipX = Math.cos(endAngle) * radius;
+      const tipY = Math.sin(endAngle) * radius;
+      ctx.save();
+      ctx.translate(tipX, tipY);
+      ctx.rotate(endAngle + Math.PI / 2);
+
+      ctx.shadowColor = "rgba(255, 225, 130, 0.9)";
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = "rgba(255, 252, 235, 0.9)";
+      ctx.beginPath();
+      ctx.moveTo(34, 0);
+      ctx.lineTo(-18, -32);
+      ctx.lineTo(-10, 0);
+      ctx.lineTo(-18, 32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  const ringGroup = new THREE.Group();
+  ringGroup.scale.set(1.18, 1, 0.92);
+  ringGroup.position.set(0, 0.07, 0);
+  scene.add(ringGroup);
+
+  const ringMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(9.6, 9.6),
+    new THREE.MeshBasicMaterial({
+      map: createDirectionRingTexture(),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  ringMesh.rotation.x = -Math.PI / 2;
+  ringGroup.add(ringMesh);
+
+  let turnDirection = -1;
+  window.setBoardDirection = function (clockwise = true) {
+    turnDirection = clockwise ? -1 : 1;
+    ringMesh.scale.x = clockwise ? 1 : -1;
+  };
+
+  // 5. RUHIGE GLASSCHEIBE IN DER MITTE
+  function createGlassTableTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 1024;
+    const ctx = canvas.getContext("2d");
+    const cx = 512;
+    const cy = 512;
+
+    ctx.clearRect(0, 0, 1024, 1024);
+
+    const glassBody = ctx.createRadialGradient(cx, cy, 40, cx, cy, 495);
+    glassBody.addColorStop(0.0, "rgba(255, 248, 230, 0.05)");
+    glassBody.addColorStop(0.75, "rgba(255, 240, 210, 0.08)");
+    glassBody.addColorStop(0.96, "rgba(255, 235, 195, 0.14)");
+    glassBody.addColorStop(1.0, "rgba(255, 235, 195, 0.0)");
+
+    ctx.fillStyle = glassBody;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 495, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    for (let r = 270; r <= 482; r += 5) {
+      const norm = (r - 270) / (482 - 270);
+      const fade = Math.sin(norm * Math.PI);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255, 242, 210, ${fade * 0.075})`;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 490, 0, Math.PI * 2);
+    ctx.clip();
+
+    const sheen = ctx.createLinearGradient(120, 120, 900, 900);
+    sheen.addColorStop(0.0, "rgba(255, 255, 255, 0.0)");
+    sheen.addColorStop(0.32, "rgba(255, 255, 255, 0.0)");
+    sheen.addColorStop(0.42, "rgba(255, 252, 240, 0.08)");
+    sheen.addColorStop(0.5, "rgba(255, 255, 255, 0.0)");
+    sheen.addColorStop(0.58, "rgba(255, 252, 240, 0.05)");
+    sheen.addColorStop(0.68, "rgba(255, 255, 255, 0.0)");
+    sheen.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
+
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, 1024, 1024);
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 490, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255, 248, 225, 0.42)";
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 484, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255, 210, 130, 0.22)";
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+    ctx.restore();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  const glassTableGroup = new THREE.Group();
+  glassTableGroup.position.set(0, 0.11, 0);
+  scene.add(glassTableGroup);
+
+  const glassTableMat = new THREE.MeshBasicMaterial({
+    map: createGlassTableTexture(),
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+
+  const glassTableMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(15.2, 10.6),
+    glassTableMat
+  );
+  glassTableMesh.rotation.x = -Math.PI / 2;
+  glassTableGroup.add(glassTableMesh);
+
+  // 6. MUSIK-SCHALLWELLEN & SCHWEBENDE NOTEN IM NEBEL AUSSERHALB
+  const soundWaves = [];
+  for (let i = 0; i < 3; i++) {
+    const waveRing = new THREE.Mesh(
+      new THREE.RingGeometry(8.5, 8.64, 96),
+      new THREE.MeshBasicMaterial({
+        color: "#ff9b38",
+        transparent: true,
+        opacity: 0.08,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    waveRing.rotation.x = -Math.PI / 2;
+    waveRing.scale.set(1.18, 0.92, 1);
+    waveRing.position.set(0, 0.03, 0);
+    scene.add(waveRing);
+    soundWaves.push({ mesh: waveRing, offset: i / 3 });
+  }
+
+  function createNoteTexture(glyph) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.font = "600 72px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(255, 224, 175, 0.5)";
+    ctx.fillText(glyph, 64, 68);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  const noteTextures = [createNoteTexture("♪"), createNoteTexture("♫")];
+  const musicNotes = [];
+  for (let i = 0; i < 14; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: noteTextures[i % noteTextures.length],
+      transparent: true,
+      opacity: 0.09 + Math.random() * 0.12,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const sprite = new THREE.Sprite(mat);
+
+    const angle = (i / 14) * Math.PI * 2 + Math.random() * 0.35;
+    const radius = 13 + Math.random() * 28;
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius - 6;
+    const y = 1.4 + Math.random() * 4.5;
+
+    sprite.position.set(x, y, z);
+    const s = 1.1 + Math.random() * 1.3;
+    sprite.scale.set(s, s, 1);
+
+    scene.add(sprite);
+    musicNotes.push({
+      sprite,
+      baseY: y,
+      speedY: 0.2 + Math.random() * 0.22,
+      driftX: (Math.random() - 0.5) * 0.18,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+
+  // 7. AKTIVER SPIELER SPOTLIGHT
+  const playerSpots = [
+    { x: -7.5, z: -3.8 },
+    { x: 5.5, z: -4.2 },
+    { x: 8.2, z: -2.2 },
+    { x: -6.5, z: 4.5 }
+  ];
+
+  const spotlightTex = createRadialTexture(
+    "rgba(255, 245, 190, 0.72)",
+    "rgba(255, 180, 50, 0.26)",
+    "rgba(255, 110, 0, 0)"
+  );
+  const activeSpotMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.5, 6.5),
+    new THREE.MeshBasicMaterial({
+      map: spotlightTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  activeSpotMesh.rotation.x = -Math.PI / 2;
+  activeSpotMesh.position.set(playerSpots[0].x, 0.06, playerSpots[0].z);
+  scene.add(activeSpotMesh);
+
+  const targetSpot = new THREE.Vector3(playerSpots[0].x, 0.06, playerSpots[0].z);
+  window.setActivePlayerSpot = function (playerIndex) {
+    const spot = playerSpots[playerIndex % playerSpots.length];
+    targetSpot.set(spot.x, 0.06, spot.z);
+  };
+
+  // 8. SANFTE BOKEH-PARTIKEL
+  const bokehTex = createRadialTexture(
+    "rgba(255, 225, 165, 0.34)",
+    "rgba(255, 130, 50, 0.11)",
+    "rgba(255, 70, 15, 0)"
+  );
+  const bokehParticles = [];
+  for (let i = 0; i < 16; i++) {
+    const size = 1.6 + Math.random() * 2.4;
+    const pMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(size, size),
+      new THREE.MeshBasicMaterial({
+        map: bokehTex,
+        transparent: true,
+        opacity: 0.1 + Math.random() * 0.14,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    pMesh.rotation.x = -Math.PI / 2;
+    pMesh.position.set(
+      (Math.random() - 0.5) * 40,
+      0.08 + Math.random() * 0.04,
+      -26 + Math.random() * 34
+    );
+    scene.add(pMesh);
+    bokehParticles.push({
+      mesh: pMesh,
+      vx: (Math.random() - 0.5) * 0.28,
+      vz: (Math.random() - 0.5) * 0.18,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+
+  // 9. ANIMATION LOOP
+  const clock = new THREE.Clock();
+  let lastAutoSwitch = 0;
+  let currentAutoPlayer = 0;
+  const tempColor = new THREE.Color();
+
+  function animate() {
+    currentAnimFrameId = requestAnimationFrame(animate);
+    const delta = clock.getDelta();
+    const time = clock.getElapsedTime();
+
+    ringMesh.rotation.z += turnDirection * delta * 0.42;
+    glassTableMat.opacity = 0.86 + Math.sin(time * 1.8) * 0.08;
+
+    const pulse = 1 + Math.sin(time * 2.0) * 0.03;
+    centerGlow.scale.set(pulse, pulse, 1);
+
+    const colorAttr = facetGeo.attributes.color;
+    for (let i = 0; i < facetMeta.length; i++) {
+      const meta = facetMeta[i];
+      if (!meta.insideTable) continue;
+      const shimmer = Math.sin(time * meta.speed + meta.phase) * 0.038;
+      tempColor.copy(meta.baseColor).offsetHSL(0, 0, shimmer);
+      const idx = i * 3;
+      colorAttr.setXYZ(idx, tempColor.r, tempColor.g, tempColor.b);
+      colorAttr.setXYZ(idx + 1, tempColor.r, tempColor.g, tempColor.b);
+      colorAttr.setXYZ(idx + 2, tempColor.r, tempColor.g, tempColor.b);
+    }
+    colorAttr.needsUpdate = true;
+
+    for (let i = 0; i < soundWaves.length; i++) {
+      const w = soundWaves[i];
+      const progress = (time * 0.1 + w.offset) % 1;
+      const scaleXY = 1 + progress * 2.6;
+      w.mesh.scale.set(1.18 * scaleXY, 0.92 * scaleXY, 1);
+      w.mesh.material.opacity = (1 - progress) * 0.1;
+    }
+
+    for (let i = 0; i < musicNotes.length; i++) {
+      const n = musicNotes[i];
+      n.sprite.position.y = n.baseY + Math.sin(time * n.speedY + n.phase) * 0.42;
+      n.sprite.position.x += n.driftX * delta;
+      if (n.sprite.position.x > 26) n.sprite.position.x = -26;
+      if (n.sprite.position.x < -26) n.sprite.position.x = 26;
+    }
+
+    for (let i = 0; i < bokehParticles.length; i++) {
+      const p = bokehParticles[i];
+      p.mesh.position.x += p.vx * delta;
+      p.mesh.position.z += p.vz * delta;
+      p.mesh.material.opacity = 0.09 + Math.sin(time * 1.1 + p.phase) * 0.06;
+      if (p.mesh.position.x > 24) p.mesh.position.x = -24;
+      if (p.mesh.position.x < -24) p.mesh.position.x = 24;
+      if (p.mesh.position.z > 14) p.mesh.position.z = -28;
+      if (p.mesh.position.z < -28) p.mesh.position.z = 14;
+    }
+
+    activeSpotMesh.position.lerp(targetSpot, 0.08);
+    const spotScale = 1 + Math.sin(time * 4) * 0.05;
+    activeSpotMesh.scale.set(spotScale, spotScale, 1);
+
+    if (time - lastAutoSwitch > 2.5) {
+      lastAutoSwitch = time;
+      currentAutoPlayer = (currentAutoPlayer + 1) % playerSpots.length;
+      window.setActivePlayerSpot(currentAutoPlayer);
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  currentResizeHandler = function () {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  };
+  window.addEventListener("resize", currentResizeHandler);
+};
