@@ -458,4 +458,129 @@ window.init3DBoard = function (container) {
         x = (Math.random() < 0.5 ? -1 : 1) * (9.5 + Math.random() * 14);
         z = -18 + Math.random() * 26;
       } else {
-        x = (Math.random() - 0.5) * 34
+        x = (Math.random() - 0.5) * 34;
+        z = -9.5 - Math.random() * 16;
+      }
+      guard++;
+    } while (getTableNormDist(x, z) < 1.25 && guard < 20);
+
+    plate.position.set(x, 0.35 + Math.random() * 1.8, z);
+  }
+
+  const plateTex = createGlossyPlateTexture();
+  const plateGeo = new THREE.PlaneGeometry(1.1, 1.1);
+  const plates = [];
+
+  for (let i = 0; i < 18; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      map: plateTex,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const plate = new THREE.Mesh(plateGeo, mat);
+    placeOutsideTable(plate);
+
+    plate.rotation.set(
+      -Math.PI / 2 + (Math.random() - 0.5) * 0.65,
+      (Math.random() - 0.5) * 0.65,
+      Math.random() * Math.PI * 2
+    );
+
+    scene.add(plate);
+    plates.push({
+      mesh: plate,
+      baseY: plate.position.y,
+      vx: (Math.random() - 0.5) * 0.16,
+      vz: (Math.random() - 0.5) * 0.12,
+      rotSpeedZ: (Math.random() - 0.5) * 0.22,
+      phase: Math.random() * Math.PI * 2,
+      blurSpeed: 0.55 + Math.random() * 0.45
+    });
+  }
+
+  // 7. ANIMATION LOOP
+  const clock = new THREE.Clock();
+  const tempColor = new THREE.Color();
+
+  function animate() {
+    currentAnimFrameId = requestAnimationFrame(animate);
+    const delta = clock.getDelta();
+    const time = clock.getElapsedTime();
+
+    // Schallplatte sanft drehen lassen (auf PlaneGeometry liegt die Drehung auf rotation.z)
+    vinylMesh.rotation.z -= delta * 0.35;
+
+    const colorAttr = facetGeo.attributes.color;
+    for (let i = 0; i < facetMeta.length; i++) {
+      const meta = facetMeta[i];
+      const shimmer = Math.sin(time * meta.speed + meta.phase) * meta.shimmerAmp;
+      tempColor.copy(meta.baseColor).offsetHSL(0, 0, shimmer);
+      const idx = i * 3;
+      colorAttr.setXYZ(idx, tempColor.r, tempColor.g, tempColor.b);
+      colorAttr.setXYZ(idx + 1, tempColor.r, tempColor.g, tempColor.b);
+      colorAttr.setXYZ(idx + 2, tempColor.r, tempColor.g, tempColor.b);
+    }
+    colorAttr.needsUpdate = true;
+
+    for (let i = 0; i < mistClouds.length; i++) {
+      const c = mistClouds[i];
+      c.mesh.position.x += c.vx * delta;
+      c.mesh.position.z += c.vz * delta;
+      c.mesh.material.opacity = 0.18 + Math.sin(time * 0.7 + c.phase) * 0.06;
+      if (c.mesh.position.x > 24) c.mesh.position.x = -24;
+      if (c.mesh.position.x < -24) c.mesh.position.x = 24;
+      if (c.mesh.position.z > 14) c.mesh.position.z = -28;
+      if (c.mesh.position.z < -28) c.mesh.position.z = 14;
+    }
+
+    for (let i = 0; i < plates.length; i++) {
+      const p = plates[i];
+      const nextX = p.mesh.position.x + p.vx * delta;
+      const nextZ = p.mesh.position.z + p.vz * delta;
+
+      if (getTableNormDist(nextX, nextZ) < 1.22) {
+        p.vx *= -1;
+        p.vz *= -1;
+      } else {
+        p.mesh.position.x = nextX;
+        p.mesh.position.z = nextZ;
+      }
+
+      p.mesh.position.y = p.baseY + Math.sin(time * 0.8 + p.phase) * 0.18;
+      p.mesh.rotation.z += p.rotSpeedZ * delta;
+
+      const softFactor = 0.5 + 0.5 * Math.sin(time * p.blurSpeed + p.phase);
+      const scale = 0.92 + softFactor * 0.42;
+      p.mesh.scale.set(scale, scale, 1);
+      p.mesh.material.opacity = 0.85 - softFactor * 0.35;
+
+      if (
+        p.mesh.position.x > 24 ||
+        p.mesh.position.x < -24 ||
+        p.mesh.position.z > 14 ||
+        p.mesh.position.z < -28 ||
+        getTableNormDist(p.mesh.position.x, p.mesh.position.z) < 1.2
+      ) {
+        placeOutsideTable(p.mesh);
+        p.baseY = p.mesh.position.y;
+      }
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  currentResizeHandler = function () {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  };
+  window.addEventListener("resize", currentResizeHandler);
+};
