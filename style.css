@@ -2300,3 +2300,19 @@ input::placeholder {
 .arena-center {
   z-index: 2;
 }
+/* Äußere Leisten ("Hitster Digital", Runde, Spielcode, Fußzeile) ausblenden */
+.arena-header,
+.arena-footer {
+  display: none !important;
+}
+
+/* Falls der alte CSS-Tisch/Hintergrund über dem Three.js-Board liegt, neutralisieren */
+.arena-screen {
+  background: transparent !important;
+  animation: none !important;
+  padding: 0 !important;
+}
+
+.arena-board::before {
+  display: none !important;
+}
