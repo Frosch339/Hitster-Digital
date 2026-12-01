@@ -372,3 +372,4 @@ window.init3DBoard = function (container) {
   audioConsoleGroup.add(audioBezel);
 
   const audioScreenMat = new THREE.MeshBasicMaterial({ map: createAudioStage
+  }
