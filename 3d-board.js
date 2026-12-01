@@ -54,10 +54,9 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // Hilfsfunktion: Normalisierter Abstand zur ovalen Glasscheibe
-  // <= 1.0 bedeutet: liegt innerhalb / unter der Scheibe
-  const tableRadiusX = 7.25;
-  const tableRadiusZ = 5.05;
+  // Etwas größerer Tisch-Radius, damit die Facetten den gesamten Tisch ausfüllen
+  const tableRadiusX = 7.75;
+  const tableRadiusZ = 5.45;
   function getTableNormDist(x, z) {
     return Math.hypot(x / tableRadiusX, z / tableRadiusZ);
   }
@@ -93,8 +92,8 @@ window.init3DBoard = function (container) {
   );
   scene.add(groundMesh);
 
-  // 2. LOW-POLY KRISTALL-FACETTEN NUR UNTER DER RUNDEN/OVALEN SCHEIBE
-  const facetBaseGeo = new THREE.PlaneGeometry(16, 12, 18, 14);
+  // 2. LOW-POLY KRISTALL-FACETTEN VOLLFLÄCHIG UNTER DEM TISCH
+  const facetBaseGeo = new THREE.PlaneGeometry(17.5, 13, 20, 16);
   facetBaseGeo.rotateX(-Math.PI / 2);
 
   const fBasePos = facetBaseGeo.attributes.position;
@@ -103,13 +102,11 @@ window.init3DBoard = function (container) {
     const z = fBasePos.getZ(i);
     const normDist = getTableNormDist(x, z);
 
-    // Eckpunkte außerhalb der Scheibe auf den Scheibenrand ziehen,
-    // damit kein eckiges Netz über die runde Scheibe hinausragt
     if (normDist > 1.0) {
       const scale = 1.0 / normDist;
       fBasePos.setX(i, x * scale);
       fBasePos.setZ(i, z * scale);
-    } else if (normDist > 0.15) {
+    } else if (normDist > 0.12) {
       const jx = x + (Math.random() - 0.5) * 0.85;
       const jz = z + (Math.random() - 0.5) * 0.85;
       const jNorm = getTableNormDist(jx, jz);
@@ -151,17 +148,16 @@ window.init3DBoard = function (container) {
     const centerDist = getTableNormDist(cx, cz);
 
     const baseColor = new THREE.Color();
-    // Dreiecke, die außerhalb der Scheibe liegen, in den dunklen Nebel setzen
-    if (maxVertexDist > 1.01) {
+    if (maxVertexDist > 1.02) {
       baseColor.copy(cFog);
-    } else if (centerDist < 0.55) {
-      baseColor.lerpColors(colorCenter, colorMid, Math.pow(centerDist / 0.55, 1.3));
+    } else if (centerDist < 0.58) {
+      baseColor.lerpColors(colorCenter, colorMid, Math.pow(centerDist / 0.58, 1.3));
     } else {
-      const t = Math.min((centerDist - 0.55) / 0.45, 1);
+      const t = Math.min((centerDist - 0.58) / 0.44, 1);
       baseColor.lerpColors(colorMid, colorEdge, t);
     }
 
-    const insideTable = maxVertexDist <= 1.01;
+    const insideTable = maxVertexDist <= 1.02;
     if (insideTable) {
       baseColor.offsetHSL(0, 0, (Math.random() - 0.5) * 0.15);
     }
@@ -195,7 +191,7 @@ window.init3DBoard = function (container) {
     "rgba(255, 80, 0, 0)"
   );
   const centerGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(12.0, 9.0),
+    new THREE.PlaneGeometry(12.5, 9.5),
     new THREE.MeshBasicMaterial({
       map: centerGlowTex,
       transparent: true,
@@ -385,7 +381,7 @@ window.init3DBoard = function (container) {
   const soundWaves = [];
   for (let i = 0; i < 3; i++) {
     const waveRing = new THREE.Mesh(
-      new THREE.RingGeometry(8.5, 8.64, 96),
+      new THREE.RingGeometry(8.8, 8.94, 96),
       new THREE.MeshBasicMaterial({
         color: "#ff9b38",
         transparent: true,
@@ -450,7 +446,7 @@ window.init3DBoard = function (container) {
     });
   }
 
-  // 7. AKTIVER SPIELER SPOTLIGHT
+  // 7. SPIELER-SPOTLIGHT (STANDARDMÄSSIG AUSGEBLENDET, KEIN HERUMFLIEGEN)
   const playerSpots = [
     { x: -7.5, z: -3.8 },
     { x: 5.5, z: -4.2 },
@@ -474,12 +470,14 @@ window.init3DBoard = function (container) {
   );
   activeSpotMesh.rotation.x = -Math.PI / 2;
   activeSpotMesh.position.set(playerSpots[0].x, 0.06, playerSpots[0].z);
+  activeSpotMesh.visible = false;
   scene.add(activeSpotMesh);
 
   const targetSpot = new THREE.Vector3(playerSpots[0].x, 0.06, playerSpots[0].z);
-  window.setActivePlayerSpot = function (playerIndex) {
+  window.setActivePlayerSpot = function (playerIndex, show = true) {
     const spot = playerSpots[playerIndex % playerSpots.length];
     targetSpot.set(spot.x, 0.06, spot.z);
+    activeSpotMesh.visible = show;
   };
 
   // 8. SANFTE BOKEH-PARTIKEL
@@ -518,8 +516,6 @@ window.init3DBoard = function (container) {
 
   // 9. ANIMATION LOOP
   const clock = new THREE.Clock();
-  let lastAutoSwitch = 0;
-  let currentAutoPlayer = 0;
   const tempColor = new THREE.Color();
 
   function animate() {
@@ -573,14 +569,10 @@ window.init3DBoard = function (container) {
       if (p.mesh.position.z < -28) p.mesh.position.z = 14;
     }
 
-    activeSpotMesh.position.lerp(targetSpot, 0.08);
-    const spotScale = 1 + Math.sin(time * 4) * 0.05;
-    activeSpotMesh.scale.set(spotScale, spotScale, 1);
-
-    if (time - lastAutoSwitch > 2.5) {
-      lastAutoSwitch = time;
-      currentAutoPlayer = (currentAutoPlayer + 1) % playerSpots.length;
-      window.setActivePlayerSpot(currentAutoPlayer);
+    if (activeSpotMesh.visible) {
+      activeSpotMesh.position.lerp(targetSpot, 0.08);
+      const spotScale = 1 + Math.sin(time * 4) * 0.05;
+      activeSpotMesh.scale.set(spotScale, spotScale, 1);
     }
 
     renderer.render(scene, camera);
