@@ -497,4 +497,382 @@ window.init3DBoard = function (container) {
 
       ctx.fillStyle = "#e7e5e4";
       ctx.font = "600 21px sans-serif";
-      ctx
+      ctx.textAlign = "left";
+      ctx.fillText("NOW PLAYING: ??? (Guess the year)", 205, 155);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const audioGroup = new THREE.Group();
+    audioGroup.position.set(0, 0.36, 4.18);
+    tableGroup.add(audioGroup);
+    audioGroup.add(new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.08, 1.1), brushedMetalMat));
+    addScrews(audioGroup, 4.5, 1.1);
+
+    const audioMat = new THREE.MeshBasicMaterial({ map: createAudioTex(0) });
+    const audioScreen = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.88), audioMat);
+    audioScreen.rotation.x = -Math.PI / 2;
+    audioScreen.position.y = 0.045;
+    audioGroup.add(audioScreen);
+
+    function createActionTex() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 160;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#292524";
+      ctx.fillRect(0, 0, 512, 160);
+
+      [20, 268].forEach((bx, i) => {
+        ctx.fillStyle = "#44403c";
+        ctx.fillRect(bx, 24, 224, 112);
+        ctx.strokeStyle = "#a8a29e";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(bx, 24, 224, 112);
+        ctx.fillStyle = "#fafaf9";
+        ctx.font = "700 21px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(i === 0 ? "USE CHIP" : "CONFIRM", bx + 112, 72);
+        ctx.fillText(i === 0 ? "(2 LEFT)" : "PLACEMENT", bx + 112, 104);
+      });
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const actionGroup = new THREE.Group();
+    actionGroup.position.set(4.55, 0.36, 4.18);
+    tableGroup.add(actionGroup);
+    actionGroup.add(new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 1.1), brushedMetalMat));
+    addScrews(actionGroup, 3.2, 1.1);
+
+    const actionScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.94, 0.88),
+      new THREE.MeshBasicMaterial({ map: createActionTex() })
+    );
+    actionScreen.rotation.x = -Math.PI / 2;
+    actionScreen.position.y = 0.045;
+    actionGroup.add(actionScreen);
+
+    // -------------------------------------------------------------------------
+    // 7. ORIGINALE HITSTER-KARTEN, DROP-SLOTS (+) & JAHRESZAHLEN
+    // -------------------------------------------------------------------------
+    function createCardFrontTex({ year, artist, title, bg, accent }) {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Leichte Papierstruktur
+      for (let i = 0; i < 4000; i++) {
+        ctx.fillStyle = "rgba(0,0,0,0.02)";
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      }
+
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(20, 20, 472, 472);
+
+      ctx.fillStyle = accent;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "700 32px sans-serif";
+      ctx.fillText(artist, 256, 86, 420);
+
+      ctx.font = "900 144px sans-serif";
+      ctx.fillText(String(year), 256, 260);
+
+      ctx.font = "italic 600 28px sans-serif";
+      ctx.fillText(title, 256, 424, 420);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createVinylBackTex() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+
+      // Regenbogen-Hintergrund
+      const colors = ["#ec4899", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6"];
+      for (let i = 0; i < 12; i++) {
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.beginPath();
+        ctx.moveTo(256, 256);
+        ctx.arc(256, 256, 380, (i / 12) * Math.PI * 2, ((i + 1) / 12) * Math.PI * 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Vinyl-Platte
+      ctx.beginPath();
+      ctx.arc(256, 256, 188, 0, Math.PI * 2);
+      ctx.fillStyle = "#111015";
+      ctx.fill();
+
+      for (let r = 68; r <= 174; r += 16) {
+        ctx.beginPath();
+        ctx.arc(256, 256, r, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(255,255,255,0.14)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(256, 256, 42, 0, Math.PI * 2);
+      ctx.fillStyle = "#f59e0b";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(256, 256, 12, 0, Math.PI * 2);
+      ctx.fillStyle = "#111015";
+      ctx.fill();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const backMat = new THREE.MeshStandardMaterial({
+      map: createVinylBackTex(),
+      roughness: 0.32,
+      metalness: 0.1
+    });
+    const edgeMat = new THREE.MeshStandardMaterial({ color: "#e6decb", roughness: 0.65 });
+
+    function createHitsterCard(song, faceUp = true) {
+      const frontMat = new THREE.MeshStandardMaterial({
+        map: createCardFrontTex(song),
+        roughness: 0.45
+      });
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.38, 0.026, 1.38),
+        [edgeMat, edgeMat, frontMat, backMat, edgeMat, edgeMat]
+      );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.rotation.x = faceUp ? 0 : Math.PI;
+      return mesh;
+    }
+
+    // Nachziehstapel im Kartenhalter
+    for (let i = 0; i < 15; i++) {
+      const stackCard = new THREE.Mesh(
+        new THREE.BoxGeometry(1.48, 0.024, 1.08),
+        [edgeMat, edgeMat, backMat, backMat, edgeMat, edgeMat]
+      );
+      stackCard.position.set(0, 0.08 + i * 0.025, 0.04);
+      stackCard.rotation.y = (Math.random() - 0.5) * 0.04;
+      stackCard.castShadow = true;
+      holderGroup.add(stackCard);
+    }
+
+    // Slot- & Jahreszahl-Texturen
+    function createPlusSlotTex() {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "rgba(255, 255, 255, 0.035)";
+      ctx.fillRect(14, 14, 228, 228);
+      ctx.strokeStyle = "rgba(255, 238, 205, 0.28)";
+      ctx.lineWidth = 5;
+      ctx.strokeRect(14, 14, 228, 228);
+      ctx.fillStyle = "rgba(255, 245, 225, 0.72)";
+      ctx.font = "300 90px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("+", 128, 134);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createYearTex(txt) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 64;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#e7dfd3";
+      ctx.font = "italic 700 32px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(txt, 128, 32);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const slotMat = new THREE.MeshBasicMaterial({ map: createPlusSlotTex(), transparent: true });
+    const dropSlots = [];
+
+    const timelineItems = [
+      {
+        type: "card",
+        year: "1965",
+        song: { year: 1965, artist: "The Beatles", title: "Yesterday", bg: "#f4ede0", accent: "#1c1917" }
+      },
+      { type: "slot", year: "1975" },
+      {
+        type: "card",
+        year: "1985",
+        song: { year: 1985, artist: "a-ha", title: "Take On Me", bg: "#e2e8f0", accent: "#0f172a" }
+      },
+      { type: "slot", year: "1995" },
+      {
+        type: "card",
+        year: "2005",
+        song: { year: 2005, artist: "Gnarls Barkley", title: "Crazy", bg: "#fed7aa", accent: "#7c2d12" }
+      },
+      {
+        type: "card",
+        year: "2015",
+        song: { year: 2015, artist: "Walk The Moon", title: "Shut Up and Dance", bg: "#fbcfe8", accent: "#831843" }
+      },
+      { type: "slot", year: "2025" }
+    ];
+
+    timelineItems.forEach((item, idx) => {
+      const x = (idx - 3) * 1.68;
+      const z = -0.35;
+
+      const yearMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.35, 0.34),
+        new THREE.MeshBasicMaterial({ map: createYearTex(item.year), transparent: true })
+      );
+      yearMesh.rotation.x = -Math.PI / 2;
+      yearMesh.position.set(x, 0.33, z + 0.98);
+      scene.add(yearMesh);
+
+      if (item.type === "card") {
+        const card = createHitsterCard(item.song, true);
+        card.position.set(x, 0.34, z);
+        scene.add(card);
+      } else {
+        const slot = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 1.38), slotMat.clone());
+        slot.rotation.x = -Math.PI / 2;
+        slot.position.set(x, 0.33, z);
+        scene.add(slot);
+        dropSlots.push(slot);
+      }
+    });
+
+    // Schwebende Ratekarte (bunte Vinyl-Rückseite)
+    const activeGuessCard = createHitsterCard(
+      { year: 1999, artist: "Prince", title: "1999", bg: "#ddd6fe", accent: "#4c1d95" },
+      false
+    );
+    activeGuessCard.position.set(2.35, 1.05, -1.25);
+    activeGuessCard.rotation.z = -0.16;
+    scene.add(activeGuessCard);
+
+    let revealProgress = 0;
+    let isRevealing = false;
+    window.revealActiveCard = function () {
+      isRevealing = true;
+      revealProgress = 0;
+    };
+    window.setBoardDirection = function () {};
+
+    // -------------------------------------------------------------------------
+    // 8. DISCOKUGEL MIT SPIEGEL-FACETTEN & LICHTREFLEXEN
+    // -------------------------------------------------------------------------
+    const discoGroup = new THREE.Group();
+    discoGroup.position.set(0, 0.62, 1.85);
+    scene.add(discoGroup);
+
+    const discoBall = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 28, 20),
+      new THREE.MeshStandardMaterial({
+        color: "#f1f5f9",
+        metalness: 0.98,
+        roughness: 0.08,
+        flatShading: true
+      })
+    );
+    discoBall.castShadow = true;
+    discoGroup.add(discoBall);
+
+    const discoDotsGroup = new THREE.Group();
+    discoDotsGroup.position.set(0, 0.33, 1.85);
+    scene.add(discoDotsGroup);
+
+    const dotColors = ["#38bdf8", "#f472b6", "#facc15", "#4ade80", "#c084fc"];
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      const dist = 0.62 + (i % 3) * 0.32;
+      const dot = new THREE.Mesh(
+        new THREE.CircleGeometry(0.055, 12),
+        new THREE.MeshBasicMaterial({
+          color: dotColors[i % dotColors.length],
+          transparent: true,
+          opacity: 0.55
+        })
+      );
+      dot.rotation.x = -Math.PI / 2;
+      dot.position.set(Math.cos(a) * dist, 0, Math.sin(a) * dist * 0.72);
+      discoDotsGroup.add(dot);
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. ANIMATION LOOP
+    // -------------------------------------------------------------------------
+    const clock = new THREE.Clock();
+    let lastAudioTick = 0;
+
+    function animate() {
+      currentAnimFrameId = requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const time = clock.getElapsedTime();
+
+      discoBall.rotation.y += delta * 0.75;
+      discoDotsGroup.rotation.y -= delta * 0.55;
+
+      dropSlots.forEach((slot, idx) => {
+        slot.material.opacity = 0.5 + Math.sin(time * 2.5 + idx) * 0.25;
+      });
+
+      if (time - lastAudioTick > 0.12) {
+        lastAudioTick = time;
+        audioMat.map.dispose();
+        audioMat.map = createAudioTex(time * 5.0);
+      }
+
+      if (isRevealing) {
+        revealProgress = Math.min(revealProgress + delta * 1.7, 1);
+        const ease = 1 - Math.pow(1 - revealProgress, 3);
+        activeGuessCard.rotation.x = Math.PI * (1 - ease);
+        activeGuessCard.rotation.z = -0.16 * (1 - ease);
+        activeGuessCard.position.y = 1.05 - ease * 0.7 + Math.sin(ease * Math.PI) * 1.05;
+        if (revealProgress >= 1) isRevealing = false;
+      } else if (activeGuessCard.rotation.x > 0.01) {
+        activeGuessCard.position.y = 1.05 + Math.sin(time * 2.8) * 0.06;
+        activeGuessCard.rotation.y = Math.sin(time * 1.4) * 0.09;
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    currentResizeHandler = function () {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (!w || !h) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    window.addEventListener("resize", currentResizeHandler);
+  } catch (err) {
+    console.error("Fehler in init3DBoard:", err);
+  }
+};
