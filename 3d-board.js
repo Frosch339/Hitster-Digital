@@ -38,19 +38,19 @@ window.init3DBoard = function (container) {
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.0;
   container.appendChild(renderer.domElement);
 
-  // Postprocessing-Pipeline mit UnrealBloomPass
+  // Dezentere Bloom-Einstellung für kontrolliertes Neon-Glühen
   const composer = new EffectComposer(renderer);
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
 
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(width, height),
-    0.72, // strength: Stärke des Neon-Glühens
-    0.45, // radius: Weite des Lichthofs
-    0.55  // threshold: ab welcher Helligkeit geleuchtet wird
+    0.38, // strength: deutlich angenehmer als vorher
+    0.32, // radius: kompakterer Lichthof
+    0.72  // threshold: erst ab klarer Helligkeit glühen
   );
   composer.addPass(bloomPass);
 
@@ -75,10 +75,10 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // Werte > 1.0 sorgen dafür, dass UnrealBloomPass gezielt an diesen Segmenten anspringt
-  function createNeonSegmentMaterial(hexColor) {
+  // Farbspezifischer Boost, damit dunklere Farbtöne wie Violett nicht untergehen
+  function createNeonSegmentMaterial(hexColor, boost = 1.65) {
     const base = new THREE.Color(hexColor);
-    const boosted = base.clone().multiplyScalar(2.4);
+    const boosted = base.clone().multiplyScalar(boost);
     return new THREE.MeshBasicMaterial({
       color: boosted,
       transparent: true,
@@ -249,9 +249,9 @@ window.init3DBoard = function (container) {
   const outerGlowRing = new THREE.Mesh(
     new THREE.RingGeometry(1.75, 2.02, 72),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color("#7dd3fc").multiplyScalar(1.6),
+      color: new THREE.Color("#7dd3fc").multiplyScalar(1.25),
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.8,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false
@@ -274,13 +274,20 @@ window.init3DBoard = function (container) {
   innerGrooveRing.rotation.x = -Math.PI / 2;
   centerRingGroup.add(innerGrooveRing);
 
-  // 4. STRAHLENDE EQUALIZER-SEGMENTE IN DER INNENWAND + SPIEGELUNG AUF DEM METALL
+  // 4. EQUALIZER-SEGMENTE IN DER INNENWAND + DEZENTE SPIEGELUNG AUF DEM METALL
   const eqColumns = [];
   const segmentsPerColumn = 5;
   const segGeo = new THREE.BoxGeometry(0.52, 0.055, 0.025);
 
-  const paletteHex = ["#ff2e9f", "#18d2ff", "#39ff88", "#b54dff"];
-  const activeMats = paletteHex.map((hex) => createNeonSegmentMaterial(hex));
+  const paletteConfig = [
+    { hex: "#ff2e9f", boost: 1.75 }, // Pink
+    { hex: "#18d2ff", boost: 1.55 }, // Cyan
+    { hex: "#39ff88", boost: 1.55 }, // Grün
+    { hex: "#c05cff", boost: 2.15 }  // Violett etwas kräftiger gebündelt
+  ];
+  const activeMats = paletteConfig.map((cfg) =>
+    createNeonSegmentMaterial(cfg.hex, cfg.boost)
+  );
   const offMat = new THREE.MeshBasicMaterial({
     color: "#1a2438",
     transparent: true,
@@ -288,8 +295,8 @@ window.init3DBoard = function (container) {
   });
 
   const metalGlowTex = createRadialTexture(
-    "rgba(255, 255, 255, 0.78)",
-    "rgba(190, 230, 255, 0.32)",
+    "rgba(255, 255, 255, 0.72)",
+    "rgba(190, 230, 255, 0.25)",
     "rgba(20, 60, 140, 0.0)"
   );
 
@@ -330,11 +337,12 @@ window.init3DBoard = function (container) {
 
       const colorIdx = colorIndices[c];
       const activeMat = activeMats[colorIdx];
-      const activeColor = new THREE.Color(paletteHex[colorIdx]);
+      const activeColor = new THREE.Color(paletteConfig[colorIdx].hex);
       const cells = [];
 
       for (let s = 0; s < segmentsPerColumn; s++) {
-        const cell = new THREE.Mesh(segGeo, offMat);
+        // Jedes Segment erhält ein eigenes Material-Klon, damit kein dunkles "Aus"-Material den aktiven Zustand blockiert
+        const cell = new THREE.Mesh(segGeo, offMat.clone());
         const y = 0.11 + s * 0.095;
 
         if (wallSide === "back") {
@@ -355,7 +363,7 @@ window.init3DBoard = function (container) {
         map: metalGlowTex,
         color: activeColor,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.16,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       });
@@ -378,7 +386,7 @@ window.init3DBoard = function (container) {
         activeMat,
         phase: c * 0.48 + seedOffset,
         speed: 2.3 + (c % 4) * 0.35,
-        currentLevel: 0.35
+        currentLevel: 0.5
       });
     }
   }
@@ -441,21 +449,26 @@ window.init3DBoard = function (container) {
 
     for (let i = 0; i < eqColumns.length; i++) {
       const col = eqColumns[i];
-      let targetLevel = 0.35;
+      let targetLevel = 0.5;
 
       if (hasLiveAudio) {
         const binIdx = Math.min(
           Math.floor((i / eqColumns.length) * freqData.length * 0.75),
           freqData.length - 1
         );
-        targetLevel = freqData[binIdx] / 255;
+        targetLevel = Math.max(0.22, freqData[binIdx] / 255);
       } else if (hasExternal) {
         const idx = Math.floor((i / eqColumns.length) * externalAudioLevels.length);
-        targetLevel = THREE.MathUtils.clamp(Number(externalAudioLevels[idx]) || 0, 0, 1);
+        targetLevel = THREE.MathUtils.clamp(
+          Number(externalAudioLevels[idx]) || 0.22,
+          0.22,
+          1
+        );
       } else {
+        // Immer mindestens 1–2 Segmente aktiv, damit keine Säule komplett dunkel bleibt
         const beat = 0.5 + 0.5 * Math.sin(time * col.speed + col.phase);
         const pulseMod = 0.5 + 0.5 * Math.sin(time * 1.4 + i * 0.25);
-        targetLevel = THREE.MathUtils.clamp(beat * (0.45 + 0.55 * pulseMod), 0.1, 1);
+        targetLevel = THREE.MathUtils.clamp(0.25 + beat * (0.45 + 0.3 * pulseMod), 0.25, 1);
       }
 
       col.currentLevel = THREE.MathUtils.lerp(col.currentLevel, targetLevel, delta * 14);
@@ -466,13 +479,15 @@ window.init3DBoard = function (container) {
 
       for (let s = 0; s < col.cells.length; s++) {
         const cell = col.cells[s];
-        const nextMat = s < activeCount ? col.activeMat : offMat;
-        if (cell.material !== nextMat) {
-          cell.material = nextMat;
+        if (s < activeCount) {
+          cell.material = col.activeMat;
+        } else {
+          cell.material.color.set("#1a2438");
+          cell.material.opacity = 0.45;
         }
       }
 
-      col.spillMat.opacity = 0.14 + col.currentLevel * 0.44;
+      col.spillMat.opacity = 0.1 + col.currentLevel * 0.28;
     }
 
     composer.render();
