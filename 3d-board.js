@@ -1,547 +1,261 @@
-import * as THREE from "three";
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hitster Stage (Weg B)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-let currentAnimFrameId = null;
-let currentResizeHandler = null;
-
-window.init3DBoard = function (container) {
-  if (!container) return;
-
-  if (currentAnimFrameId !== null) {
-    cancelAnimationFrame(currentAnimFrameId);
-    currentAnimFrameId = null;
-  }
-  if (currentResizeHandler) {
-    window.removeEventListener("resize", currentResizeHandler);
-    currentResizeHandler = null;
-  }
-
-  container.innerHTML = "";
-
-  const width = Math.max(container.clientWidth, 1);
-  const height = Math.max(container.clientHeight, 1);
-
-  // 1. SZENE, KAMERA & RENDERER (Audiophile Lounge & Stage)
-  const bgColor = new THREE.Color("#0f121a");
-  const scene = new THREE.Scene();
-  scene.background = bgColor.clone();
-  scene.fog = new THREE.FogExp2(bgColor.getHex(), 0.02);
-
-  const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 120);
-  camera.position.set(0, 10.6, 11.8);
-  camera.lookAt(0, 0.2, 0.25);
-
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(width, height);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  container.appendChild(renderer.domElement);
-
-  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
-
-  // 2. BELEUCHTUNG (Warmes Röhren-/LED-Licht + wandernder Spieler-Spot)
-  scene.add(new THREE.HemisphereLight("#dbeafe", "#141018", 0.65));
-
-  const mainLight = new THREE.DirectionalLight("#fff1dc", 2.0);
-  mainLight.position.set(2.5, 14, 7.5);
-  mainLight.castShadow = true;
-  mainLight.shadow.mapSize.set(2048, 2048);
-  mainLight.shadow.camera.near = 2;
-  mainLight.shadow.camera.far = 35;
-  mainLight.shadow.camera.left = -12;
-  mainLight.shadow.camera.right = 12;
-  mainLight.shadow.camera.top = 10;
-  mainLight.shadow.camera.bottom = -10;
-  mainLight.shadow.bias = -0.0005;
-  scene.add(mainLight);
-
-  const stageWarmLight = new THREE.PointLight("#ff9b3d", 7, 18, 1.4);
-  stageWarmLight.position.set(0, 2.8, 0.4);
-  scene.add(stageWarmLight);
-
-  // 3. SUBTILE SCHALLPLATTENRILLEN-FLÄCHE IM HINTERGRUND
-  function makeGrooveBackdropTex() {
-    const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext("2d");
-
-    ctx.fillStyle = "#10131c";
-    ctx.fillRect(0, 0, 512, 512);
-
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
-    ctx.lineWidth = 1.2;
-    for (let r = 24; r <= 340; r += 8) {
-      ctx.beginPath();
-      ctx.arc(256, 256, r, 0, Math.PI * 2);
-      ctx.stroke();
+    body {
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: #f5efe6;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(255, 178, 92, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(236, 72, 153, 0.08), transparent 40%),
+        linear-gradient(180deg, #11141d 0%, #0b0d13 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px 36px;
+      overflow: hidden;
     }
 
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.anisotropy = maxAniso;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  const grooveFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(46, 46),
-    new THREE.MeshBasicMaterial({ map: makeGrooveBackdropTex(), transparent: true, opacity: 0.75 })
-  );
-  grooveFloor.rotation.x = -Math.PI / 2;
-  grooveFloor.position.set(0, -0.35, -2);
-  scene.add(grooveFloor);
-
-  // 4. STAGE-BÜHNE (Matte Studio-Oberfläche & warmes LED-Band)
-  function roundedRectShape(w, h, r) {
-    const s = new THREE.Shape();
-    const x = -w / 2;
-    const y = -h / 2;
-    s.moveTo(x + r, y);
-    s.lineTo(x + w - r, y);
-    s.quadraticCurveTo(x + w, y, x + w, y + r);
-    s.lineTo(x + w, y + h - r);
-    s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    s.lineTo(x + r, y + h);
-    s.quadraticCurveTo(x, y + h, x, y + h - r);
-    s.lineTo(x, y + r);
-    s.quadraticCurveTo(x, y, x + r, y);
-    return s;
-  }
-
-  function makeMatteStageTex() {
-    const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext("2d");
-
-    ctx.fillStyle = "#171a24";
-    ctx.fillRect(0, 0, 512, 512);
-
-    for (let i = 0; i < 12000; i++) {
-      const x = Math.random() * 512;
-      const y = Math.random() * 512;
-      const v = 22 + Math.floor(Math.random() * 14);
-      ctx.fillStyle = `rgb(${v}, ${v + 3}, ${v + 9})`;
-      ctx.fillRect(x, y, 1.5, 1.5);
+    /* Oben: Spielerleiste */
+    .player-bar {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      flex-wrap: wrap;
     }
 
-    const grad = ctx.createRadialGradient(256, 256, 40, 256, 256, 340);
-    grad.addColorStop(0, "rgba(255, 196, 120, 0.08)");
-    grad.addColorStop(1, "rgba(0, 0, 0, 0.45)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 512);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.anisotropy = maxAniso;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  const stageGroup = new THREE.Group();
-  scene.add(stageGroup);
-
-  const stageOuterGeo = new THREE.ExtrudeGeometry(roundedRectShape(15.4, 8.8, 0.9), {
-    depth: 0.36,
-    bevelEnabled: true,
-    bevelSegments: 3,
-    steps: 1,
-    bevelSize: 0.08,
-    bevelThickness: 0.06
-  });
-  stageOuterGeo.rotateX(Math.PI / 2);
-
-  const stageBase = new THREE.Mesh(
-    stageOuterGeo,
-    new THREE.MeshStandardMaterial({
-      color: "#1b1f2b",
-      roughness: 0.65,
-      metalness: 0.25
-    })
-  );
-  stageBase.position.y = 0.22;
-  stageBase.receiveShadow = true;
-  stageGroup.add(stageBase);
-
-  const stageDeck = new THREE.Mesh(
-    new THREE.BoxGeometry(14.2, 0.08, 7.6),
-    new THREE.MeshStandardMaterial({
-      map: makeMatteStageTex(),
-      roughness: 0.88,
-      metalness: 0.05
-    })
-  );
-  stageDeck.position.set(0, 0.22, 0);
-  stageDeck.receiveShadow = true;
-  stageGroup.add(stageDeck);
-
-  // Warmes LED-Band vorne & hinten auf der Bühne
-  const ledMat = new THREE.MeshBasicMaterial({ color: "#ffb86c" });
-  const ledTop = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.025, 0.035), ledMat);
-  ledTop.position.set(0, 0.27, -3.55);
-  stageGroup.add(ledTop);
-
-  const ledBottom = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.025, 0.035), ledMat);
-  ledBottom.position.set(0, 0.27, 3.55);
-  stageGroup.add(ledBottom);
-
-  // 5. AUDIO-STAGE & ROTIERENDE VINYL-SCHEIBE
-  function makeVinylTexture() {
-    const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext("2d");
-
-    ctx.fillStyle = "#111318";
-    ctx.fillRect(0, 0, 512, 512);
-
-    ctx.beginPath();
-    ctx.arc(256, 256, 244, 0, Math.PI * 2);
-    ctx.fillStyle = "#151821";
-    ctx.fill();
-
-    for (let r = 92; r <= 232; r += 10) {
-      ctx.beginPath();
-      ctx.arc(256, 256, r, 0, Math.PI * 2);
-      ctx.strokeStyle = r % 20 === 0 ? "rgba(255, 195, 110, 0.16)" : "rgba(255, 255, 255, 0.06)";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+    .player-pill {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 20px;
+      border-radius: 16px;
+      background: rgba(24, 28, 40, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      opacity: 0.55;
+      transition: transform 0.25s ease, opacity 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
     }
 
-    ctx.beginPath();
-    ctx.arc(256, 256, 74, 0, Math.PI * 2);
-    ctx.fillStyle = "#e07a22";
-    ctx.fill();
+    .player-pill.active {
+      opacity: 1;
+      transform: translateY(-2px) scale(1.03);
+      border-color: #fbbf24;
+      box-shadow: 0 0 28px rgba(251, 191, 36, 0.22);
+    }
 
-    ctx.beginPath();
-    ctx.arc(256, 256, 14, 0, Math.PI * 2);
-    ctx.fillStyle = "#171a24";
-    ctx.fill();
+    .player-name { font-weight: 700; font-size: 1.05rem; }
+    .player-meta { font-size: 0.85rem; color: #cbd5e1; }
+    .chips { display: flex; gap: 6px; margin-left: 6px; }
+    .chip {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fde047, #d97706);
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.5);
+    }
 
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.anisotropy = maxAniso;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
+    /* Mitte: Timeline */
+    .timeline-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 20px 0;
+    }
 
-  const vinylDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.65, 1.65, 0.02, 48),
-    new THREE.MeshStandardMaterial({
-      map: makeVinylTexture(),
-      roughness: 0.3,
-      metalness: 0.25
-    })
-  );
-  vinylDisc.position.set(0, 0.275, -1.95);
-  vinylDisc.receiveShadow = true;
-  stageGroup.add(vinylDisc);
+    .slot-btn {
+      width: 58px;
+      height: 156px;
+      border-radius: 14px;
+      border: 2px dashed rgba(251, 191, 36, 0.35);
+      background: rgba(255, 255, 255, 0.02);
+      color: #fde68a;
+      font-size: 1.8rem;
+      font-weight: 300;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
 
-  // 6. RETRO-SLEEVE HITSTER-KARTEN (1024x1024, Jahrzehnt-Akzente, Vinyl-Rückseite)
-  function getDecadeAccent(year) {
-    const decade = Math.floor(Number(year) / 10) * 10;
-    if (decade <= 1960) return "#c2410c";
-    if (decade === 1970) return "#ea580c";
-    if (decade === 1980) return "#db2777";
-    if (decade === 1990) return "#0d9488";
-    if (decade === 2000) return "#2563eb";
-    return "#7c3aed";
-  }
+    .slot-btn.selected {
+      width: 74px;
+      height: 176px;
+      border-style: solid;
+      border-color: #fbbf24;
+      background: rgba(251, 191, 36, 0.16);
+      box-shadow: 0 0 24px rgba(251, 191, 36, 0.28);
+      font-size: 2.2rem;
+    }
 
-  function makeCardFrontTex(song) {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 1024;
-    const ctx = canvas.getContext("2d");
-    const accent = song.accent || getDecadeAccent(song.year);
+    .card {
+      width: 156px;
+      height: 176px;
+      border-radius: 16px;
+      background: #f5efe6;
+      color: #18181b;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: center;
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+      border-top: 6px solid var(--accent, #f59e0b);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
 
-    ctx.fillStyle = "#f5efe6";
-    ctx.fillRect(0, 0, 1024, 1024);
+    .card.shifted { transform: translateX(8px); }
+    .card-artist { font-size: 0.82rem; font-weight: 700; color: #3f3f46; line-height: 1.2; }
+    .card-year { font-size: 2.5rem; font-weight: 900; letter-spacing: -1px; color: var(--accent, #d97706); }
+    .card-title { font-size: 0.78rem; font-style: italic; color: #52525b; line-height: 1.2; }
 
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 22;
-    ctx.strokeRect(42, 42, 940, 940);
+    /* Unten: Audio-Bühne */
+    .audio-stage {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 860px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 16px 24px;
+      border-radius: 20px;
+      background: rgba(20, 24, 36, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
 
-    ctx.fillStyle = "#1c1917";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = "700 62px sans-serif";
-    ctx.fillText(song.artist || "", 512, 175, 840);
+    .deck-badge {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
 
-    ctx.fillStyle = accent;
-    ctx.font = "900 280px sans-serif";
-    ctx.fillText(String(song.year || ""), 512, 520);
+    .deck-mini {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: conic-gradient(from 45deg, #f59e0b, #ec4899, #38bdf8, #f59e0b);
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      color: #111318;
+      font-size: 0.85rem;
+    }
 
-    ctx.fillStyle = "#44403c";
-    ctx.font = "italic 600 54px sans-serif";
-    ctx.fillText(song.title || "", 512, 845, 840);
+    .now-playing {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
 
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.anisotropy = maxAniso;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
+    .bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 28px;
+    }
 
-  function makeCardBackTex() {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 1024;
-    const ctx = canvas.getContext("2d");
+    .bars span {
+      width: 5px;
+      height: 10px;
+      border-radius: 99px;
+      background: #fbbf24;
+      animation: pulseBar 1s infinite ease-in-out;
+    }
 
-    ctx.fillStyle = "#14111a";
-    ctx.fillRect(0, 0, 1024, 1024);
+    .bars span:nth-child(2) { animation-delay: 0.15s; }
+    .bars span:nth-child(3) { animation-delay: 0.3s; }
+    .bars span:nth-child(4) { animation-delay: 0.45s; }
+    .bars span:nth-child(5) { animation-delay: 0.6s; }
 
-    const rings = ["#f59e0b", "#ec4899", "#38bdf8", "#10b981"];
-    rings.forEach((col, i) => {
-      ctx.beginPath();
-      ctx.arc(512, 512, 215 + i * 42, 0, Math.PI * 2);
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 14;
-      ctx.stroke();
-    });
+    @keyframes pulseBar {
+      0%, 100% { height: 8px; opacity: 0.5; }
+      50% { height: 28px; opacity: 1; }
+    }
 
-    ctx.fillStyle = "#f5efe6";
-    ctx.font = "900 124px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("HITSTER", 512, 518);
+    .hint { font-size: 0.85rem; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <header class="player-bar" id="playerBar"></header>
 
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.anisotropy = maxAniso;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
+  <main class="timeline-stage" id="timelineStage"></main>
 
-  const cardBackMat = new THREE.MeshStandardMaterial({
-    map: makeCardBackTex(),
-    roughness: 0.35
-  });
-  const cardEdgeMat = new THREE.MeshStandardMaterial({
-    color: "#e6dec8",
-    roughness: 0.65
-  });
+  <footer class="audio-stage">
+    <div class="deck-badge">
+      <div class="deck-mini">♪</div>
+      <div>
+        <div style="font-weight: 700;">Stapel bereit</div>
+        <div class="hint" id="deckCount">34 Karten übrig</div>
+      </div>
+    </div>
 
-  function create3DCard(song, faceUp = true) {
-    const frontMat = new THREE.MeshStandardMaterial({
-      map: makeCardFrontTex(song),
-      roughness: 0.42
-    });
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1.42, 0.03, 1.42),
-      [cardEdgeMat, cardEdgeMat, frontMat, cardBackMat, cardEdgeMat, cardEdgeMat]
-    );
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.rotation.x = faceUp ? 0 : Math.PI;
-    return mesh;
-  }
+    <div class="now-playing">
+      <div class="bars" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div>
+        <div style="font-weight: 700;">Song läuft — Slot per Handy wählen</div>
+        <div class="hint">Keine Spoiler auf dem Spielbrett</div>
+      </div>
+    </div>
 
-  // Verdeckter Nachziehstapel links unten
-  const deckGroup = new THREE.Group();
-  deckGroup.position.set(-4.8, 0.27, 1.95);
-  stageGroup.add(deckGroup);
+    <div class="hint">TV / Tablet Stage</div>
+  </footer>
 
-  for (let i = 0; i < 12; i++) {
-    const stackCard = new THREE.Mesh(
-      new THREE.BoxGeometry(1.42, 0.028, 1.42),
-      [cardEdgeMat, cardEdgeMat, cardBackMat, cardBackMat, cardEdgeMat, cardEdgeMat]
-    );
-    stackCard.position.y = i * 0.03;
-    stackCard.rotation.y = (Math.random() - 0.5) * 0.06;
-    stackCard.castShadow = true;
-    deckGroup.add(stackCard);
-  }
+  <script>
+    const players = [
+      { name: "Stefan", cards: 4, chips: 2, active: true },
+      { name: "Anna", cards: 5, chips: 2, active: false },
+      { name: "Lukas", cards: 3, chips: 1, active: false }
+    ];
 
-  // 7. DYNAMISCHE TIMELINE MIT '+'-SLOTS & LIVE-VORSCHAU
-  function makePlusSlotTex(highlighted = false) {
-    const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext("2d");
+    const timeline = [
+      { year: 1965, artist: "Simon & Garfunkel", title: "The Sound of Silence", accent: "#c2410c" },
+      { year: 1985, artist: "a-ha", title: "Take On Me", accent: "#db2777" },
+      { year: 2005, artist: "Nickelback", title: "Photograph", accent: "#2563eb" }
+    ];
 
-    ctx.fillStyle = highlighted ? "rgba(251, 191, 36, 0.22)" : "rgba(255, 255, 255, 0.05)";
-    ctx.fillRect(24, 24, 464, 464);
+    let selectedSlot = 1;
 
-    ctx.strokeStyle = highlighted ? "#fbbf24" : "rgba(255, 224, 160, 0.48)";
-    ctx.lineWidth = highlighted ? 18 : 10;
-    ctx.strokeRect(24, 24, 464, 464);
+    function render() {
+      const playerBar = document.getElementById("playerBar");
+      playerBar.innerHTML = players.map(p => `
+        <div class="player-pill ${p.active ? "active" : ""}">
+          <div>
+            <div class="player-name">${p.name}</div>
+            <div class="player-meta">${p.cards} Karten in Timeline</div>
+          </div>
+          <div class="chips">${Array.from({ length: p.chips }).map(() => `<span class="chip"></span>`).join("")}</div>
+        </div>
+      `).join("");
 
-    ctx.fillStyle = highlighted ? "#fde68a" : "rgba(255, 242, 210, 0.82)";
-    ctx.font = "300 190px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("+", 256, 268);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.anisotropy = maxAniso;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  const slotNormalTex = makePlusSlotTex(false);
-  const slotActiveTex = makePlusSlotTex(true);
-
-  const timelineGroup = new THREE.Group();
-  timelineGroup.position.set(0.35, 0.27, 0.25);
-  stageGroup.add(timelineGroup);
-
-  const timelineSongs = [
-    { year: 1965, artist: "Simon & Garfunkel", title: "The Sound of Silence" },
-    { year: 1985, artist: "a-ha", title: "Take On Me" },
-    { year: 2005, artist: "Nickelback", title: "Photograph" }
-  ];
-
-  const cardMeshes = [];
-  const slotMeshes = [];
-  let selectedSlotIndex = 1;
-
-  function layoutTimeline(activeSlot = selectedSlotIndex) {
-    // Vorherige Elemente entfernen
-    cardMeshes.forEach((m) => timelineGroup.remove(m));
-    slotMeshes.forEach((m) => timelineGroup.remove(m));
-    cardMeshes.length = 0;
-    slotMeshes.length = 0;
-
-    const totalSlots = timelineSongs.length + 1;
-    const itemCount = timelineSongs.length + totalSlots;
-    const spacing = 1.56;
-    const startX = -((itemCount - 1) * spacing) / 2;
-
-    let cursor = 0;
-    for (let s = 0; s < totalSlots; s++) {
-      const isSelected = s === activeSlot;
-      const slot = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.36, 1.36),
-        new THREE.MeshBasicMaterial({
-          map: isSelected ? slotActiveTex : slotNormalTex,
-          transparent: true,
-          opacity: isSelected ? 0.98 : 0.72
-        })
-      );
-      slot.rotation.x = -Math.PI / 2;
-      const spreadOffset =
-        activeSlot === s - 1 ? 0.28 : activeSlot === s + 1 ? -0.28 : 0;
-      slot.position.set(startX + cursor * spacing + spreadOffset, 0.006, 0);
-      if (isSelected) slot.scale.set(1.08, 1.08, 1);
-      timelineGroup.add(slot);
-      slotMeshes.push(slot);
-      cursor++;
-
-      if (s < timelineSongs.length) {
-        const card = create3DCard(timelineSongs[s], true);
-        const shift = s < activeSlot ? -0.25 : 0.25;
-        card.position.set(startX + cursor * spacing + shift, 0.02, 0);
-        timelineGroup.add(card);
-        cardMeshes.push(card);
-        cursor++;
+      const stage = document.getElementById("timelineStage");
+      const parts = [];
+      for (let i = 0; i <= timeline.length; i++) {
+        parts.push(`<button class="slot-btn ${i === selectedSlot ? "selected" : ""}" onclick="selectSlot(${i})">+</button>`);
+        if (i < timeline.length) {
+          const c = timeline[i];
+          const shifted = i >= selectedSlot ? "shifted" : "";
+          parts.push(`
+            <article class="card ${shifted}" style="--accent:${c.accent}">
+              <div class="card-artist">${c.artist}</div>
+              <div class="card-year">${c.year}</div>
+              <div class="card-title">${c.title}</div>
+            </article>
+          `);
+        }
       }
-    }
-  }
-  layoutTimeline(selectedSlotIndex);
-
-  // Schwebende Ratekarte rechts auf der Bühne
-  const activeCard = create3DCard(
-    { year: 1999, artist: "Prince", title: "1999" },
-    false
-  );
-  activeCard.position.set(4.5, 1.05, -0.35);
-  activeCard.rotation.z = -0.14;
-  stageGroup.add(activeCard);
-
-  // 8. API FÜR DEINEN SUPABASE-SYNC & KONSOLE
-  let revealProgress = 0;
-  let isRevealing = false;
-  let isPlaying = true;
-  let activePlayerIdx = 0;
-
-  const playerSpotCoords = [
-    { x: -4.2, z: -2.4 },
-    { x: 0, z: -2.6 },
-    { x: 4.2, z: -2.4 },
-    { x: 0, z: 2.4 }
-  ];
-  const targetSpot = new THREE.Vector3(playerSpotCoords[0].x, 0.28, playerSpotCoords[0].z);
-
-  const playerSpotMesh = new THREE.Mesh(
-    new THREE.RingGeometry(0.85, 1.15, 36),
-    new THREE.MeshBasicMaterial({
-      color: "#fbbf24",
-      transparent: true,
-      opacity: 0.45,
-      side: THREE.DoubleSide
-    })
-  );
-  playerSpotMesh.rotation.x = -Math.PI / 2;
-  playerSpotMesh.position.copy(targetSpot);
-  stageGroup.add(playerSpotMesh);
-
-  window.revealActiveCard = function () {
-    isRevealing = true;
-    revealProgress = 0;
-  };
-
-  window.setSelectedSlot = function (slotIdx) {
-    const maxSlot = timelineSongs.length;
-    selectedSlotIndex = Math.max(0, Math.min(maxSlot, Number(slotIdx) || 0));
-    layoutTimeline(selectedSlotIndex);
-  };
-
-  window.setActivePlayer = function (idx) {
-    activePlayerIdx = Math.abs(Number(idx) || 0) % playerSpotCoords.length;
-    const spot = playerSpotCoords[activePlayerIdx];
-    targetSpot.set(spot.x, 0.28, spot.z);
-  };
-
-  window.setPlayingState = function (playing) {
-    isPlaying = Boolean(playing);
-  };
-
-  // Kompatibilitäts-Aliases zu früheren Aufrufen
-  window.setActivePlayerSpot = window.setActivePlayer;
-  window.setBoardDirection = function () {};
-
-  // 9. ANIMATION LOOP
-  const clock = new THREE.Clock();
-
-  function animate() {
-    currentAnimFrameId = requestAnimationFrame(animate);
-    const delta = clock.getDelta();
-    const time = clock.getElapsedTime();
-
-    // Vinyl-Drehung & dezentes Pulsieren im Takt
-    const spinSpeed = isPlaying ? 0.55 : 0.12;
-    vinylDisc.rotation.y += delta * spinSpeed;
-    stageWarmLight.intensity = 6.5 + Math.sin(time * (isPlaying ? 4.5 : 1.5)) * (isPlaying ? 1.4 : 0.4);
-
-    // Aktiver Spieler-Ring gleitet weich zur Zielposition
-    playerSpotMesh.position.lerp(targetSpot, 0.1);
-    playerSpotMesh.material.opacity = 0.35 + Math.sin(time * 3.0) * 0.15;
-
-    // 3D-Flip der Ratekarte
-    if (isRevealing) {
-      revealProgress = Math.min(revealProgress + delta * 1.65, 1);
-      const ease = 1 - Math.pow(1 - revealProgress, 3);
-      activeCard.rotation.x = Math.PI * (1 - ease);
-      activeCard.rotation.z = -0.14 * (1 - ease);
-      activeCard.position.y = 1.05 - ease * 0.76 + Math.sin(ease * Math.PI) * 1.1;
-      if (revealProgress >= 1) isRevealing = false;
-    } else if (activeCard.rotation.x > 0.02) {
-      activeCard.position.y = 1.05 + Math.sin(time * 2.6) * 0.06;
-      activeCard.rotation.y = Math.sin(time * 1.3) * 0.08;
+      stage.innerHTML = parts.join("");
     }
 
-    renderer.render(scene, camera);
-  }
-  animate();
+    window.selectSlot = function(idx) {
+      selectedSlot = idx;
+      render();
+    };
 
-  currentResizeHandler = function () {
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    if (!w || !h) return;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-  };
-  window.addEventListener("resize", currentResizeHandler);
-};
+    render();
+  </script>
+</body>
+</html>
