@@ -29,7 +29,6 @@ window.init3DBoard = function (container) {
   camera.position.set(0, 14.5, 11.5);
   camera.lookAt(0, 0, 0);
 
-  // Neutraleres ToneMapping oder angepasste Belichtung, damit Neon-Farben kräftig bleiben
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(width, height);
@@ -56,7 +55,6 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // Kräftige Neon-Segment-Textur mit hellem Kern und weichem Lichthof
   function createNeonSegmentTexture(hexColor) {
     const canvas = document.createElement("canvas");
     canvas.width = 256;
@@ -69,7 +67,6 @@ window.init3DBoard = function (container) {
 
     ctx.clearRect(0, 0, 256, 128);
 
-    // Äußerer kräftiger Farb-Hof
     const outerGrad = ctx.createRadialGradient(128, 64, 10, 128, 64, 124);
     outerGrad.addColorStop(0.0, `rgba(${r}, ${g}, ${b}, 0.95)`);
     outerGrad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, 0.55)`);
@@ -77,8 +74,7 @@ window.init3DBoard = function (container) {
     ctx.fillStyle = outerGrad;
     ctx.fillRect(0, 0, 256, 128);
 
-    // Klares Segment-Feld mit hellem, fast weißem Neon-Kern
-    const padX = 28;
+    const padX = 22;
     const padY = 26;
     const boxW = 256 - padX * 2;
     const boxH = 128 - padY * 2;
@@ -288,12 +284,12 @@ window.init3DBoard = function (container) {
   innerGrooveRing.rotation.x = -Math.PI / 2;
   centerRingGroup.add(innerGrooveRing);
 
-  // 4. KRÄFTIG LEUCHTENDE SEGMENT-FELDER IN DER INNENWAND + SPIEGELUNG AUF DEM METALL
+  // 4. BREITERE EQUALIZER-SÄULEN MIT WECHSELNDEN FARBGRUPPEN (Z. B. 2, 4, 6 NEBENEINANDER)
   const eqColumns = [];
   const segmentsPerColumn = 5;
-  const segPlaneGeo = new THREE.PlaneGeometry(0.32, 0.14);
+  const segPlaneGeo = new THREE.PlaneGeometry(0.56, 0.14);
 
-  const paletteHex = ["#ff3ea5", "#22d3ee", "#a855f7", "#22c55e"];
+  const paletteHex = ["#ff3ea5", "#22d3ee", "#4ade80", "#a855f7"];
   const neonTextures = paletteHex.map((hex) => createNeonSegmentTexture(hex));
   const offSegmentTex = createNeonSegmentTexture("#1e293b");
 
@@ -303,6 +299,26 @@ window.init3DBoard = function (container) {
     "rgba(20, 60, 140, 0.0)"
   );
 
+  // Wechselnde Blocklängen (mal nur 2, mal 4, mal 6 nebeneinander)
+  function buildAlternatingColorIndices(count, seedOffset = 0) {
+    const runLengths = [6, 2, 5, 3, 6, 2, 4, 5, 2, 6];
+    const indices = [];
+    let colorIdx = seedOffset % neonTextures.length;
+    let runPos = seedOffset % runLengths.length;
+    let remainingInRun = runLengths[runPos];
+
+    for (let i = 0; i < count; i++) {
+      indices.push(colorIdx);
+      remainingInRun--;
+      if (remainingInRun <= 0) {
+        colorIdx = (colorIdx + 1) % neonTextures.length;
+        runPos = (runPos + 1) % runLengths.length;
+        remainingInRun = runLengths[runPos];
+      }
+    }
+    return indices;
+  }
+
   function addInnerWallEqualizerRow(
     startX,
     startZ,
@@ -310,13 +326,16 @@ window.init3DBoard = function (container) {
     endZ,
     count,
     wallSide,
-    colorOffset = 0
+    seedOffset = 0
   ) {
+    const colorIndices = buildAlternatingColorIndices(count, seedOffset);
+
     for (let c = 0; c < count; c++) {
       const t = count === 1 ? 0.5 : c / (count - 1);
       const baseX = THREE.MathUtils.lerp(startX, endX, t);
       const baseZ = THREE.MathUtils.lerp(startZ, endZ, t);
-      const texIdx = (c + colorOffset) % neonTextures.length;
+
+      const texIdx = colorIndices[c];
       const activeTex = neonTextures[texIdx];
       const activeColor = new THREE.Color(paletteHex[texIdx]);
       const cells = [];
@@ -347,7 +366,6 @@ window.init3DBoard = function (container) {
         cells.push(cell);
       }
 
-      // Kräftigerer Lichtreflex auf dem gebürsteten Metall direkt vor der Innenwand
       const spillMat = new THREE.MeshBasicMaterial({
         map: metalGlowTex,
         color: activeColor,
@@ -356,7 +374,7 @@ window.init3DBoard = function (container) {
         blending: THREE.AdditiveBlending,
         depthWrite: false
       });
-      const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.25), spillMat);
+      const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.35), spillMat);
       spill.rotation.x = -Math.PI / 2;
 
       if (wallSide === "back") {
@@ -374,16 +392,16 @@ window.init3DBoard = function (container) {
         spillMat,
         activeTex,
         activeColor,
-        phase: c * 0.42 + colorOffset,
-        speed: 2.4 + (c % 5) * 0.35,
+        phase: c * 0.48 + seedOffset,
+        speed: 2.3 + (c % 4) * 0.35,
         currentLevel: 0.35
       });
     }
   }
 
-  addInnerWallEqualizerRow(-7.1, -boardDepth / 2, 7.1, -boardDepth / 2, 42, "back", 0);
-  addInnerWallEqualizerRow(-boardWidth / 2, -4.5, -boardWidth / 2, 4.5, 22, "left", 1);
-  addInnerWallEqualizerRow(boardWidth / 2, -4.5, boardWidth / 2, 4.5, 22, "right", 2);
+  addInnerWallEqualizerRow(-6.9, -boardDepth / 2, 6.9, -boardDepth / 2, 22, "back", 0);
+  addInnerWallEqualizerRow(-boardWidth / 2, -4.3, -boardWidth / 2, 4.3, 11, "left", 2);
+  addInnerWallEqualizerRow(boardWidth / 2, -4.3, boardWidth / 2, 4.3, 11, "right", 5);
 
   // Optionale API für echte Musikdaten
   let externalAudioLevels = null;
@@ -483,7 +501,6 @@ window.init3DBoard = function (container) {
         }
       }
 
-      // Kräftiger Lichtreflex auf dem Metall vor der Wand
       col.spillMat.opacity = 0.12 + col.currentLevel * 0.42;
     }
 
