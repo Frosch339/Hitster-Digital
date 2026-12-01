@@ -1,32 +1,45 @@
 import * as THREE from "three";
 
+let currentAnimFrameId = null;
+let currentResizeHandler = null;
+
 window.init3DBoard = function (container) {
   if (!container) return;
+
+  if (currentAnimFrameId !== null) {
+    cancelAnimationFrame(currentAnimFrameId);
+    currentAnimFrameId = null;
+  }
+  if (currentResizeHandler) {
+    window.removeEventListener("resize", currentResizeHandler);
+    currentResizeHandler = null;
+  }
+
   container.innerHTML = "";
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#780a16");
-  scene.fog = new THREE.FogExp2("#780a16", 0.02);
+  const width = Math.max(container.clientWidth, 1);
+  const height = Math.max(container.clientHeight, 1);
 
-  // Kamera
-  const camera = new THREE.PerspectiveCamera(
-    38,
-    container.clientWidth / container.clientHeight,
-    0.1,
-    100
-  );
-  camera.position.set(0, 14, 11);
-  camera.lookAt(0, 0, 0);
+  const fogColor = new THREE.Color("#260409");
+  const scene = new THREE.Scene();
+  scene.background = fogColor.clone();
+  // Sanfter, tiefer Nebel für den Blick ins Unendliche
+  scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.028);
+
+  // Kamera mit weiter Sicht in die Tiefe
+  const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 140);
+  camera.position.set(0, 13.5, 11.5);
+  camera.lookAt(0, 0.4, -4);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.06;
   container.appendChild(renderer.domElement);
 
-  // 1. HELFER: Weiche Radial-Textur
+  // HELFER: Weiche Radial-Textur
   function createRadialTexture(innerColor, midColor, outerColor) {
     const canvas = document.createElement("canvas");
     canvas.width = 256;
@@ -43,76 +56,55 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // 2. UNTERGRUND: Low-Poly Kristall-Facetten-Boden
-  const planeGeo = new THREE.PlaneGeometry(46, 36, 22, 16);
-  planeGeo.rotateX(-Math.PI / 2);
+  // 1. UNENDLICHER NEBEL-BODEN MIT WARMEM UNO-KERN
+  const groundGeo = new THREE.PlaneGeometry(180, 180, 64, 64);
+  groundGeo.rotateX(-Math.PI / 2);
 
-  const posAttr = planeGeo.attributes.position;
-  for (let i = 0; i < posAttr.count; i++) {
-    const x = posAttr.getX(i);
-    const z = posAttr.getZ(i);
-    if (Math.abs(x) < 21 && Math.abs(z) < 16) {
-      posAttr.setX(i, x + (Math.random() - 0.5) * 1.3);
-      posAttr.setZ(i, z + (Math.random() - 0.5) * 1.3);
-      posAttr.setY(i, (Math.random() - 0.5) * 0.08);
-    }
-  }
+  const gPos = groundGeo.attributes.position;
+  const gColors = new Float32Array(gPos.count * 3);
+  const cCenter = new THREE.Color("#f59611");
+  const cMid = new THREE.Color("#c91e09");
+  const cOuter = new THREE.Color("#260409");
+  const tmpColor = new THREE.Color();
 
-  const facetGeo = planeGeo.toNonIndexed();
-  facetGeo.computeVertexNormals();
+  for (let i = 0; i < gPos.count; i++) {
+    const x = gPos.getX(i);
+    const z = gPos.getZ(i);
+    // Leichte organische Bodenwellen weit draußen
+    const distFromCenter = Math.hypot(x * 0.85, (z + 2) * 1.1);
+    const wave =
+      distFromCenter > 7
+        ? Math.sin(x * 0.08) * Math.cos(z * 0.08) * 0.65
+        : 0;
+    gPos.setY(i, wave);
 
-  const fPos = facetGeo.attributes.position;
-  const colors = new Float32Array(fPos.count * 3);
-  const facetMeta = [];
-
-  const colorCenter = new THREE.Color("#f59611");
-  const colorMid = new THREE.Color("#d9260b");
-  const colorEdge = new THREE.Color("#6e0713");
-
-  for (let i = 0; i < fPos.count; i += 3) {
-    const cx = (fPos.getX(i) + fPos.getX(i + 1) + fPos.getX(i + 2)) / 3;
-    const cz = (fPos.getZ(i) + fPos.getZ(i + 1) + fPos.getZ(i + 2)) / 3;
-    const dist = Math.sqrt((cx * 0.85) * (cx * 0.85) + (cz * 1.2) * (cz * 1.2));
-
-    const baseColor = new THREE.Color();
-    if (dist < 5.8) {
-      baseColor.lerpColors(colorCenter, colorMid, Math.pow(dist / 5.8, 1.3));
+    if (distFromCenter < 6.2) {
+      tmpColor.lerpColors(cCenter, cMid, Math.pow(distFromCenter / 6.2, 1.25));
     } else {
-      const t = Math.min((dist - 5.8) / 10.5, 1);
-      baseColor.lerpColors(colorMid, colorEdge, t);
+      const t = Math.min((distFromCenter - 6.2) / 34, 1);
+      tmpColor.lerpColors(cMid, cOuter, t);
     }
 
-    const shadeOffset = (Math.random() - 0.5) * 0.16;
-    baseColor.offsetHSL(0, 0, shadeOffset);
-
-    facetMeta.push({
-      baseColor: baseColor.clone(),
-      phase: Math.random() * Math.PI * 2,
-      speed: 0.7 + Math.random() * 1.2
-    });
-
-    for (let v = 0; v < 3; v++) {
-      colors[(i + v) * 3] = baseColor.r;
-      colors[(i + v) * 3 + 1] = baseColor.g;
-      colors[(i + v) * 3 + 2] = baseColor.b;
-    }
+    gColors[i * 3] = tmpColor.r;
+    gColors[i * 3 + 1] = tmpColor.g;
+    gColors[i * 3 + 2] = tmpColor.b;
   }
-  facetGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  groundGeo.setAttribute("color", new THREE.BufferAttribute(gColors, 3));
 
-  const boardMesh = new THREE.Mesh(
-    facetGeo,
+  const groundMesh = new THREE.Mesh(
+    groundGeo,
     new THREE.MeshBasicMaterial({ vertexColors: true })
   );
-  scene.add(boardMesh);
+  scene.add(groundMesh);
 
-  // 3. GEDÄMMTES ZENTRALES LICHT UNTER DEM TISCH
+  // 2. WARMES ZENTRALES LICHT UNTER DEM TISCH (UNO-Mitte)
   const centerGlowTex = createRadialTexture(
-    "rgba(255, 215, 120, 0.34)",
-    "rgba(255, 140, 25, 0.14)",
-    "rgba(255, 90, 0, 0)"
+    "rgba(255, 220, 125, 0.42)",
+    "rgba(255, 135, 20, 0.18)",
+    "rgba(255, 80, 0, 0)"
   );
   const centerGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(12.0, 9.0),
+    new THREE.PlaneGeometry(13.5, 10.5),
     new THREE.MeshBasicMaterial({
       map: centerGlowTex,
       transparent: true,
@@ -121,10 +113,10 @@ window.init3DBoard = function (container) {
     })
   );
   centerGlow.rotation.x = -Math.PI / 2;
-  centerGlow.position.y = 0.05;
+  centerGlow.position.y = 0.04;
   scene.add(centerGlow);
 
-  // 4. ROTIERENDER RICHTUNGSRING MIT ZWEI PFEILEN (liegt unter der Glasscheibe)
+  // 3. ROTIERENDER RICHTUNGSRING MIT ZWEI PFEILEN
   function createDirectionRingTexture() {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -153,7 +145,7 @@ window.init3DBoard = function (container) {
 
         ctx.beginPath();
         ctx.arc(0, 0, radius, a1, a2 + 0.015);
-        ctx.strokeStyle = `rgba(255, 250, 225, ${0.05 + t1 * 0.65})`;
+        ctx.strokeStyle = `rgba(255, 250, 225, ${0.06 + t1 * 0.68})`;
         ctx.lineWidth = 26;
         ctx.lineCap = "butt";
         ctx.stroke();
@@ -167,7 +159,7 @@ window.init3DBoard = function (container) {
 
       ctx.shadowColor = "rgba(255, 225, 130, 0.9)";
       ctx.shadowBlur = 16;
-      ctx.fillStyle = "rgba(255, 252, 235, 0.88)";
+      ctx.fillStyle = "rgba(255, 252, 235, 0.9)";
       ctx.beginPath();
       ctx.moveTo(34, 0);
       ctx.lineTo(-18, -32);
@@ -208,7 +200,7 @@ window.init3DBoard = function (container) {
     ringMesh.scale.x = clockwise ? 1 : -1;
   };
 
-  // 5. DER RUHIGE GLASTISCH IN DER MITTE (mit feiner Schallplatten-Textur & Glaskante)
+  // 4. RUHIGE GLASSCHEIBE IN DER MITTE
   function createGlassTableTexture() {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -219,7 +211,6 @@ window.init3DBoard = function (container) {
 
     ctx.clearRect(0, 0, 1024, 1024);
 
-    // 5a. Hauchzarte Glastönung (komplett durchsichtig, kein Milchschleier)
     const glassBody = ctx.createRadialGradient(cx, cy, 40, cx, cy, 495);
     glassBody.addColorStop(0.0, "rgba(255, 248, 230, 0.05)");
     glassBody.addColorStop(0.75, "rgba(255, 240, 210, 0.08)");
@@ -231,10 +222,8 @@ window.init3DBoard = function (container) {
     ctx.arc(cx, cy, 495, 0, Math.PI * 2);
     ctx.fill();
 
-    // 5b. Feine, ruhige Schallplatten-Rillen im äußeren Bereich der Glasscheibe
     ctx.save();
     for (let r = 270; r <= 482; r += 5) {
-      // Nach innen und ganz außen sanft ausblenden
       const norm = (r - 270) / (482 - 270);
       const fade = Math.sin(norm * Math.PI);
       ctx.beginPath();
@@ -245,7 +234,6 @@ window.init3DBoard = function (container) {
     }
     ctx.restore();
 
-    // 5c. Sanfter diagonaler Glas-Lichtreflex über die Scheibe (anisotropic sheen)
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, 490, 0, Math.PI * 2);
@@ -255,7 +243,7 @@ window.init3DBoard = function (container) {
     sheen.addColorStop(0.0, "rgba(255, 255, 255, 0.0)");
     sheen.addColorStop(0.32, "rgba(255, 255, 255, 0.0)");
     sheen.addColorStop(0.42, "rgba(255, 252, 240, 0.08)");
-    sheen.addColorStop(0.50, "rgba(255, 255, 255, 0.0)");
+    sheen.addColorStop(0.5, "rgba(255, 255, 255, 0.0)");
     sheen.addColorStop(0.58, "rgba(255, 252, 240, 0.05)");
     sheen.addColorStop(0.68, "rgba(255, 255, 255, 0.0)");
     sheen.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
@@ -264,7 +252,6 @@ window.init3DBoard = function (container) {
     ctx.fillRect(0, 0, 1024, 1024);
     ctx.restore();
 
-    // 5d. Feine, polierte Glaskante außen (damit man die Tischform klar erkennt)
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, 490, 0, Math.PI * 2);
@@ -284,7 +271,6 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // Gruppe für den Glastisch (liegt absolut ruhig und flach über der Mitte)
   const glassTableGroup = new THREE.Group();
   glassTableGroup.position.y = 0.11;
   scene.add(glassTableGroup);
@@ -304,6 +290,85 @@ window.init3DBoard = function (container) {
   glassTableMesh.rotation.x = -Math.PI / 2;
   glassTableGroup.add(glassTableMesh);
 
+  // 5. MUSIK-ELEMENTE IM NEBEL AUSSERHALB DER SCHEIBE
+  // 5a. Sanfte Schallwellen-Ringe, die von der Mitte nach außen in den Nebel ziehen
+  const soundWaves = [];
+  for (let i = 0; i < 4; i++) {
+    const waveRing = new THREE.Mesh(
+      new THREE.RingGeometry(7.8, 7.98, 96),
+      new THREE.MeshBasicMaterial({
+        color: "#ff9d3b",
+        transparent: true,
+        opacity: 0.14,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    waveRing.rotation.x = -Math.PI / 2;
+    waveRing.scale.set(1.18, 0.92, 1);
+    waveRing.position.y = 0.03;
+    scene.add(waveRing);
+    soundWaves.push({ mesh: waveRing, offset: i / 4 });
+  }
+
+  // 5b. Schwebende Noten-/Musik-Symbole in der Tiefe (verblassen im Nebel)
+  function createNoteTexture(glyph) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.font = "600 76px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(255, 224, 175, 0.72)";
+    ctx.shadowColor = "rgba(255, 150, 50, 0.45)";
+    ctx.shadowBlur = 12;
+    ctx.fillText(glyph, 64, 68);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  const noteTextures = [
+    createNoteTexture("♪"),
+    createNoteTexture("♫"),
+    createNoteTexture("♩")
+  ];
+
+  const musicNotes = [];
+  for (let i = 0; i < 24; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: noteTextures[i % noteTextures.length],
+      transparent: true,
+      opacity: 0.16 + Math.random() * 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const sprite = new THREE.Sprite(mat);
+
+    // Außerhalb der zentralen Scheibe verteilen, teils weit nach hinten in den Nebel
+    const angle = (i / 24) * Math.PI * 2 + Math.random() * 0.4;
+    const radius = 10.5 + Math.random() * 26;
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius - 6;
+    const y = 0.8 + Math.random() * 5.5;
+
+    sprite.position.set(x, y, z);
+    const s = 1.1 + Math.random() * 1.6;
+    sprite.scale.set(s, s, 1);
+
+    scene.add(sprite);
+    musicNotes.push({
+      sprite,
+      baseY: y,
+      speedY: 0.22 + Math.random() * 0.28,
+      driftX: (Math.random() - 0.5) * 0.25,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+
   // 6. AKTIVER SPIELER SPOTLIGHT
   const playerSpots = [
     { x: -7.5, z: -3.8 },
@@ -320,112 +385,124 @@ window.init3DBoard = function (container) {
   const activeSpotMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(7.5, 6.5),
     new THREE.MeshBasicMaterial({
-map: spotlightTex,
-transparent: true,
-blending: THREE.AdditiveBlending,
-depthWrite: false
-})
-);
-activeSpotMesh.rotation.x = -Math.PI / 2;
-activeSpotMesh.position.set(playerSpots.x, 0.06, playerSpots.z);
-scene.add(activeSpotMesh);
-let targetSpot = new THREE.Vector3(playerSpots.x, 0.06, playerSpots.z);
-window.setActivePlayerSpot = function (playerIndex) {
-const spot = playerSpots[playerIndex % playerSpots.length];
-targetSpot.set(spot.x, 0.06, spot.z);
-};
-// 7. SCHWEBENDE LICHTFLECKEN / BOKEH-PARTIKEL
-const bokehTex = createRadialTexture(
-"rgba(255, 230, 170, 0.45)",
-"rgba(255, 140, 60, 0.16)",
-"rgba(255, 80, 20, 0)"
-);
-const bokehParticles = [];
-for (let i = 0; i < 16; i++) {
-const size = 1.4 + Math.random() * 2.2;
-const pMesh = new THREE.Mesh(
-new THREE.PlaneGeometry(size, size),
-new THREE.MeshBasicMaterial({
-map: bokehTex,
-transparent: true,
-opacity: 0.20 + Math.random() * 0.28,
-blending: THREE.AdditiveBlending,
-depthWrite: false
-})
-);
-pMesh.rotation.x = -Math.PI / 2;
-pMesh.position.set(
-(Math.random() - 0.5) * 24,
-0.08 + Math.random() * 0.03,
-(Math.random() - 0.5) * 16
-);
-scene.add(pMesh);
-bokehParticles.push({
-mesh: pMesh,
-vx: (Math.random() - 0.5) * 0.3,
-vz: (Math.random() - 0.5) * 0.22,
-phase: Math.random() * Math.PI * 2
-});
-}
-// 8. ANIMATION LOOP
-const clock = new THREE.Clock();
-let lastAutoSwitch = 0;
-let currentAutoPlayer = 0;
-function animate() {
-requestAnimationFrame(animate);
-const delta = clock.getDelta();
-const time = clock.getElapsedTime();
-// Richtungsring drehen (sauber flach auf dem Boden)
-ringMesh.rotation.z += turnDirection * delta * 0.42;
-// Glastisch liegt ruhig in der Mitte, nur das Licht darin schimmert minimal
-glassTableMat.opacity = 0.86 + Math.sin(time * 1.8) * 0.08;
-// Zentralen Gold-Glow sanft pulsieren lassen
-const pulse = 1 + Math.sin(time * 2.0) * 0.03;
-centerGlow.scale.set(pulse, pulse, 1);
-// Low-Poly Kristall-Dreiecke schimmern lassen
-const colorAttr = facetGeo.attributes.color;
-const tempColor = new THREE.Color();
-for (let i = 0; i < facetMeta.length; i++) {
-const meta = facetMeta[i];
-const shimmer = Math.sin(time * meta.speed + meta.phase) * 0.038;
-tempColor.copy(meta.baseColor).offsetHSL(0, 0, shimmer);
-const idx = i * 3;
-colorAttr.setXYZ(idx, tempColor.r, tempColor.g, tempColor.b);
-colorAttr.setXYZ(idx + 1, tempColor.r, tempColor.g, tempColor.b);
-colorAttr.setXYZ(idx + 2, tempColor.r, tempColor.g, tempColor.b);
-}
-colorAttr.needsUpdate = true;
-// Bokeh-Lichtpunkte treiben lassen
-bokehParticles.forEach((p) => {
-p.mesh.position.x += p.vx * delta;
-p.mesh.position.z += p.vz * delta;
-p.mesh.material.opacity = 0.18 + Math.sin(time * 1.1 + p.phase) * 0.11;
-if (p.mesh.position.x > 13) p.mesh.position.x = -13;
-if (p.mesh.position.x < -13) p.mesh.position.x = 13;
-if (p.mesh.position.z > 9) p.mesh.position.z = -9;
-if (p.mesh.position.z < -9) p.mesh.position.z = 9;
-});
-// Spieler-Spotlight weich bewegen
-activeSpotMesh.position.lerp(targetSpot, 0.08);
-const spotScale = 1 + Math.sin(time * 4) * 0.05;
-activeSpotMesh.scale.set(spotScale, spotScale, 1);
-// Demo-Auto-Switch alle 2.5s
-if (time - lastAutoSwitch > 2.5) {
-lastAutoSwitch = time;
-currentAutoPlayer = (currentAutoPlayer + 1) % playerSpots.length;
-window.setActivePlayerSpot(currentAutoPlayer);
-}
-renderer.render(scene, camera);
-}
-animate();
-// Resize Handler
-function resize() {
-const width = container.clientWidth;
-const height = container.clientHeight;
-if (!width || !height) return;
-camera.aspect = width / height;
-camera.updateProjectionMatrix();
-renderer.setSize(width, height);
-}
-window.addEventListener("resize", resize);
+      map: spotlightTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  activeSpotMesh.rotation.x = -Math.PI / 2;
+  activeSpotMesh.position.set(playerSpots[0].x, 0.06, playerSpots[0].z);
+  scene.add(activeSpotMesh);
+
+  const targetSpot = new THREE.Vector3(playerSpots[0].x, 0.06, playerSpots[0].z);
+  window.setActivePlayerSpot = function (playerIndex) {
+    const spot = playerSpots[playerIndex % playerSpots.length];
+    targetSpot.set(spot.x, 0.06, spot.z);
+  };
+
+  // 7. SCHWEBENDE BOKEH-PARTIKEL IM NEBEL
+  const bokehTex = createRadialTexture(
+    "rgba(255, 225, 165, 0.42)",
+    "rgba(255, 130, 50, 0.14)",
+    "rgba(255, 70, 15, 0)"
+  );
+  const bokehParticles = [];
+  for (let i = 0; i < 24; i++) {
+    const size = 1.6 + Math.random() * 2.8;
+    const pMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(size, size),
+      new THREE.MeshBasicMaterial({
+        map: bokehTex,
+        transparent: true,
+        opacity: 0.15 + Math.random() * 0.22,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    pMesh.rotation.x = -Math.PI / 2;
+    pMesh.position.set(
+      (Math.random() - 0.5) * 44,
+      0.08 + Math.random() * 0.05,
+      -26 + Math.random() * 38
+    );
+    scene.add(pMesh);
+    bokehParticles.push({
+      mesh: pMesh,
+      vx: (Math.random() - 0.5) * 0.35,
+      vz: (Math.random() - 0.5) * 0.25,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+
+  // 8. ANIMATION LOOP
+  const clock = new THREE.Clock();
+  let lastAutoSwitch = 0;
+  let currentAutoPlayer = 0;
+
+  function animate() {
+    currentAnimFrameId = requestAnimationFrame(animate);
+    const delta = clock.getDelta();
+    const time = clock.getElapsedTime();
+
+    ringMesh.rotation.z += turnDirection * delta * 0.42;
+    glassTableMat.opacity = 0.86 + Math.sin(time * 1.8) * 0.08;
+
+    const pulse = 1 + Math.sin(time * 2.0) * 0.03;
+    centerGlow.scale.set(pulse, pulse, 1);
+
+    // Schallwellen sanft nach außen wandern lassen
+    for (let i = 0; i < soundWaves.length; i++) {
+      const w = soundWaves[i];
+      const progress = (time * 0.12 + w.offset) % 1;
+      const scaleXY = 1 + progress * 2.8;
+      w.mesh.scale.set(1.18 * scaleXY, 0.92 * scaleXY, 1);
+      w.mesh.material.opacity = (1 - progress) * 0.16;
+    }
+
+    // Noten sanft im Nebel auf- und abtreiben lassen
+    for (let i = 0; i < musicNotes.length; i++) {
+      const n = musicNotes[i];
+      n.sprite.position.y = n.baseY + Math.sin(time * n.speedY + n.phase) * 0.55;
+      n.sprite.position.x += n.driftX * delta;
+      if (n.sprite.position.x > 26) n.sprite.position.x = -26;
+      if (n.sprite.position.x < -26) n.sprite.position.x = 26;
+    }
+
+    // Bokeh im weiten Nebel treiben lassen
+    for (let i = 0; i < bokehParticles.length; i++) {
+      const p = bokehParticles[i];
+      p.mesh.position.x += p.vx * delta;
+      p.mesh.position.z += p.vz * delta;
+      p.mesh.material.opacity = 0.14 + Math.sin(time * 1.1 + p.phase) * 0.09;
+      if (p.mesh.position.x > 24) p.mesh.position.x = -24;
+      if (p.mesh.position.x < -24) p.mesh.position.x = 24;
+      if (p.mesh.position.z > 14) p.mesh.position.z = -28;
+      if (p.mesh.position.z < -28) p.mesh.position.z = 14;
+    }
+
+    activeSpotMesh.position.lerp(targetSpot, 0.08);
+    const spotScale = 1 + Math.sin(time * 4) * 0.05;
+    activeSpotMesh.scale.set(spotScale, spotScale, 1);
+
+    if (time - lastAutoSwitch > 2.5) {
+      lastAutoSwitch = time;
+      currentAutoPlayer = (currentAutoPlayer + 1) % playerSpots.length;
+      window.setActivePlayerSpot(currentAutoPlayer);
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  // Resize Handler
+  currentResizeHandler = function () {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  };
+  window.addEventListener("resize", currentResizeHandler);
 };
