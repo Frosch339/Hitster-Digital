@@ -54,7 +54,7 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // Ovale Scheiben-Geometrie (etwas großzügiger, damit oben rechts nichts fehlt)
+  // Ovale Scheiben-Geometrie unter dem Tisch
   const tableRadiusX = 7.45;
   const tableRadiusZ = 5.22;
 
@@ -99,8 +99,8 @@ window.init3DBoard = function (container) {
   );
   scene.add(groundMesh);
 
-  // 2. GESCHLOSSENE LOW-POLY-FACETTEN UNTER DEM TISCH:
-  // Nach außen hin immer leichter (heller/zarter), ohne Lücken
+  // 2. LOW-POLY-FACETTEN UNTER DEM TISCH:
+  // Nach außen hin sauber in den Nebel auflösend (kein Aufhellen nach Weiß, keine Lücke)
   const facetBaseGeo = new THREE.PlaneGeometry(15.6, 11.0, 28, 22);
   facetBaseGeo.rotateX(-Math.PI / 2);
 
@@ -135,7 +135,7 @@ window.init3DBoard = function (container) {
 
   const colorCenter = new THREE.Color("#f59611");
   const colorMid = new THREE.Color("#d9260b");
-  const colorLightOuter = new THREE.Color("#ff9e5e"); // Leichter, warmer Außenrand unter dem Tisch
+  const colorEdge = new THREE.Color("#6e0713");
 
   for (let i = 0; i < fPos.count; i += 3) {
     const x0 = fPos.getX(i);
@@ -150,24 +150,25 @@ window.init3DBoard = function (container) {
     const centerDist = Math.min(getTableNormDist(cx, cz), 1.0);
 
     const baseColor = new THREE.Color();
-    if (centerDist < 0.5) {
-      baseColor.lerpColors(colorCenter, colorMid, centerDist / 0.5);
+    if (centerDist < 0.52) {
+      baseColor.lerpColors(colorCenter, colorMid, Math.pow(centerDist / 0.52, 1.25));
     } else {
-      // Nach außen hin heller/leichter werdend statt schwer und dunkel
-      const outerT = Math.pow((centerDist - 0.5) / 0.5, 0.85);
-      baseColor.lerpColors(colorMid, colorLightOuter, outerT * 0.65);
-      baseColor.offsetHSL(0, -outerT * 0.25, outerT * 0.16);
+      baseColor.lerpColors(colorMid, colorEdge, Math.min((centerDist - 0.52) / 0.48, 1));
     }
 
-    // Kontrast/Schattierung nach außen sanft reduzieren ("immer leichter")
-    const shadeStrength = 0.16 * (1 - centerDist * 0.65);
-    baseColor.offsetHSL(0, 0, (Math.random() - 0.5) * shadeStrength);
+    // Facetten-Schattierung innerhalb der Scheibe
+    const shadeOffset = (Math.random() - 0.5) * 0.16;
+    baseColor.offsetHSL(0, 0, shadeOffset);
+
+    // Nach außen hin (ab ca. 0.65 bis 1.0) weich in die Nebelfarbe cFog auflösen
+    const dissolveT = Math.pow(Math.min(Math.max((centerDist - 0.62) / 0.38, 0), 1), 1.35);
+    baseColor.lerp(cFog, dissolveT);
 
     facetMeta.push({
       baseColor: baseColor.clone(),
       phase: Math.random() * Math.PI * 2,
       speed: 0.7 + Math.random() * 1.1,
-      shimmerAmp: 0.04 * (1 - centerDist * 0.55)
+      shimmerAmp: 0.038 * (1 - dissolveT * 0.85)
     });
 
     for (let v = 0; v < 3; v++) {
@@ -294,75 +295,131 @@ window.init3DBoard = function (container) {
   glassTableMesh.rotation.x = -Math.PI / 2;
   glassTableGroup.add(glassTableMesh);
 
-  // 5. NEBEL-WOLKEN & SANFTE LICHTPUNKTE (WIE IM VIDEO, IN THREE.JS)
+  // 5. NEBEL-WOLKEN IM HINTERGRUND
   const mistCloudTex = createRadialTexture(
-    "rgba(58, 125, 235, 0.24)",
-    "rgba(24, 68, 155, 0.10)",
+    "rgba(58, 125, 235, 0.22)",
+    "rgba(24, 68, 155, 0.09)",
     "rgba(6, 16, 36, 0)"
   );
   const mistClouds = [];
   for (let i = 0; i < 14; i++) {
-    const size = 12 + Math.random() * 14;
+    const size = 13 + Math.random() * 14;
     const cloud = new THREE.Mesh(
       new THREE.PlaneGeometry(size, size * 0.75),
       new THREE.MeshBasicMaterial({
         map: mistCloudTex,
         transparent: true,
-        opacity: 0.22 + Math.random() * 0.14,
+        opacity: 0.2 + Math.random() * 0.12,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       })
     );
     cloud.rotation.x = -Math.PI / 2;
     cloud.position.set(
-      (Math.random() - 0.5) * 38,
+      (Math.random() - 0.5) * 40,
       0.03 + (i % 3) * 0.02,
-      -24 + Math.random() * 34
+      -26 + Math.random() * 36
     );
     scene.add(cloud);
     mistClouds.push({
       mesh: cloud,
-      vx: (Math.random() - 0.5) * 0.22,
-      vz: (Math.random() - 0.5) * 0.16,
+      vx: (Math.random() - 0.5) * 0.2,
+      vz: (Math.random() - 0.5) * 0.14,
       phase: Math.random() * Math.PI * 2
     });
   }
 
-  // Feine, weiche Licht-/Bokeh-Funken wie im Video
-  const sparkTex = createRadialTexture(
-    "rgba(180, 225, 255, 0.65)",
-    "rgba(70, 145, 255, 0.22)",
-    "rgba(10, 40, 120, 0)"
-  );
-  const sparks = [];
-  for (let i = 0; i < 22; i++) {
-    const size = 0.6 + Math.random() * 1.3;
-    const spark = new THREE.Mesh(
-      new THREE.PlaneGeometry(size, size),
-      new THREE.MeshBasicMaterial({
-        map: sparkTex,
-        transparent: true,
-        opacity: 0.18 + Math.random() * 0.28,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      })
+  // 6. 3D-PLÄTTCHEN MIT ÜBERGANG VON SCHARF ZU UNSCHAFREM HOF
+  // Jedes Plättchen hat einen klaren inneren Kern + weichen unscharfen Halo auf einer Textur
+  function createSharpToBlurPlateTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, 256, 256);
+
+    // Weicher, verschwommener Halo außen
+    const halo = ctx.createRadialGradient(128, 128, 12, 128, 128, 122);
+    halo.addColorStop(0.0, "rgba(215, 235, 255, 0.45)");
+    halo.addColorStop(0.45, "rgba(130, 185, 255, 0.18)");
+    halo.addColorStop(1.0, "rgba(20, 60, 140, 0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Schärferes 3D-Plättchen im Zentrum (leicht abgerundete Kante, klarer Glanz)
+    ctx.save();
+    ctx.translate(128, 128);
+    ctx.fillStyle = "rgba(245, 250, 255, 0.88)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+    ctx.lineWidth = 3;
+
+    const r = 34;
+    const rad = 7;
+    ctx.beginPath();
+    ctx.moveTo(-r + rad, -r);
+    ctx.lineTo(r - rad, -r);
+    ctx.quadraticCurveTo(r, -r, r, -r + rad);
+    ctx.lineTo(r, r - rad);
+    ctx.quadraticCurveTo(r, r, r - rad, r);
+    ctx.lineTo(-r + rad, r);
+    ctx.quadraticCurveTo(-r, r, -r, r - rad);
+    ctx.lineTo(-r, -r + rad);
+    ctx.quadraticCurveTo(-r, -r, -r + rad, -r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Kleiner Glanzstreifen auf dem Plättchen
+    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.fillRect(-r + 6, -r + 6, (r - 6) * 2, 7);
+    ctx.restore();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  const plateTex = createSharpToBlurPlateTexture();
+  const plateGeo = new THREE.PlaneGeometry(1.15, 1.15);
+  const plates = [];
+
+  for (let i = 0; i < 20; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      map: plateTex,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const plate = new THREE.Mesh(plateGeo, mat);
+    const px = (Math.random() - 0.5) * 38;
+    const pz = -26 + Math.random() * 36;
+    const py = 0.25 + Math.random() * 2.2;
+
+    plate.position.set(px, py, pz);
+    // Als echtes 3D-Plättchen leicht in den Raum gekippt
+    plate.rotation.set(
+      -Math.PI / 2 + (Math.random() - 0.5) * 0.85,
+      (Math.random() - 0.5) * 0.9,
+      Math.random() * Math.PI * 2
     );
-    spark.rotation.x = -Math.PI / 2;
-    spark.position.set(
-      (Math.random() - 0.5) * 36,
-      0.08 + Math.random() * 0.05,
-      -22 + Math.random() * 32
-    );
-    scene.add(spark);
-    sparks.push({
-      mesh: spark,
-      vx: (Math.random() - 0.5) * 0.32,
-      vz: (Math.random() - 0.5) * 0.24,
-      phase: Math.random() * Math.PI * 2
+
+    scene.add(plate);
+    plates.push({
+      mesh: plate,
+      baseY: py,
+      vx: (Math.random() - 0.5) * 0.26,
+      vz: (Math.random() - 0.5) * 0.18,
+      rotSpeedX: (Math.random() - 0.5) * 0.25,
+      rotSpeedZ: (Math.random() - 0.5) * 0.3,
+      phase: Math.random() * Math.PI * 2,
+      blurSpeed: 0.65 + Math.random() * 0.65
     });
   }
 
-  // 6. ANIMATION LOOP
+  // 7. ANIMATION LOOP
   const clock = new THREE.Clock();
   const tempColor = new THREE.Color();
 
@@ -376,7 +433,7 @@ window.init3DBoard = function (container) {
     const pulse = 1 + Math.sin(time * 2.0) * 0.03;
     centerGlow.scale.set(pulse, pulse, 1);
 
-    // Low-Poly-Facetten weich schimmern lassen
+    // Low-Poly-Facetten schimmern lassen und nach außen weich auflösen
     const colorAttr = facetGeo.attributes.color;
     for (let i = 0; i < facetMeta.length; i++) {
       const meta = facetMeta[i];
@@ -401,16 +458,26 @@ window.init3DBoard = function (container) {
       if (c.mesh.position.z < -28) c.mesh.position.z = 14;
     }
 
-    // Sanfte Lichtpunkte treiben lassen
-    for (let i = 0; i < sparks.length; i++) {
-      const s = sparks[i];
-      s.mesh.position.x += s.vx * delta;
-      s.mesh.position.z += s.vz * delta;
-      s.mesh.material.opacity = 0.14 + Math.sin(time * 1.4 + s.phase) * 0.14;
-      if (s.mesh.position.x > 22) s.mesh.position.x = -22;
-      if (s.mesh.position.x < -22) s.mesh.position.x = 22;
-      if (s.mesh.position.z > 12) s.mesh.position.z = -26;
-      if (s.mesh.position.z < -26) s.mesh.position.z = 12;
+    // 3D-Plättchen: sanftes Driften + Übergang von schärfer (kleiner/klarer) zu unschärfer (größer/weicher)
+    for (let i = 0; i < plates.length; i++) {
+      const p = plates[i];
+      p.mesh.position.x += p.vx * delta;
+      p.mesh.position.z += p.vz * delta;
+      p.mesh.position.y = p.baseY + Math.sin(time * 0.8 + p.phase) * 0.25;
+
+      p.mesh.rotation.x += p.rotSpeedX * delta;
+      p.mesh.rotation.z += p.rotSpeedZ * delta;
+
+      // blurFactor: 0 = schärferer Zustand, 1 = weicherer/verschwommener Zustand
+      const blurFactor = 0.5 + 0.5 * Math.sin(time * p.blurSpeed + p.phase);
+      const scale = 0.85 + blurFactor * 0.95;
+      p.mesh.scale.set(scale, scale, 1);
+      p.mesh.material.opacity = 0.55 - blurFactor * 0.36;
+
+      if (p.mesh.position.x > 23) p.mesh.position.x = -23;
+      if (p.mesh.position.x < -23) p.mesh.position.x = 23;
+      if (p.mesh.position.z > 13) p.mesh.position.z = -27;
+      if (p.mesh.position.z < -27) p.mesh.position.z = 13;
     }
 
     renderer.render(scene, camera);
