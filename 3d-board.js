@@ -1,4 +1,8 @@
 import * as THREE from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 let currentAnimFrameId = null;
 let currentResizeHandler = null;
@@ -33,9 +37,25 @@ window.init3DBoard = function (container) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   container.appendChild(renderer.domElement);
+
+  // Postprocessing für echtes Neon-Glühen (Bloom)
+  const composer = new EffectComposer(renderer);
+  const renderPass = new RenderPass(scene, camera);
+  composer.addPass(renderPass);
+
+  const bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(width, height),
+    0.72, // strength: Strahlkraft des Neonlichts
+    0.45, // radius: Weite des Lichthofs
+    0.55  // threshold: ab welcher Helligkeit geleuchtet wird
+  );
+  composer.addPass(bloomPass);
+
+  const outputPass = new OutputPass();
+  composer.addPass(outputPass);
 
   const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 16);
 
@@ -55,45 +75,16 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  function createNeonSegmentTexture(hexColor) {
-    const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 128;
-    const ctx = canvas.getContext("2d");
-    const c = new THREE.Color(hexColor);
-    const r = Math.round(c.r * 255);
-    const g = Math.round(c.g * 255);
-    const b = Math.round(c.b * 255);
-
-    ctx.clearRect(0, 0, 256, 128);
-
-    const outerGrad = ctx.createRadialGradient(128, 64, 10, 128, 64, 124);
-    outerGrad.addColorStop(0.0, `rgba(${r}, ${g}, ${b}, 0.95)`);
-    outerGrad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, 0.55)`);
-    outerGrad.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0.0)`);
-    ctx.fillStyle = outerGrad;
-    ctx.fillRect(0, 0, 256, 128);
-
-    const padX = 22;
-    const padY = 26;
-    const boxW = 256 - padX * 2;
-    const boxH = 128 - padY * 2;
-    const rad = 10;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(padX, padY, boxW, boxH, rad);
-    ctx.fillStyle = `rgba(${Math.min(r + 120, 255)}, ${Math.min(g + 120, 255)}, ${Math.min(b + 120, 255)}, 1)`;
-    ctx.fill();
-
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#ffffff";
-    ctx.stroke();
-    ctx.restore();
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
+  // HDR-ähnliche Farben (> 1.0), damit UnrealBloomPass gezielt auf den Neon-Segmenten anspringt
+  function createNeonSegmentMaterial(hexColor) {
+    const base = new THREE.Color(hexColor);
+    // Boost über 1.0 sorgt für echtes Neon-Überstrahlen im Bloom-Pass
+    const boosted = base.clone().multiplyScalar(2.4);
+    return new THREE.MeshBasicMaterial({
+      color: boosted,
+      transparent: true,
+      opacity: 1.0
+    });
   }
 
   // 1. GEBÜRSTETES METALL FÜR DAS SPIELFELD
@@ -182,13 +173,13 @@ window.init3DBoard = function (container) {
   boardSurface.position.y = 0.01;
   boardGroup.add(boardSurface);
 
-  // 2. HÖHERER METALL-RAND MIT INNENWAND FÜR EQUALIZER-SEGMENTE
+  // 2. HÖHERER METALL-RAND MIT INNENWAND
   const railThickness = 0.72;
   const railHeight = 0.62;
 
   const outerWallMat = new THREE.MeshBasicMaterial({ color: "#3d4b63" });
-  const innerWallMat = new THREE.MeshBasicMaterial({ color: "#0b101b" });
-  const topCapMat = new THREE.MeshBasicMaterial({ color: "#9bb2d4" });
+  const innerWallMat = new THREE.MeshBasicMaterial({ color: "#0a0f1a" });
+  const topCapMat = new THREE.MeshBasicMaterial({ color: "#8da4c7" });
 
   function createHighWall(w, d, x, z, innerFaceAxis) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(w, railHeight, d), outerWallMat);
@@ -259,9 +250,9 @@ window.init3DBoard = function (container) {
   const outerGlowRing = new THREE.Mesh(
     new THREE.RingGeometry(1.75, 2.02, 72),
     new THREE.MeshBasicMaterial({
-      color: "#7dd3fc",
+      color: new THREE.Color("#7dd3fc").multiplyScalar(1.6),
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.85,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false
@@ -275,7 +266,7 @@ window.init3DBoard = function (container) {
     new THREE.MeshBasicMaterial({
       color: "#38bdf8",
       transparent: true,
-      opacity: 0.38,
+      opacity: 0.35,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false
@@ -284,26 +275,29 @@ window.init3DBoard = function (container) {
   innerGrooveRing.rotation.x = -Math.PI / 2;
   centerRingGroup.add(innerGrooveRing);
 
-  // 4. BREITERE EQUALIZER-SÄULEN MIT WECHSELNDEN FARBGRUPPEN (Z. B. 2, 4, 6 NEBENEINANDER)
+  // 4. STRAHLENDE EQUALIZER-SEGMENTE IN DER INNENWAND + SPIEGELUNG AUF DEM METALL
   const eqColumns = [];
   const segmentsPerColumn = 5;
-  const segPlaneGeo = new THREE.PlaneGeometry(0.56, 0.14);
+  const segGeo = new THREE.BoxGeometry(0.52, 0.055, 0.025);
 
-  const paletteHex = ["#ff3ea5", "#22d3ee", "#4ade80", "#a855f7"];
-  const neonTextures = paletteHex.map((hex) => createNeonSegmentTexture(hex));
-  const offSegmentTex = createNeonSegmentTexture("#1e293b");
+  const paletteHex = ["#ff2e9f", "#18d2ff", "#39ff88", "#b54dff"];
+  const activeMats = paletteHex.map((hex) => createNeonSegmentMaterial(hex));
+  const offMat = new THREE.MeshBasicMaterial({
+    color: "#1a2438",
+    transparent: true,
+    opacity: 0.45
+  });
 
   const metalGlowTex = createRadialTexture(
-    "rgba(255, 255, 255, 0.85)",
-    "rgba(180, 225, 255, 0.35)",
+    "rgba(255, 255, 255, 0.78)",
+    "rgba(190, 230, 255, 0.32)",
     "rgba(20, 60, 140, 0.0)"
   );
 
-  // Wechselnde Blocklängen (mal nur 2, mal 4, mal 6 nebeneinander)
   function buildAlternatingColorIndices(count, seedOffset = 0) {
     const runLengths = [6, 2, 5, 3, 6, 2, 4, 5, 2, 6];
     const indices = [];
-    let colorIdx = seedOffset % neonTextures.length;
+    let colorIdx = seedOffset % activeMats.length;
     let runPos = seedOffset % runLengths.length;
     let remainingInRun = runLengths[runPos];
 
@@ -311,7 +305,7 @@ window.init3DBoard = function (container) {
       indices.push(colorIdx);
       remainingInRun--;
       if (remainingInRun <= 0) {
-        colorIdx = (colorIdx + 1) % neonTextures.length;
+        colorIdx = (colorIdx + 1) % activeMats.length;
         runPos = (runPos + 1) % runLengths.length;
         remainingInRun = runLengths[runPos];
       }
@@ -335,30 +329,22 @@ window.init3DBoard = function (container) {
       const baseX = THREE.MathUtils.lerp(startX, endX, t);
       const baseZ = THREE.MathUtils.lerp(startZ, endZ, t);
 
-      const texIdx = colorIndices[c];
-      const activeTex = neonTextures[texIdx];
-      const activeColor = new THREE.Color(paletteHex[texIdx]);
+      const colorIdx = colorIndices[c];
+      const activeMat = activeMats[colorIdx];
+      const activeColor = new THREE.Color(paletteHex[colorIdx]);
       const cells = [];
 
       for (let s = 0; s < segmentsPerColumn; s++) {
-        const mat = new THREE.MeshBasicMaterial({
-          map: offSegmentTex,
-          transparent: true,
-          opacity: 0.32,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        });
-
-        const cell = new THREE.Mesh(segPlaneGeo, mat);
+        const cell = new THREE.Mesh(segGeo, offMat);
         const y = 0.11 + s * 0.095;
 
         if (wallSide === "back") {
-          cell.position.set(baseX, y, -boardDepth / 2 + 0.015);
+          cell.position.set(baseX, y, -boardDepth / 2 + 0.012);
         } else if (wallSide === "left") {
-          cell.position.set(-boardWidth / 2 + 0.015, y, baseZ);
+          cell.position.set(-boardWidth / 2 + 0.012, y, baseZ);
           cell.rotation.y = Math.PI / 2;
         } else if (wallSide === "right") {
-          cell.position.set(boardWidth / 2 - 0.015, y, baseZ);
+          cell.position.set(boardWidth / 2 - 0.012, y, baseZ);
           cell.rotation.y = -Math.PI / 2;
         }
 
@@ -366,23 +352,24 @@ window.init3DBoard = function (container) {
         cells.push(cell);
       }
 
+      // Lichtschein/Spiegelung direkt auf dem gebürsteten Metall vor der Wand
       const spillMat = new THREE.MeshBasicMaterial({
         map: metalGlowTex,
         color: activeColor,
         transparent: true,
-        opacity: 0.2,
+        opacity: 0.22,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       });
-      const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.35), spillMat);
+      const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.35), spillMat);
       spill.rotation.x = -Math.PI / 2;
 
       if (wallSide === "back") {
-        spill.position.set(baseX, 0.022, -boardDepth / 2 + 0.42);
+        spill.position.set(baseX, 0.022, -boardDepth / 2 + 0.44);
       } else if (wallSide === "left") {
-        spill.position.set(-boardWidth / 2 + 0.42, 0.022, baseZ);
+        spill.position.set(-boardWidth / 2 + 0.44, 0.022, baseZ);
       } else if (wallSide === "right") {
-        spill.position.set(boardWidth / 2 - 0.42, 0.022, baseZ);
+        spill.position.set(boardWidth / 2 - 0.44, 0.022, baseZ);
       }
 
       boardGroup.add(spill);
@@ -390,8 +377,7 @@ window.init3DBoard = function (container) {
       eqColumns.push({
         cells,
         spillMat,
-        activeTex,
-        activeColor,
+        activeMat,
         phase: c * 0.48 + seedOffset,
         speed: 2.3 + (c % 4) * 0.35,
         currentLevel: 0.35
@@ -449,7 +435,6 @@ window.init3DBoard = function (container) {
 
     const ringPulse = 1 + Math.sin(time * 2.2) * 0.025;
     outerGlowRing.scale.set(ringPulse, ringPulse, 1);
-    outerGlowRing.material.opacity = 0.72 + Math.sin(time * 2.2) * 0.14;
 
     let hasLiveAudio = false;
     if (analyser && freqData) {
@@ -485,26 +470,17 @@ window.init3DBoard = function (container) {
       );
 
       for (let s = 0; s < col.cells.length; s++) {
-        const cellMat = col.cells[s].material;
-        if (s < activeCount) {
-          if (cellMat.map !== col.activeTex) {
-            cellMat.map = col.activeTex;
-            cellMat.needsUpdate = true;
-          }
-          cellMat.opacity = 0.85 + (s / segmentsPerColumn) * 0.15;
-        } else {
-          if (cellMat.map !== offSegmentTex) {
-            cellMat.map = offSegmentTex;
-            cellMat.needsUpdate = true;
-          }
-          cellMat.opacity = 0.22;
+        const cell = col.cells[s];
+        const nextMat = s < activeCount ? col.activeMat : offMat;
+        if (cell.material !== nextMat) {
+          cell.material = nextMat;
         }
       }
 
-      col.spillMat.opacity = 0.12 + col.currentLevel * 0.42;
+      col.spillMat.opacity = 0.14 + col.currentLevel * 0.44;
     }
 
-    renderer.render(scene, camera);
+    composer.render();
   }
   animate();
 
@@ -515,6 +491,8 @@ window.init3DBoard = function (container) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    composer.setSize(w, h);
+    bloomPass.setSize(w, h);
   };
   window.addEventListener("resize", currentResizeHandler);
 };
