@@ -20,18 +20,17 @@ window.init3DBoard = function (container) {
   const width = Math.max(container.clientWidth, 1);
   const height = Math.max(container.clientHeight, 1);
 
-  const fogColor = new THREE.Color("#260409");
+  const fogColor = new THREE.Color("#1f0308");
   const scene = new THREE.Scene();
   scene.background = fogColor.clone();
-  // Sanfter, tiefer Nebel für den Blick ins Unendliche
-  scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.028);
+  scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.02);
 
-  // Kamera mit weiter Sicht in die Tiefe
-  const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 140);
-  camera.position.set(0, 13.5, 11.5);
-  camera.lookAt(0, 0.4, -4);
+  // Mittige Ausrichtung auf (0, 0, 0)
+  const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 150);
+  camera.position.set(0, 14, 11);
+  camera.lookAt(0, 0, 0);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -39,7 +38,6 @@ window.init3DBoard = function (container) {
   renderer.toneMappingExposure = 1.06;
   container.appendChild(renderer.domElement);
 
-  // HELFER: Weiche Radial-Textur
   function createRadialTexture(innerColor, midColor, outerColor) {
     const canvas = document.createElement("canvas");
     canvas.width = 256;
@@ -56,33 +54,34 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
-  // 1. UNENDLICHER NEBEL-BODEN MIT WARMEM UNO-KERN
-  const groundGeo = new THREE.PlaneGeometry(180, 180, 64, 64);
+  // 1. WEITER BODEN MIT SANFTER TIEFE IN DEN NEBEL
+  const groundGeo = new THREE.PlaneGeometry(200, 200, 64, 64);
   groundGeo.rotateX(-Math.PI / 2);
 
   const gPos = groundGeo.attributes.position;
   const gColors = new Float32Array(gPos.count * 3);
   const cCenter = new THREE.Color("#f59611");
   const cMid = new THREE.Color("#c91e09");
-  const cOuter = new THREE.Color("#260409");
+  const cDeepRed = new THREE.Color("#5c0610");
+  const cFog = fogColor.clone();
   const tmpColor = new THREE.Color();
 
   for (let i = 0; i < gPos.count; i++) {
     const x = gPos.getX(i);
     const z = gPos.getZ(i);
-    // Leichte organische Bodenwellen weit draußen
-    const distFromCenter = Math.hypot(x * 0.85, (z + 2) * 1.1);
-    const wave =
-      distFromCenter > 7
-        ? Math.sin(x * 0.08) * Math.cos(z * 0.08) * 0.65
-        : 0;
-    gPos.setY(i, wave);
+    const dist = Math.hypot(x * 0.85, z * 1.1);
 
-    if (distFromCenter < 6.2) {
-      tmpColor.lerpColors(cCenter, cMid, Math.pow(distFromCenter / 6.2, 1.25));
+    if (dist > 8) {
+      gPos.setY(i, Math.sin(x * 0.07) * Math.cos(z * 0.07) * 0.45);
+    }
+
+    if (dist < 6.0) {
+      tmpColor.lerpColors(cCenter, cMid, Math.pow(dist / 6.0, 1.25));
+    } else if (dist < 18) {
+      tmpColor.lerpColors(cMid, cDeepRed, (dist - 6.0) / 12.0);
     } else {
-      const t = Math.min((distFromCenter - 6.2) / 34, 1);
-      tmpColor.lerpColors(cMid, cOuter, t);
+      const t = Math.min((dist - 18) / 28, 1);
+      tmpColor.lerpColors(cDeepRed, cFog, t);
     }
 
     gColors[i * 3] = tmpColor.r;
@@ -97,10 +96,10 @@ window.init3DBoard = function (container) {
   );
   scene.add(groundMesh);
 
-  // 2. WARMES ZENTRALES LICHT UNTER DEM TISCH (UNO-Mitte)
+  // 2. WARMES ZENTRALES LICHT UNTER DEM TISCH
   const centerGlowTex = createRadialTexture(
-    "rgba(255, 220, 125, 0.42)",
-    "rgba(255, 135, 20, 0.18)",
+    "rgba(255, 220, 125, 0.40)",
+    "rgba(255, 135, 20, 0.17)",
     "rgba(255, 80, 0, 0)"
   );
   const centerGlow = new THREE.Mesh(
@@ -113,7 +112,7 @@ window.init3DBoard = function (container) {
     })
   );
   centerGlow.rotation.x = -Math.PI / 2;
-  centerGlow.position.y = 0.04;
+  centerGlow.position.set(0, 0.04, 0);
   scene.add(centerGlow);
 
   // 3. ROTIERENDER RICHTUNGSRING MIT ZWEI PFEILEN
@@ -179,7 +178,7 @@ window.init3DBoard = function (container) {
 
   const ringGroup = new THREE.Group();
   ringGroup.scale.set(1.18, 1, 0.92);
-  ringGroup.position.y = 0.07;
+  ringGroup.position.set(0, 0.07, 0);
   scene.add(ringGroup);
 
   const ringMesh = new THREE.Mesh(
@@ -272,7 +271,7 @@ window.init3DBoard = function (container) {
   }
 
   const glassTableGroup = new THREE.Group();
-  glassTableGroup.position.y = 0.11;
+  glassTableGroup.position.set(0, 0.11, 0);
   scene.add(glassTableGroup);
 
   const glassTableMat = new THREE.MeshBasicMaterial({
@@ -290,16 +289,15 @@ window.init3DBoard = function (container) {
   glassTableMesh.rotation.x = -Math.PI / 2;
   glassTableGroup.add(glassTableMesh);
 
-  // 5. MUSIK-ELEMENTE IM NEBEL AUSSERHALB DER SCHEIBE
-  // 5a. Sanfte Schallwellen-Ringe, die von der Mitte nach außen in den Nebel ziehen
+  // 5. DEZENTE SCHALLWELLEN & SCHWEBENDE NOTEN IM NEBEL
   const soundWaves = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 3; i++) {
     const waveRing = new THREE.Mesh(
-      new THREE.RingGeometry(7.8, 7.98, 96),
+      new THREE.RingGeometry(8.2, 8.34, 96),
       new THREE.MeshBasicMaterial({
-        color: "#ff9d3b",
+        color: "#ff9b38",
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.09,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false
@@ -307,24 +305,21 @@ window.init3DBoard = function (container) {
     );
     waveRing.rotation.x = -Math.PI / 2;
     waveRing.scale.set(1.18, 0.92, 1);
-    waveRing.position.y = 0.03;
+    waveRing.position.set(0, 0.03, 0);
     scene.add(waveRing);
-    soundWaves.push({ mesh: waveRing, offset: i / 4 });
+    soundWaves.push({ mesh: waveRing, offset: i / 3 });
   }
 
-  // 5b. Schwebende Noten-/Musik-Symbole in der Tiefe (verblassen im Nebel)
   function createNoteTexture(glyph) {
     const canvas = document.createElement("canvas");
     canvas.width = 128;
     canvas.height = 128;
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, 128, 128);
-    ctx.font = "600 76px sans-serif";
+    ctx.font = "600 72px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(255, 224, 175, 0.72)";
-    ctx.shadowColor = "rgba(255, 150, 50, 0.45)";
-    ctx.shadowBlur = 12;
+    ctx.fillStyle = "rgba(255, 224, 175, 0.55)";
     ctx.fillText(glyph, 64, 68);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -333,38 +328,36 @@ window.init3DBoard = function (container) {
 
   const noteTextures = [
     createNoteTexture("♪"),
-    createNoteTexture("♫"),
-    createNoteTexture("♩")
+    createNoteTexture("♫")
   ];
 
   const musicNotes = [];
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 16; i++) {
     const mat = new THREE.SpriteMaterial({
       map: noteTextures[i % noteTextures.length],
       transparent: true,
-      opacity: 0.16 + Math.random() * 0.22,
+      opacity: 0.11 + Math.random() * 0.14,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
     const sprite = new THREE.Sprite(mat);
 
-    // Außerhalb der zentralen Scheibe verteilen, teils weit nach hinten in den Nebel
-    const angle = (i / 24) * Math.PI * 2 + Math.random() * 0.4;
-    const radius = 10.5 + Math.random() * 26;
+    const angle = (i / 16) * Math.PI * 2 + Math.random() * 0.35;
+    const radius = 12 + Math.random() * 28;
     const x = Math.cos(angle) * radius;
     const z = Math.sin(angle) * radius - 6;
-    const y = 0.8 + Math.random() * 5.5;
+    const y = 1.2 + Math.random() * 5.0;
 
     sprite.position.set(x, y, z);
-    const s = 1.1 + Math.random() * 1.6;
+    const s = 1.1 + Math.random() * 1.4;
     sprite.scale.set(s, s, 1);
 
     scene.add(sprite);
     musicNotes.push({
       sprite,
       baseY: y,
-      speedY: 0.22 + Math.random() * 0.28,
-      driftX: (Math.random() - 0.5) * 0.25,
+      speedY: 0.2 + Math.random() * 0.25,
+      driftX: (Math.random() - 0.5) * 0.2,
       phase: Math.random() * Math.PI * 2
     });
   }
@@ -378,8 +371,8 @@ window.init3DBoard = function (container) {
   ];
 
   const spotlightTex = createRadialTexture(
-    "rgba(255, 245, 190, 0.78)",
-    "rgba(255, 180, 50, 0.30)",
+    "rgba(255, 245, 190, 0.72)",
+    "rgba(255, 180, 50, 0.26)",
     "rgba(255, 110, 0, 0)"
   );
   const activeSpotMesh = new THREE.Mesh(
@@ -401,36 +394,36 @@ window.init3DBoard = function (container) {
     targetSpot.set(spot.x, 0.06, spot.z);
   };
 
-  // 7. SCHWEBENDE BOKEH-PARTIKEL IM NEBEL
+  // 7. SANFTE BOKEH-PARTIKEL
   const bokehTex = createRadialTexture(
-    "rgba(255, 225, 165, 0.42)",
-    "rgba(255, 130, 50, 0.14)",
+    "rgba(255, 225, 165, 0.36)",
+    "rgba(255, 130, 50, 0.12)",
     "rgba(255, 70, 15, 0)"
   );
   const bokehParticles = [];
-  for (let i = 0; i < 24; i++) {
-    const size = 1.6 + Math.random() * 2.8;
+  for (let i = 0; i < 18; i++) {
+    const size = 1.6 + Math.random() * 2.5;
     const pMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(size, size),
       new THREE.MeshBasicMaterial({
         map: bokehTex,
         transparent: true,
-        opacity: 0.15 + Math.random() * 0.22,
+        opacity: 0.12 + Math.random() * 0.16,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       })
     );
     pMesh.rotation.x = -Math.PI / 2;
     pMesh.position.set(
-      (Math.random() - 0.5) * 44,
-      0.08 + Math.random() * 0.05,
-      -26 + Math.random() * 38
+      (Math.random() - 0.5) * 42,
+      0.08 + Math.random() * 0.04,
+      -26 + Math.random() * 36
     );
     scene.add(pMesh);
     bokehParticles.push({
       mesh: pMesh,
-      vx: (Math.random() - 0.5) * 0.35,
-      vz: (Math.random() - 0.5) * 0.25,
+      vx: (Math.random() - 0.5) * 0.3,
+      vz: (Math.random() - 0.5) * 0.2,
       phase: Math.random() * Math.PI * 2
     });
   }
@@ -451,30 +444,27 @@ window.init3DBoard = function (container) {
     const pulse = 1 + Math.sin(time * 2.0) * 0.03;
     centerGlow.scale.set(pulse, pulse, 1);
 
-    // Schallwellen sanft nach außen wandern lassen
     for (let i = 0; i < soundWaves.length; i++) {
       const w = soundWaves[i];
-      const progress = (time * 0.12 + w.offset) % 1;
-      const scaleXY = 1 + progress * 2.8;
+      const progress = (time * 0.1 + w.offset) % 1;
+      const scaleXY = 1 + progress * 2.6;
       w.mesh.scale.set(1.18 * scaleXY, 0.92 * scaleXY, 1);
-      w.mesh.material.opacity = (1 - progress) * 0.16;
+      w.mesh.material.opacity = (1 - progress) * 0.11;
     }
 
-    // Noten sanft im Nebel auf- und abtreiben lassen
     for (let i = 0; i < musicNotes.length; i++) {
       const n = musicNotes[i];
-      n.sprite.position.y = n.baseY + Math.sin(time * n.speedY + n.phase) * 0.55;
+      n.sprite.position.y = n.baseY + Math.sin(time * n.speedY + n.phase) * 0.45;
       n.sprite.position.x += n.driftX * delta;
       if (n.sprite.position.x > 26) n.sprite.position.x = -26;
       if (n.sprite.position.x < -26) n.sprite.position.x = 26;
     }
 
-    // Bokeh im weiten Nebel treiben lassen
     for (let i = 0; i < bokehParticles.length; i++) {
       const p = bokehParticles[i];
       p.mesh.position.x += p.vx * delta;
       p.mesh.position.z += p.vz * delta;
-      p.mesh.material.opacity = 0.14 + Math.sin(time * 1.1 + p.phase) * 0.09;
+      p.mesh.material.opacity = 0.1 + Math.sin(time * 1.1 + p.phase) * 0.07;
       if (p.mesh.position.x > 24) p.mesh.position.x = -24;
       if (p.mesh.position.x < -24) p.mesh.position.x = 24;
       if (p.mesh.position.z > 14) p.mesh.position.z = -28;
@@ -495,7 +485,6 @@ window.init3DBoard = function (container) {
   }
   animate();
 
-  // Resize Handler
   currentResizeHandler = function () {
     const w = container.clientWidth;
     const h = container.clientHeight;
