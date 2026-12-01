@@ -100,7 +100,7 @@ window.init3DBoard = function (container) {
   scene.add(groundMesh);
 
   // 2. LOW-POLY-FACETTEN UNTER DEM TISCH:
-  // Nach außen hin sauber in den Nebel auflösend
+  // Verschmelzen nach außen hin weich mit dem Nebel statt abzubrechen oder zu verdunkeln
   const facetBaseGeo = new THREE.PlaneGeometry(15.6, 11.0, 28, 22);
   facetBaseGeo.rotateX(-Math.PI / 2);
 
@@ -135,7 +135,7 @@ window.init3DBoard = function (container) {
 
   const colorCenter = new THREE.Color("#f59611");
   const colorMid = new THREE.Color("#d9260b");
-  const colorEdge = new THREE.Color("#6e0713");
+  const colorMistBlend = new THREE.Color("#14223d"); // Sanfter Übergang zum blauen Hintergrundnebel
 
   for (let i = 0; i < fPos.count; i += 3) {
     const x0 = fPos.getX(i);
@@ -150,26 +150,27 @@ window.init3DBoard = function (container) {
     const centerDist = Math.min(getTableNormDist(cx, cz), 1.0);
 
     const baseColor = new THREE.Color();
-    if (centerDist < 0.52) {
-      baseColor.lerpColors(colorCenter, colorMid, Math.pow(centerDist / 0.52, 1.25));
+    if (centerDist < 0.48) {
+      baseColor.lerpColors(colorCenter, colorMid, Math.pow(centerDist / 0.48, 1.2));
     } else {
-      baseColor.lerpColors(colorMid, colorEdge, Math.min((centerDist - 0.52) / 0.48, 1));
+      baseColor.copy(colorMid);
     }
 
-    const shadeOffset = (Math.random() - 0.5) * 0.16;
-    baseColor.offsetHSL(0, 0, shadeOffset);
+    // Verschmelzungsfaktor nach außen: Facetten-Kanten werden weicher und lösen sich in den Nebel auf
+    const blendT = Math.pow(Math.min(Math.max((centerDist - 0.46) / 0.54, 0), 1), 1.35);
 
-    const dissolveT = Math.pow(
-      Math.min(Math.max((centerDist - 0.62) / 0.38, 0), 1),
-      1.35
-    );
-    baseColor.lerp(cFog, dissolveT);
+    // Dreiecks-Schattierung nach außen hin stark abschwächen, damit Kanten verschwimmen
+    const shadeAmount = 0.16 * (1 - blendT * 0.92);
+    baseColor.offsetHSL(0, 0, (Math.random() - 0.5) * shadeAmount);
+
+    // Nach außen weich in den Nebelton überblenden
+    baseColor.lerp(colorMistBlend, blendT * 0.85);
 
     facetMeta.push({
       baseColor: baseColor.clone(),
       phase: Math.random() * Math.PI * 2,
       speed: 0.7 + Math.random() * 1.1,
-      shimmerAmp: 0.038 * (1 - dissolveT * 0.85)
+      shimmerAmp: 0.038 * (1 - blendT * 0.92)
     });
 
     for (let v = 0; v < 3; v++) {
@@ -186,6 +187,42 @@ window.init3DBoard = function (container) {
   );
   boardMesh.position.y = 0.01;
   scene.add(boardMesh);
+
+  // Weicher Nebel-Schleier direkt über dem äußeren Rand der Facetten zum Verschmelzen
+  function createEdgeMistRingTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext("2d");
+    const cx = 256;
+    const cy = 256;
+    ctx.clearRect(0, 0, 512, 512);
+
+    const grad = ctx.createRadialGradient(cx, cy, 115, cx, cy, 250);
+    grad.addColorStop(0.0, "rgba(10, 25, 54, 0.0)");
+    grad.addColorStop(0.58, "rgba(10, 25, 54, 0.04)");
+    grad.addColorStop(0.84, "rgba(10, 25, 54, 0.24)");
+    grad.addColorStop(1.0, "rgba(6, 16, 36, 0.42)");
+
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  const edgeMistMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(15.4, 10.8),
+    new THREE.MeshBasicMaterial({
+      map: createEdgeMistRingTexture(),
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false
+    })
+  );
+  edgeMistMesh.rotation.x = -Math.PI / 2;
+  edgeMistMesh.position.set(0, 0.025, 0);
+  scene.add(edgeMistMesh);
 
   // 3. WEICHES ZENTRALES LICHT UNTER DEM TISCH
   const centerGlowTex = createRadialTexture(
@@ -338,7 +375,6 @@ window.init3DBoard = function (container) {
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, 256, 256);
 
-    // Dezenter Glanz-Hof direkt um das Plättchen
     const glow = ctx.createRadialGradient(128, 128, 16, 128, 128, 92);
     glow.addColorStop(0.0, "rgba(225, 245, 255, 0.42)");
     glow.addColorStop(0.55, "rgba(110, 175, 255, 0.14)");
@@ -346,7 +382,6 @@ window.init3DBoard = function (container) {
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, 256, 256);
 
-    // Klares, glänzendes Plättchen
     ctx.save();
     ctx.translate(128, 128);
     ctx.rotate(-0.18);
@@ -378,13 +413,11 @@ window.init3DBoard = function (container) {
     ctx.lineWidth = 3.5;
     ctx.stroke();
 
-    // Heller Glanzreflex oben links
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
     ctx.beginPath();
     ctx.roundRect(-r + 7, -r + 7, r * 2 - 14, 11, 5);
     ctx.fill();
 
-    // Kleiner Glanzpunkt
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
     ctx.arc(-14, -14, 4.5, 0, Math.PI * 2);
@@ -398,18 +431,15 @@ window.init3DBoard = function (container) {
   }
 
   function placeOutsideTable(plate) {
-    // Platzierung seitlich oder weiter nach hinten im Raum, nie über dem Tisch
     let x = 0;
     let z = 0;
     let guard = 0;
     do {
       const side = Math.random();
       if (side < 0.42) {
-        // Links oder rechts neben dem Tisch
         x = (Math.random() < 0.5 ? -1 : 1) * (9.5 + Math.random() * 14);
         z = -18 + Math.random() * 26;
       } else {
-        // Weiter hinten im Nebelraum
         x = (Math.random() - 0.5) * 34;
         z = -9.5 - Math.random() * 16;
       }
@@ -491,13 +521,11 @@ window.init3DBoard = function (container) {
       if (c.mesh.position.z < -28) c.mesh.position.z = 14;
     }
 
-    // 3D-Plättchen: glänzend, nur neben/hinter dem Tisch und sanft in weicheren Hof übergehend
     for (let i = 0; i < plates.length; i++) {
       const p = plates[i];
       const nextX = p.mesh.position.x + p.vx * delta;
       const nextZ = p.mesh.position.z + p.vz * delta;
 
-      // Falls das Plättchen in den Tischbereich wandern würde, Richtung umkehren oder neu setzen
       if (getTableNormDist(nextX, nextZ) < 1.22) {
         p.vx *= -1;
         p.vz *= -1;
