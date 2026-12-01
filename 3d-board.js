@@ -47,9 +47,9 @@ window.init3DBoard = function (container) {
 
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(width, height),
-    0.35, // strength: angenehm und kontrolliert
-    0.3,  // radius
-    0.75  // threshold: nur helle Spitzen glühen leicht
+    0.42, // strength: angenehm und kontrolliert
+    0.35,  // radius
+    0.45  // threshold: nur helle Spitzen glühen leicht
   );
   composer.addPass(bloomPass);
 
@@ -268,10 +268,10 @@ window.init3DBoard = function (container) {
   const segGeo = new THREE.BoxGeometry(0.52, 0.055, 0.03);
 
   const paletteConfig = [
-    { hex: "#ff2e9f", boost: 1.55 },
-    { hex: "#18d2ff", boost: 1.45 },
-    { hex: "#39ff88", boost: 1.45 },
-    { hex: "#b85cff", boost: 1.75 }
+    { hex: "#ff2e9f", boost: 2.0 },  // Pink kräftiger, damit es klar glüht
+    { hex: "#18d2ff", boost: 1.75 }, // Cyan klar leuchtend
+    { hex: "#39ff88", boost: 1.2 },  // Grün etwas gezügelt, damit es nicht dominiert
+    { hex: "#c05cff", boost: 2.2 }   // Violett kräftig gebündelt
   ];
   const activeColorsBoosted = paletteConfig.map((cfg) =>
     new THREE.Color(cfg.hex).multiplyScalar(cfg.boost)
