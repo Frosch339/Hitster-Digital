@@ -516,6 +516,318 @@ window.init3DBoard = function (container) {
     });
   }
 
+  // 8b. HITSTER 3D-KARTEN & TIMELINE AUF DER GLASSCHEIBE
+  function createCardFrontTexture({ year, artist, title, accent = "#d9260b" }) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext("2d");
+
+    // Kartenhintergrund (Retro-Creme)
+    ctx.fillStyle = "#f6f1e7";
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Feiner Innenrahmen
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 14;
+    ctx.strokeRect(22, 22, 468, 468);
+
+    // Interpret oben
+    ctx.fillStyle = "#1c1917";
+    ctx.font = "700 32px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(artist, 256, 95, 410);
+
+    // Große Jahreszahl in der Mitte
+    ctx.fillStyle = accent;
+    ctx.font = "900 132px sans-serif";
+    ctx.fillText(String(year), 256, 262);
+
+    // Songtitel unten
+    ctx.fillStyle = "#44403c";
+    ctx.font = "600 28px sans-serif";
+    ctx.fillText(title, 256, 415, 410);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createCardBackTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#141218";
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Vinyl-Rillen
+    for (let r = 70; r <= 220; r += 16) {
+      ctx.beginPath();
+      ctx.arc(256, 256, r, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255, 200, 110, 0.16)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Außenrahmen & Mittel-Label
+    ctx.strokeStyle = "#f59611";
+    ctx.lineWidth = 12;
+    ctx.strokeRect(22, 22, 468, 468);
+
+    ctx.fillStyle = "#f59611";
+    ctx.beginPath();
+    ctx.arc(256, 256, 56, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#141218";
+    ctx.font = "900 36px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("♪", 256, 258);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  const cardBackTex = createCardBackTexture();
+  const cardEdgeMat = new THREE.MeshStandardMaterial({ color: "#e7dec8", roughness: 0.6 });
+  const cardBackMat = new THREE.MeshStandardMaterial({ map: cardBackTex, roughness: 0.45 });
+
+  // Licht für 3D-Karten & Schattenwirkung
+  const dirLight = new THREE.DirectionalLight("#fff5e4", 1.8);
+  dirLight.position.set(4, 14, 8);
+  scene.add(dirLight);
+  scene.add(new THREE.AmbientLight("#ffd8a8", 0.75));
+
+  function createHitsterCard(data, faceUp = true) {
+    const frontMat = new THREE.MeshStandardMaterial({
+      map: createCardFrontTexture(data),
+      roughness: 0.4
+    });
+    // BoxGeometry: [rechts, links, oben (Vorderseite), unten (Rückseite), vorne, hinten]
+    const materials = [
+      cardEdgeMat,
+      cardEdgeMat,
+      frontMat,
+      cardBackMat,
+      cardEdgeMat,
+      cardEdgeMat
+    ];
+    const card = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.03, 1.35), materials);
+    card.rotation.x = faceUp ? 0 : Math.PI;
+    return card;
+  }
+
+  // Zentraler Nachziehstapel in der Tischmitte
+  const deckGroup = new THREE.Group();
+  deckGroup.position.set(0, 0.14, 0);
+  scene.add(deckGroup);
+
+  for (let i = 0; i < 14; i++) {
+    const stackCard = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 0.028, 1.4),
+      [cardEdgeMat, cardEdgeMat, cardBackMat, cardBackMat, cardEdgeMat, cardEdgeMat]
+    );
+    stackCard.position.y = i * 0.03;
+    stackCard.rotation.y = (Math.random() - 0.5) * 0.06;
+    deckGroup.add(stackCard);
+  }
+
+  // Beispiel-Timeline vor dem vorderen Spieler (unten am Tisch)
+  const timelineCards = [
+    { year: 1977, artist: "Queen", title: "We Will Rock You", accent: "#ea580c" },
+    { year: 1985, artist: "a-ha", title: "Take On Me", accent: "#db2777" },
+    { year: 1999, artist: "Prince", title: "1999", accent: "#7c3aed" },
+    { year: 2013, artist: "Daft Punk", title: "Get Lucky", accent: "#0284c7" }
+  ];
+
+  const timelineGroup = new THREE.Group();
+  timelineGroup.position.set(0, 0.14, 3.15);
+  scene.add(timelineGroup);
+
+  timelineCards.forEach((song, idx) => {
+    const card = createHitsterCard(song, true);
+    const offset = (idx - (timelineCards.length - 1) / 2) * 1.65;
+    card.position.set(offset, 0, Math.abs(offset) * -0.06);
+    card.rotation.y = -offset * 0.05;
+    timelineGroup.add(card);
+  });
+
+  // Aktive Ratekarte (schwebt verdeckt neben dem Deck und kann per Flip aufgedeckt werden)
+  const activeGuessCard = createHitsterCard(
+    { year: 1991, artist: "Nirvana", title: "Smells Like Teen Spirit", accent: "#059669" },
+    false
+  );
+  activeGuessCard.position.set(2.1, 0.45, 0.4);
+  scene.add(activeGuessCard);
+
+  let revealProgress = 0;
+  let isRevealing = false;
+  window.revealActiveCard = function () {
+    isRevealing = true;
+    revealProgress = 0;
+  };
+
+  // 8b. HITSTER 3D-KARTEN & TIMELINE AUF DER GLASSCHEIBE
+  function createCardFrontTexture({ year, artist, title, accent = "#d9260b" }) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext("2d");
+
+    // Kartenhintergrund (Retro-Creme)
+    ctx.fillStyle = "#f6f1e7";
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Feiner Innenrahmen
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 14;
+    ctx.strokeRect(22, 22, 468, 468);
+
+    // Interpret oben
+    ctx.fillStyle = "#1c1917";
+    ctx.font = "700 32px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(artist, 256, 95, 410);
+
+    // Große Jahreszahl in der Mitte
+    ctx.fillStyle = accent;
+    ctx.font = "900 132px sans-serif";
+    ctx.fillText(String(year), 256, 262);
+
+    // Songtitel unten
+    ctx.fillStyle = "#44403c";
+    ctx.font = "600 28px sans-serif";
+    ctx.fillText(title, 256, 415, 410);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createCardBackTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#141218";
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Vinyl-Rillen
+    for (let r = 70; r <= 220; r += 16) {
+      ctx.beginPath();
+      ctx.arc(256, 256, r, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255, 200, 110, 0.16)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Außenrahmen & Mittel-Label
+    ctx.strokeStyle = "#f59611";
+    ctx.lineWidth = 12;
+    ctx.strokeRect(22, 22, 468, 468);
+
+    ctx.fillStyle = "#f59611";
+    ctx.beginPath();
+    ctx.arc(256, 256, 56, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#141218";
+    ctx.font = "900 36px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("♪", 256, 258);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  const cardBackTex = createCardBackTexture();
+  const cardEdgeMat = new THREE.MeshStandardMaterial({ color: "#e7dec8", roughness: 0.6 });
+  const cardBackMat = new THREE.MeshStandardMaterial({ map: cardBackTex, roughness: 0.45 });
+
+  // Licht für 3D-Karten & Schattenwirkung
+  const dirLight = new THREE.DirectionalLight("#fff5e4", 1.8);
+  dirLight.position.set(4, 14, 8);
+  scene.add(dirLight);
+  scene.add(new THREE.AmbientLight("#ffd8a8", 0.75));
+
+  function createHitsterCard(data, faceUp = true) {
+    const frontMat = new THREE.MeshStandardMaterial({
+      map: createCardFrontTexture(data),
+      roughness: 0.4
+    });
+    // BoxGeometry: [rechts, links, oben (Vorderseite), unten (Rückseite), vorne, hinten]
+    const materials = [
+      cardEdgeMat,
+      cardEdgeMat,
+      frontMat,
+      cardBackMat,
+      cardEdgeMat,
+      cardEdgeMat
+    ];
+    const card = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.03, 1.35), materials);
+    card.rotation.x = faceUp ? 0 : Math.PI;
+    return card;
+  }
+
+  // Zentraler Nachziehstapel in der Tischmitte
+  const deckGroup = new THREE.Group();
+  deckGroup.position.set(0, 0.14, 0);
+  scene.add(deckGroup);
+
+  for (let i = 0; i < 14; i++) {
+    const stackCard = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 0.028, 1.4),
+      [cardEdgeMat, cardEdgeMat, cardBackMat, cardBackMat, cardEdgeMat, cardEdgeMat]
+    );
+    stackCard.position.y = i * 0.03;
+    stackCard.rotation.y = (Math.random() - 0.5) * 0.06;
+    deckGroup.add(stackCard);
+  }
+
+  // Beispiel-Timeline vor dem vorderen Spieler (unten am Tisch)
+  const timelineCards = [
+    { year: 1977, artist: "Queen", title: "We Will Rock You", accent: "#ea580c" },
+    { year: 1985, artist: "a-ha", title: "Take On Me", accent: "#db2777" },
+    { year: 1999, artist: "Prince", title: "1999", accent: "#7c3aed" },
+    { year: 2013, artist: "Daft Punk", title: "Get Lucky", accent: "#0284c7" }
+  ];
+
+  const timelineGroup = new THREE.Group();
+  timelineGroup.position.set(0, 0.14, 3.15);
+  scene.add(timelineGroup);
+
+  timelineCards.forEach((song, idx) => {
+    const card = createHitsterCard(song, true);
+    const offset = (idx - (timelineCards.length - 1) / 2) * 1.65;
+    card.position.set(offset, 0, Math.abs(offset) * -0.06);
+    card.rotation.y = -offset * 0.05;
+    timelineGroup.add(card);
+  });
+
+  // Aktive Ratekarte (schwebt verdeckt neben dem Deck und kann per Flip aufgedeckt werden)
+  const activeGuessCard = createHitsterCard(
+    { year: 1991, artist: "Nirvana", title: "Smells Like Teen Spirit", accent: "#059669" },
+    false
+  );
+  activeGuessCard.position.set(2.1, 0.45, 0.4);
+  scene.add(activeGuessCard);
+
+  let revealProgress = 0;
+  let isRevealing = false;
+  window.revealActiveCard = function () {
+    isRevealing = true;
+    revealProgress = 0;
+  };
+
   // 9. ANIMATION LOOP
   const clock = new THREE.Clock();
   let lastAutoSwitch = 0;
