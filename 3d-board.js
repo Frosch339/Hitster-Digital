@@ -459,7 +459,7 @@ window.init3DBoard = function (container) {
 
       col.currentLevel = THREE.MathUtils.lerp(col.currentLevel, targetLevel, delta * 14);
       const activeCount = Math.max(
-        1,
+        2,
         Math.round(col.currentLevel * segmentsPerColumn)
       );
 
