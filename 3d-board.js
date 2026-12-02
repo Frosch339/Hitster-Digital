@@ -700,17 +700,16 @@ window.init3DBoard = function (container) {
         entry.signature = nextSig;
       }
 
-      if (!entry.isInspecting) {
-        const isActive = i === activeIndex;
-        entry.targetPos.set(
-          rowPos.x,
-          isActive ? baseCardY + 0.14 : rowPos.y,
-          rowPos.z
-        );
-        entry.targetRotX = 0;
-        entry.targetRotY = 0;
-        entry.targetScale = isActive ? 1.05 : 1.0;
-      }
+      entry.isInspecting = false;
+      const isActive = i === activeIndex;
+      entry.targetPos.set(
+        rowPos.x,
+        isActive ? baseCardY + 0.14 : rowPos.y,
+        rowPos.z
+      );
+      entry.targetRotX = 0;
+      entry.targetRotY = 0;
+      entry.targetScale = isActive ? 1.05 : 1.0;
 
       orderedEntries.push(entry);
     }
@@ -770,7 +769,7 @@ window.init3DBoard = function (container) {
 
   function animate() {
     currentAnimFrameId = requestAnimationFrame(animate);
-    const delta = Math.min(clock.getDelta(), 0.05);
+    const delta = Math.min(clock.getDelta(), 0.1);
     const time = clock.getElapsedTime();
 
     recessedGlowRing.scale.set(1, 1, 1);
