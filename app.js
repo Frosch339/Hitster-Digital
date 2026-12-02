@@ -867,11 +867,12 @@ function createTimelineHtml(player, isActive) {
 `;
   // 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
  // 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
-  const threeBoard = document.querySelector("#three-board");
+ const threeBoard = document.querySelector("#three-board");
 
   if (threeBoard && typeof window.init3DBoard === "function") {
     if (!threeBoard.querySelector("canvas")) {
       window.init3DBoard(threeBoard);
+      delete threeBoard.dataset.lastBoardSyncKey;
     }
   }
 
