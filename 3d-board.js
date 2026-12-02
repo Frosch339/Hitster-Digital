@@ -29,9 +29,9 @@ window.init3DBoard = function (container) {
   scene.background = fogColor.clone();
   scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.018);
 
-  const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 160);
-  camera.position.set(0, 6.2, 11.8);
-  camera.lookAt(0, 0.25, -0.8);
+  const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 180);
+  camera.position.set(0, 9.2, 13.8);
+  camera.lookAt(0, 0.0, 0.6);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -184,8 +184,8 @@ window.init3DBoard = function (container) {
   const boardGroup = new THREE.Group();
   scene.add(boardGroup);
 
-  const boardWidth = 15.6;
-  const boardDepth = 10.6;
+  const boardWidth = 19;
+  const boardDepth = 12.4;
 
   const boardSurface = new THREE.Mesh(
     new THREE.PlaneGeometry(boardWidth, boardDepth),
@@ -431,9 +431,9 @@ window.init3DBoard = function (container) {
     }
   }
 
-  addInnerWallEqualizerRow(-6.9, -boardDepth / 2, 6.9, -boardDepth / 2, 22, "back", 0);
-  addInnerWallEqualizerRow(-boardWidth / 2, -4.3, -boardWidth / 2, 4.3, 11, "left", 2);
-  addInnerWallEqualizerRow(boardWidth / 2, -4.3, boardWidth / 2, 4.3, 11, "right", 5);
+  addInnerWallEqualizerRow(-8.4, -boardDepth / 2, 8.4, -boardDepth / 2, 26, "back", 0);
+  addInnerWallEqualizerRow(-boardWidth / 2, -5.2, -boardWidth / 2, 5.2, 13, "left", 2);
+  addInnerWallEqualizerRow(boardWidth / 2, -5.2, boardWidth / 2, 5.2, 13, "right", 5);
 
   let externalAudioLevels = null;
   let lastExternalUpdate = 0;
