@@ -912,6 +912,8 @@ function createTimelineHtml(player, isActive) {
       position: currentCard?.position ?? null
     });
 
+    console.log("sync check:", boardSyncKey, "prev:", threeBoard.dataset.lastBoardSyncKey);
+
     if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
       threeBoard.dataset.lastBoardSyncKey = boardSyncKey;
       window.setBoardCards(cardsForBoard, activeCardIndex);
