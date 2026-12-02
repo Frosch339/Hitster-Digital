@@ -47,9 +47,9 @@ window.init3DBoard = function (container) {
 
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(width, height),
-    0.36, // strength: angenehm dosiert, nicht zu grell
-    0.32, // radius
-    0.35  // threshold
+    0.36,
+    0.32,
+    0.35
   );
   composer.addPass(bloomPass);
 
@@ -212,7 +212,6 @@ window.init3DBoard = function (container) {
     wall.position.set(x, railHeight / 2, z);
     boardGroup.add(wall);
 
-    // Dunkle Ziernut knapp unter der Oberkante
     const groove = new THREE.Mesh(
       new THREE.BoxGeometry(w + 0.015, 0.025, d + 0.015),
       grooveTrimMat
@@ -220,7 +219,6 @@ window.init3DBoard = function (container) {
     groove.position.set(x, railHeight - 0.035, z);
     boardGroup.add(groove);
 
-    // Helle gebürstete Deckkappe oben
     const cap = new THREE.Mesh(
       new THREE.BoxGeometry(w + 0.025, 0.03, d + 0.025),
       topCapMat
@@ -262,7 +260,6 @@ window.init3DBoard = function (container) {
     }
   }
 
-  // Hintere und vordere Wand (über volle Breite inkl. Seitenteile)
   createHighWall(
     boardWidth + railThickness * 2,
     railThickness,
@@ -277,8 +274,6 @@ window.init3DBoard = function (container) {
     boardDepth / 2 + railThickness / 2,
     "z-"
   );
-
-  // Linke und rechte Seitenwand
   createHighWall(
     railThickness,
     boardDepth,
@@ -294,7 +289,6 @@ window.init3DBoard = function (container) {
     "x-"
   );
 
-  // Saubere Metall-Eckblöcke an allen 4 Ecken
   const cornerSize = railThickness + 0.04;
   const cornerX = boardWidth / 2 + railThickness / 2;
   const cornerZ = boardDepth / 2 + railThickness / 2;
@@ -320,7 +314,8 @@ window.init3DBoard = function (container) {
     cornerTop.position.set(cx, railHeight + 0.045, cz);
     boardGroup.add(cornerTop);
   }
-// 3. MITTEL-RING: RÄUMLICHE METALLKANTE + SCHARFER LICHTRING + PLATEAU
+
+  // 3. MITTEL-RING: RÄUMLICHE METALLKANTE + SCHARFER LICHTRING + PLATEAU
   const centerRingGroup = new THREE.Group();
   centerRingGroup.scale.set(1.15, 1, 0.88);
   centerRingGroup.position.set(0, 0.015, 0);
@@ -328,7 +323,6 @@ window.init3DBoard = function (container) {
 
   const metalRingTex = createBrushedRingTexture();
 
-  // A) Geschlossenes Plateau in der Mitte
   const centerPlateau = new THREE.Mesh(
     new THREE.CylinderGeometry(1.46, 1.5, 0.08, 96, 1, false),
     new THREE.MeshBasicMaterial({
@@ -340,7 +334,6 @@ window.init3DBoard = function (container) {
   centerPlateau.position.y = 0.04;
   centerRingGroup.add(centerPlateau);
 
-  // B) Gebürstete Metall-Erhöhung rund um das Plateau
   const metalLipMesh = new THREE.Mesh(
     new THREE.TorusGeometry(1.5, 0.068, 28, 112),
     new THREE.MeshBasicMaterial({
@@ -352,7 +345,6 @@ window.init3DBoard = function (container) {
   metalLipMesh.position.y = 0.082;
   centerRingGroup.add(metalLipMesh);
 
-  // C) Kleiner leuchtender Ring oben auf der inneren Metall-Erhöhung
   const topSmallGlowRing = new THREE.Mesh(
     new THREE.RingGeometry(1.45, 1.54, 96),
     new THREE.MeshBasicMaterial({
@@ -368,7 +360,6 @@ window.init3DBoard = function (container) {
   topSmallGlowRing.position.y = 0.148;
   centerRingGroup.add(topSmallGlowRing);
 
-  // D) Dunkle Vertiefungs-Nut im Boden (für saubere Kante zum gebürsteten Boden)
   const outerShadowGroove = new THREE.Mesh(
     new THREE.RingGeometry(1.86, 2.12, 112),
     new THREE.MeshBasicMaterial({
@@ -383,7 +374,6 @@ window.init3DBoard = function (container) {
   outerShadowGroove.position.y = 0.012;
   centerRingGroup.add(outerShadowGroove);
 
-  // E) Räumlicher Metallring außen (mit flacher y-Stauchung wie eine gefräste Kante)
   const outerMetalBezel = new THREE.Mesh(
     new THREE.TorusGeometry(1.98, 0.055, 24, 112),
     new THREE.MeshBasicMaterial({
@@ -396,7 +386,6 @@ window.init3DBoard = function (container) {
   outerMetalBezel.position.y = 0.028;
   centerRingGroup.add(outerMetalBezel);
 
-  // F) Schmaler, klarer Lichtring direkt an der Kante (ruhig, ohne Pulsieren)
   const recessedGlowRing = new THREE.Mesh(
     new THREE.RingGeometry(1.91, 2.04, 112),
     new THREE.MeshBasicMaterial({
@@ -564,95 +553,7 @@ window.init3DBoard = function (container) {
     } catch (_) {}
   };
 
-  // 5. ANIMATION LOOP
-  const clock = new THREE.Clock();
-
-  function animate() {
-    currentAnimFrameId = requestAnimationFrame(animate);
-    const delta = Math.min(clock.getDelta(), 0.05);
-    const time = clock.getElapsedTime();
-
-   recessedGlowRing.scale.set(1, 1, 1);
-   
-
-    let hasLiveAudio = false;
-    if (analyser && freqData) {
-      analyser.getByteFrequencyData(freqData);
-      hasLiveAudio = true;
-    }
-    const hasExternal =
-      externalAudioLevels && performance.now() - lastExternalUpdate < 1500;
-
-    for (let i = 0; i < eqColumns.length; i++) {
-      const col = eqColumns[i];
-      let targetLevel = 0.5;
-
-      if (hasLiveAudio) {
-        const binIdx = Math.min(
-          Math.floor((i / eqColumns.length) * freqData.length * 0.75),
-          freqData.length - 1
-        );
-        targetLevel = Math.max(0.25, freqData[binIdx] / 255);
-      } else if (hasExternal) {
-        const idx = Math.floor((i / eqColumns.length) * externalAudioLevels.length);
-        targetLevel = THREE.MathUtils.clamp(
-          Number(externalAudioLevels[idx]) || 0.25,
-          0.25,
-          1
-        );
-      } else {
-        const beat = 0.5 + 0.5 * Math.sin(time * col.speed + col.phase);
-        const pulseMod = 0.5 + 0.5 * Math.sin(time * 1.4 + i * 0.25);
-        targetLevel = THREE.MathUtils.clamp(0.25 + beat * (0.45 + 0.3 * pulseMod), 0.25, 1);
-      }
-
-      col.currentLevel = THREE.MathUtils.lerp(col.currentLevel, targetLevel, delta * 14);
-      const activeCount = Math.max(
-        2,
-        Math.round(col.currentLevel * segmentsPerColumn)
-      );
-
-      for (let s = 0; s < col.cells.length; s++) {
-        const cellMat = col.cells[s].material;
-        if (s < activeCount) {
-          cellMat.color.copy(col.activeColorBoosted);
-        } else {
-          cellMat.color.copy(offColor);
-        }
-      }
-
-      col.spillMat.opacity = 0.1 + col.currentLevel * 0.28;
-    }
-    
-    for (let i = 0; i < activeCardEntries.length; i++) {
-      const entry = activeCardEntries[i];
-      const moveFactor = 1 - Math.exp(-delta * 9);
-      entry.mesh.position.lerp(entry.targetPos, moveFactor);
-      entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, entry.targetRotX, moveFactor);
-      entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, entry.targetRotY, moveFactor);
-
-      const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, entry.targetScale, moveFactor);
-      entry.mesh.scale.set(nextScale, nextScale, nextScale);
-    }
-    
-    
-    composer.render();
-  }
-  animate();
-
-  currentResizeHandler = function () {
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    if (!w || !h) return;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-    composer.setSize(w, h);
-    bloomPass.setSize(w, h);
-  };
-  window.addEventListener("resize", currentResizeHandler);
-};
-// 6. DYNAMISCHE 3D-KARTEN OHNE SLOTS (MIT FLUG- & AUFLÖSE-ANIMATION)
+  // 6. DYNAMISCHE 3D-KARTEN OHNE SLOTS (MIT FLUG- & AUFLÖSE-ANIMATION)
   const tableCardsGroup = new THREE.Group();
   boardGroup.add(tableCardsGroup);
 
@@ -664,7 +565,7 @@ window.init3DBoard = function (container) {
   const baseCardY = 0.04;
 
   const cardColors = ["#f3c7d7", "#c8d8f4", "#c8e7d0", "#f4dfaa", "#d9c9f1"];
-  const activeCardEntries = []; // { mesh, mat, state }
+  const activeCardEntries = [];
 
   let revealTimer = null;
 
@@ -796,12 +697,10 @@ window.init3DBoard = function (container) {
     }
   }
 
-  // Vom Handy aufgerufen: setzt die Kartenreihe & bewegt eingeordnete Karten sanft an ihre Zielposition
   window.setBoardCards = function (cards = [], activeIndex = -1) {
     syncCardMeshes(cards, activeIndex);
   };
 
-  // Vom Handy aufgerufen bei "Auflösen": Karte fliegt in die Mitte/hoch zur Lesbarkeit und dann zurück
   window.revealBoardCard = function (cardIndex, updatedCardData = null, holdMs = 2200) {
     const entry = activeCardEntries[cardIndex];
     if (!entry) return;
@@ -832,3 +731,90 @@ window.init3DBoard = function (container) {
       entry.targetScale = 1.0;
     }, holdMs);
   };
+
+  // 5. ANIMATION LOOP
+  const clock = new THREE.Clock();
+
+  function animate() {
+    currentAnimFrameId = requestAnimationFrame(animate);
+    const delta = Math.min(clock.getDelta(), 0.05);
+    const time = clock.getElapsedTime();
+
+    recessedGlowRing.scale.set(1, 1, 1);
+
+    let hasLiveAudio = false;
+    if (analyser && freqData) {
+      analyser.getByteFrequencyData(freqData);
+      hasLiveAudio = true;
+    }
+    const hasExternal =
+      externalAudioLevels && performance.now() - lastExternalUpdate < 1500;
+
+    for (let i = 0; i < eqColumns.length; i++) {
+      const col = eqColumns[i];
+      let targetLevel = 0.5;
+
+      if (hasLiveAudio) {
+        const binIdx = Math.min(
+          Math.floor((i / eqColumns.length) * freqData.length * 0.75),
+          freqData.length - 1
+        );
+        targetLevel = Math.max(0.25, freqData[binIdx] / 255);
+      } else if (hasExternal) {
+        const idx = Math.floor((i / eqColumns.length) * externalAudioLevels.length);
+        targetLevel = THREE.MathUtils.clamp(
+          Number(externalAudioLevels[idx]) || 0.25,
+          0.25,
+          1
+        );
+      } else {
+        const beat = 0.5 + 0.5 * Math.sin(time * col.speed + col.phase);
+        const pulseMod = 0.5 + 0.5 * Math.sin(time * 1.4 + i * 0.25);
+        targetLevel = THREE.MathUtils.clamp(0.25 + beat * (0.45 + 0.3 * pulseMod), 0.25, 1);
+      }
+
+      col.currentLevel = THREE.MathUtils.lerp(col.currentLevel, targetLevel, delta * 14);
+      const activeCount = Math.max(
+        2,
+        Math.round(col.currentLevel * segmentsPerColumn)
+      );
+
+      for (let s = 0; s < col.cells.length; s++) {
+        const cellMat = col.cells[s].material;
+        if (s < activeCount) {
+          cellMat.color.copy(col.activeColorBoosted);
+        } else {
+          cellMat.color.copy(offColor);
+        }
+      }
+
+      col.spillMat.opacity = 0.1 + col.currentLevel * 0.28;
+    }
+
+    for (let i = 0; i < activeCardEntries.length; i++) {
+      const entry = activeCardEntries[i];
+      const moveFactor = 1 - Math.exp(-delta * 9);
+      entry.mesh.position.lerp(entry.targetPos, moveFactor);
+      entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, entry.targetRotX, moveFactor);
+      entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, entry.targetRotY, moveFactor);
+
+      const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, entry.targetScale, moveFactor);
+      entry.mesh.scale.set(nextScale, nextScale, nextScale);
+    }
+
+    composer.render();
+  }
+  animate();
+
+  currentResizeHandler = function () {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    composer.setSize(w, h);
+    bloomPass.setSize(w, h);
+  };
+  window.addEventListener("resize", currentResizeHandler);
+};
