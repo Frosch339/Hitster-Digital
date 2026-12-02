@@ -871,6 +871,65 @@ const threeBoard = document.querySelector("#three-board");
 if (threeBoard && typeof window.init3DBoard === "function") {
   window.init3DBoard(threeBoard);
 }
+  if (typeof window.setBoardCards === "function" && activePlayer) {
+    const baseTimeline = [...(timelines[activePlayer.id] || [])];
+    const cardsForBoard = baseTimeline.map((song, idx) => ({
+      artist: song.artist || "",
+      title: song.title || "",
+      year: song.year || "",
+      hidden: false,
+      colorIndex: Math.abs(Number(song.id) || idx) % 5
+    }));
+
+    let activeCardIndex = -1;
+
+    if (currentCard && !currentCard.revealed && currentCard.song) {
+      const insertPos = Number.isInteger(currentCard.position)
+        ? Math.max(0, Math.min(currentCard.position, cardsForBoard.length))
+        : cardsForBoard.length;
+
+      cardsForBoard.splice(insertPos, 0, {
+        artist: "",
+        title: "",
+        year: "",
+        hidden: true,
+        colorIndex: 1
+      });
+      activeCardIndex = insertPos;
+    }
+
+    window.setBoardCards(cardsForBoard, activeCardIndex);
+
+    if (
+      currentCard &&
+      currentCard.revealed &&
+      currentCard.song &&
+      typeof window.revealBoardCard === "function"
+    ) {
+      const revealedIndex = currentCard.correct
+        ? Math.max(
+            0,
+            baseTimeline.findIndex(
+              s =>
+                s.id === currentCard.song.id ||
+                (s.title === currentCard.song.title && s.year === currentCard.song.year)
+            )
+          )
+        : Math.max(0, Math.min(Number(currentCard.position) || 0, cardsForBoard.length - 1));
+
+      window.revealBoardCard(
+        revealedIndex,
+        {
+          artist: currentCard.song.artist || "",
+          title: currentCard.song.title || "",
+          year: currentCard.song.year || "",
+          hidden: false,
+          colorIndex: 3
+        },
+        2200
+      );
+    }
+  }
 
 // QR-Codes für alle verdeckten Karten erzeugen
 document.querySelectorAll(".hitster-card-qr").forEach(element => {
