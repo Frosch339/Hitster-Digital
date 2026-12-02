@@ -557,6 +557,7 @@ window.init3DBoard = function (container) {
       }
     } catch (_) {}
   };
+
   // 6. DYNAMISCHE 3D-KARTEN OHNE SLOTS (FLÜSSIGES UMSORTIEREN PER KEY)
   const tableCardsGroup = new THREE.Group();
   boardGroup.add(tableCardsGroup);
@@ -569,7 +570,7 @@ window.init3DBoard = function (container) {
   const baseCardY = 0.055;
 
   const cardColors = ["#f3c7d7", "#c8d8f4", "#c8e7d0", "#f4dfaa", "#d9c9f1"];
-  const cardMapByKey = new Map(); // key -> entry
+  const cardMapByKey = new Map();
   let activeCardEntries = [];
   let revealTimer = null;
 
@@ -673,7 +674,7 @@ window.init3DBoard = function (container) {
           new THREE.BoxGeometry(cardWidth, cardHeight, cardDepth),
           mat
         );
-        mesh.position.set(rowPos.x, rowPos.y + 0.45, rowPos.z);
+        mesh.position.set(rowPos.x, rowPos.y + 0.35, rowPos.z);
         tableCardsGroup.add(mesh);
 
         entry = {
@@ -690,7 +691,6 @@ window.init3DBoard = function (container) {
         cardMapByKey.set(key, entry);
       }
 
-      // Textur nur neu erstellen, wenn sich Inhalt oder Sichtbarkeit wirklich geändert hat
       const nextSig = `${Boolean(cardData.hidden)}|${cardData.artist || ""}|${cardData.year || ""}|${cardData.title || ""}|${cardData.colorIndex ?? 0}`;
       if (entry.signature !== nextSig) {
         if (entry.mat.map) entry.mat.map.dispose();
@@ -711,31 +711,9 @@ window.init3DBoard = function (container) {
         entry.targetScale = isActive ? 1.05 : 1.0;
       }
 
-        // Beim Verschieben kurz leicht anheben, damit die Karte sauber über den Tisch gleitet
-        const liftY = isActive
-          ? baseCardY + 0.16
-          : posChanged
-            ? baseCardY + 0.12
-            : rowPos.y;
-
-        entry.targetPos.set(rowPos.x, liftY, rowPos.z);
-        entry.targetRotX = 0;
-        entry.targetRotY = 0;
-        entry.targetScale = isActive ? 1.06 : 1.0;
-
-        if (posChanged && !isActive) {
-          setTimeout(() => {
-            if (!entry.isInspecting) {
-              entry.targetPos.y = baseCardY;
-            }
-          }, 180);
-        }
-      }
-
       orderedEntries.push(entry);
     }
 
-    // Nicht mehr vorhandene Karten entfernen
     for (const [key, entry] of cardMapByKey.entries()) {
       if (!nextKeys.has(key)) {
         tableCardsGroup.remove(entry.mesh);
@@ -785,7 +763,6 @@ window.init3DBoard = function (container) {
       entry.targetScale = 1.0;
     }, holdMs);
   };
-
 
   // 5. ANIMATION LOOP
   const clock = new THREE.Clock();
@@ -848,7 +825,7 @@ window.init3DBoard = function (container) {
 
     for (let i = 0; i < activeCardEntries.length; i++) {
       const entry = activeCardEntries[i];
-      const moveFactor = 1 - Math.exp(-delta * 9);
+      const moveFactor = 1 - Math.exp(-delta * 7);
       entry.mesh.position.lerp(entry.targetPos, moveFactor);
       entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, entry.targetRotX, moveFactor);
       entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, entry.targetRotY, moveFactor);
@@ -872,7 +849,8 @@ window.init3DBoard = function (container) {
     bloomPass.setSize(w, h);
   };
   window.addEventListener("resize", currentResizeHandler);
-container._boardInstance = {
+
+  container._boardInstance = {
     isConnected: () => container.isConnected && container.contains(renderer.domElement),
     resize: () => {
       if (currentResizeHandler) currentResizeHandler();
