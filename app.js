@@ -871,9 +871,10 @@ const threeBoard = document.querySelector("#three-board");
 if (threeBoard && typeof window.init3DBoard === "function") {
   window.init3DBoard(threeBoard);
 }
-  if (typeof window.setBoardCards === "function" && activePlayer) {
+ if (typeof window.setBoardCards === "function" && activePlayer) {
     const baseTimeline = [...(timelines[activePlayer.id] || [])];
     const cardsForBoard = baseTimeline.map((song, idx) => ({
+      id: song.id,
       artist: song.artist || "",
       title: song.title || "",
       year: song.year || "",
@@ -889,6 +890,7 @@ if (threeBoard && typeof window.init3DBoard === "function") {
         : cardsForBoard.length;
 
       cardsForBoard.splice(insertPos, 0, {
+        id: "active-hidden-card",
         artist: "",
         title: "",
         year: "",
@@ -920,6 +922,7 @@ if (threeBoard && typeof window.init3DBoard === "function") {
       window.revealBoardCard(
         revealedIndex,
         {
+          id: currentCard.song.id,
           artist: currentCard.song.artist || "",
           title: currentCard.song.title || "",
           year: currentCard.song.year || "",
