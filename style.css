@@ -2316,3 +2316,18 @@ input::placeholder {
 .arena-board::before {
   display: none !important;
 }
+
+/* Stapel in der Mitte ausblenden */
+.arena-deck,
+.arena-center-caption {
+  display: none;
+}
+
+/* Kartenreihen & einzelne Karten / Slots ausblenden */
+.arena-player-cards,
+.hitster-card,
+.arena-song-card,
+.arena-card-slot,
+.tablet-timeline-section {
+  display: none;
+}
