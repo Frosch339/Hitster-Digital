@@ -865,8 +865,7 @@ function createTimelineHtml(player, isActive) {
 </footer>
 </main>
 `;
-  // 3D-Spielwelt initialisieren
-c// 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
+  // 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
   const threeBoard = document.querySelector("#three-board");
 
   if (threeBoard && typeof window.init3DBoard === "function") {
@@ -874,8 +873,8 @@ c// 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
       window.init3DBoard(threeBoard);
     }
   }
-}
- if (typeof window.setBoardCards === "function" && activePlayer) {
+
+  if (typeof window.setBoardCards === "function" && activePlayer) {
     const baseTimeline = [...(timelines[activePlayer.id] || [])];
     const cardsForBoard = baseTimeline.map((song, idx) => ({
       id: song.id,
@@ -937,6 +936,30 @@ c// 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
       );
     }
   }
+
+  // QR-Codes für alle verdeckten Karten erzeugen
+  document.querySelectorAll(".hitster-card-qr").forEach(element => {
+    const url = element.dataset.qrUrl;
+
+    if (!url) return;
+
+    if (typeof QRCode === "undefined") {
+      console.error("QRCode-Bibliothek wurde nicht geladen!");
+      return;
+    }
+
+    element.innerHTML = "";
+
+    new QRCode(element, {
+      text: url,
+      width: 128,
+      height: 128,
+      colorDark: "#10131c",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  });
+}
 
 // QR-Codes für alle verdeckten Karten erzeugen
 document.querySelectorAll(".hitster-card-qr").forEach(element => {
