@@ -10,6 +10,11 @@ let currentResizeHandler = null;
 window.init3DBoard = function (container) {
   if (!container) return;
 
+  if (container._boardInstance && container._boardInstance.isConnected()) {
+    container._boardInstance.resize();
+    return;
+  }
+
   if (currentAnimFrameId !== null) {
     cancelAnimationFrame(currentAnimFrameId);
     currentAnimFrameId = null;
@@ -696,9 +701,15 @@ window.init3DBoard = function (container) {
 
       if (!entry.isInspecting) {
         const isActive = i === activeIndex;
-        const posChanged =
-          Math.abs(entry.targetPos.x - rowPos.x) > 0.01 ||
-          Math.abs(entry.targetPos.z - rowPos.z) > 0.01;
+        entry.targetPos.set(
+          rowPos.x,
+          isActive ? baseCardY + 0.14 : rowPos.y,
+          rowPos.z
+        );
+        entry.targetRotX = 0;
+        entry.targetRotY = 0;
+        entry.targetScale = isActive ? 1.05 : 1.0;
+      }
 
         // Beim Verschieben kurz leicht anheben, damit die Karte sauber über den Tisch gleitet
         const liftY = isActive
@@ -861,4 +872,10 @@ window.init3DBoard = function (container) {
     bloomPass.setSize(w, h);
   };
   window.addEventListener("resize", currentResizeHandler);
+container._boardInstance = {
+    isConnected: () => container.isConnected && container.contains(renderer.domElement),
+    resize: () => {
+      if (currentResizeHandler) currentResizeHandler();
+    }
+  };
 };
