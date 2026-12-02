@@ -265,7 +265,7 @@ window.init3DBoard = function (container) {
     "x-"
   );
 
- // 3. MITTEL-RING: PLATEAU + METALL-ERHÖHUNG + OBERER LEUCHTRING + EINGELASSENER BODENRING
+// 3. MITTEL-RING: GESCHLOSSENES PLATEAU + METALL-ERHÖHUNG + OBERER LEUCHTRING + EINGELASSENER BODENRING
   const centerRingGroup = new THREE.Group();
   centerRingGroup.scale.set(1.15, 1, 0.88);
   centerRingGroup.position.set(0, 0.015, 0);
@@ -273,18 +273,19 @@ window.init3DBoard = function (container) {
 
   const metalRingTex = createBrushedRingTexture();
 
-  // A) Kleines flaches Plateau in der Mitte (innen begrenzt durch die Metall-Erhöhung)
+  // A) Geschlossenes Plateau in der Mitte (saubere, flache Metallfläche mit geschlossener Oberseite)
   const centerPlateau = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.52, 1.55, 0.06, 80),
+    new THREE.CylinderGeometry(1.5, 1.54, 0.08, 80, 1, false),
     new THREE.MeshBasicMaterial({
       map: metalRingTex,
-      color: new THREE.Color("#7d93b5")
+      color: new THREE.Color("#8ea6c8"),
+      side: THREE.DoubleSide
     })
   );
-  centerPlateau.position.y = 0.032;
+  centerPlateau.position.y = 0.04;
   centerRingGroup.add(centerPlateau);
 
-  // B) Eingelassener äußerer Leuchtring im Boden (außen um die Metall-Erhöhung)
+  // B) Eingelassener äußerer Leuchtring im Boden (ruhig, ohne Pulsieren)
   const recessedGlowRing = new THREE.Mesh(
     new THREE.RingGeometry(1.82, 2.08, 80),
     new THREE.MeshBasicMaterial({
@@ -302,30 +303,30 @@ window.init3DBoard = function (container) {
 
   // C) Gebürstete Metall-Erhöhung rund um das Plateau
   const metalLipMesh = new THREE.Mesh(
-    new THREE.TorusGeometry(1.56, 0.095, 24, 96),
+    new THREE.TorusGeometry(1.55, 0.075, 24, 96),
     new THREE.MeshBasicMaterial({
       map: metalRingTex
     })
   );
   metalLipMesh.rotation.x = Math.PI / 2;
-  metalLipMesh.scale.set(1, 1, 2.4);
-  metalLipMesh.position.y = 0.055;
+  metalLipMesh.scale.set(1, 1, 1.6);
+  metalLipMesh.position.y = 0.085;
   centerRingGroup.add(metalLipMesh);
 
   // D) Kleiner leuchtender Ring oben auf der Metall-Erhöhung
   const topSmallGlowRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.49, 1.63, 80),
+    new THREE.RingGeometry(1.48, 1.62, 80),
     new THREE.MeshBasicMaterial({
       color: new THREE.Color("#7dd3fc").multiplyScalar(1.65),
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.9,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     })
   );
   topSmallGlowRing.rotation.x = -Math.PI / 2;
-  topSmallGlowRing.position.y = 0.168;
+  topSmallGlowRing.position.y = 0.162;
   centerRingGroup.add(topSmallGlowRing);
 
   // 4. EQUALIZER-SEGMENTE IN DER INNENWAND
@@ -490,7 +491,7 @@ window.init3DBoard = function (container) {
 
     const ringPulse = 1 + Math.sin(time * 2.2) * 0.02;
     recessedGlowRing.scale.set(ringPulse, ringPulse, 1);
-    topSmallGlowRing.material.opacity = 0.84 + Math.sin(time * 2.2) * 0.12;
+   
 
     let hasLiveAudio = false;
     if (analyser && freqData) {
