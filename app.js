@@ -866,6 +866,7 @@ function createTimelineHtml(player, isActive) {
 </main>
 `;
   // 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
+ // 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
   const threeBoard = document.querySelector("#three-board");
 
   if (threeBoard && typeof window.init3DBoard === "function") {
