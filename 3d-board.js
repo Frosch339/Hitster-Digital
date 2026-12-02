@@ -825,7 +825,7 @@ window.init3DBoard = function (container) {
 
     for (let i = 0; i < activeCardEntries.length; i++) {
       const entry = activeCardEntries[i];
-      const moveFactor = 1 - Math.exp(-delta * 7);
+      const moveFactor = 1 - Math.exp(-delta * 4.5);
       entry.mesh.position.lerp(entry.targetPos, moveFactor);
       entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, entry.targetRotX, moveFactor);
       entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, entry.targetRotY, moveFactor);
