@@ -823,6 +823,17 @@ window.init3DBoard = function (container) {
       col.spillMat.opacity = 0.1 + col.currentLevel * 0.28;
     }
 
+    if (activeCardEntries.length > 0 && Math.random() < 0.08) {
+      console.log(
+        "card[0] x:",
+        activeCardEntries[0].mesh.position.x.toFixed(2),
+        "-> target:",
+        activeCardEntries[0].targetPos.x.toFixed(2),
+        "count:",
+        activeCardEntries.length
+      );
+    }
+
     for (let i = 0; i < activeCardEntries.length; i++) {
       const entry = activeCardEntries[i];
       const moveFactor = 1 - Math.exp(-delta * 3.2);
