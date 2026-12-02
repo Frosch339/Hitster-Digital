@@ -265,13 +265,26 @@ window.init3DBoard = function (container) {
     "x-"
   );
 
-  // 3. MITTEL-RING: EINGELASSENER BODENRING + GEBÜRSTETE METALL-ERHÖHUNG + OBERER LEUCHTRING
+ // 3. MITTEL-RING: PLATEAU + METALL-ERHÖHUNG + OBERER LEUCHTRING + EINGELASSENER BODENRING
   const centerRingGroup = new THREE.Group();
   centerRingGroup.scale.set(1.15, 1, 0.88);
   centerRingGroup.position.set(0, 0.015, 0);
   boardGroup.add(centerRingGroup);
 
-  // A) Eingelassener äußerer Leuchtring im Boden
+  const metalRingTex = createBrushedRingTexture();
+
+  // A) Kleines flaches Plateau in der Mitte (innen begrenzt durch die Metall-Erhöhung)
+  const centerPlateau = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.52, 1.55, 0.06, 80),
+    new THREE.MeshBasicMaterial({
+      map: metalRingTex,
+      color: new THREE.Color("#7d93b5")
+    })
+  );
+  centerPlateau.position.y = 0.032;
+  centerRingGroup.add(centerPlateau);
+
+  // B) Eingelassener äußerer Leuchtring im Boden (außen um die Metall-Erhöhung)
   const recessedGlowRing = new THREE.Mesh(
     new THREE.RingGeometry(1.82, 2.08, 80),
     new THREE.MeshBasicMaterial({
@@ -287,8 +300,7 @@ window.init3DBoard = function (container) {
   recessedGlowRing.position.y = 0.012;
   centerRingGroup.add(recessedGlowRing);
 
-  // B) Gebürstete Metall-Erhöhung (flacher, klarer Metallring mit Glanzverlauf)
-  const metalRingTex = createBrushedRingTexture();
+  // C) Gebürstete Metall-Erhöhung rund um das Plateau
   const metalLipMesh = new THREE.Mesh(
     new THREE.TorusGeometry(1.56, 0.095, 24, 96),
     new THREE.MeshBasicMaterial({
@@ -300,7 +312,7 @@ window.init3DBoard = function (container) {
   metalLipMesh.position.y = 0.055;
   centerRingGroup.add(metalLipMesh);
 
-  // C) Kleiner leuchtender Ring oben auf der Metall-Erhöhung
+  // D) Kleiner leuchtender Ring oben auf der Metall-Erhöhung
   const topSmallGlowRing = new THREE.Mesh(
     new THREE.RingGeometry(1.49, 1.63, 80),
     new THREE.MeshBasicMaterial({
