@@ -201,11 +201,11 @@ window.init3DBoard = function (container) {
   const railThickness = 0.72;
   const railHeight = 0.62;
 
-  const outerWallMat = new THREE.MeshBasicMaterial({ color: "#3d4b63" });
+  const outerWallMat = new THREE.MeshBasicMaterial({ color: "#323f54" });
   const innerWallMat = new THREE.MeshBasicMaterial({ color: "#0a0f1a" });
-  const grooveTrimMat = new THREE.MeshBasicMaterial({ color: "#151f33" });
-  const topCapMat = new THREE.MeshBasicMaterial({ color: "#9eb6d9" });
-  const cornerCapMat = new THREE.MeshBasicMaterial({ color: "#b6cce8" });
+  const grooveTrimMat = new THREE.MeshBasicMaterial({ color: "#111929" });
+  const topCapMat = new THREE.MeshBasicMaterial({ color: "#4e6282" });
+  const cornerCapMat = new THREE.MeshBasicMaterial({ color: "#62799e" });
 
   function createHighWall(w, d, x, z, innerFaceAxis) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(w, railHeight, d), outerWallMat);
