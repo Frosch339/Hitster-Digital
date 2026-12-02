@@ -265,7 +265,7 @@ window.init3DBoard = function (container) {
     "x-"
   );
 
-// 3. MITTEL-RING: GESCHLOSSENES PLATEAU + METALL-ERHÖHUNG + OBERER LEUCHTRING + EINGELASSENER BODENRING
+// 3. MITTEL-RING: EINGELASSENER LICHTRING MIT METALL-KANTE IM BODEN + PLATEAU
   const centerRingGroup = new THREE.Group();
   centerRingGroup.scale.set(1.15, 1, 0.88);
   centerRingGroup.position.set(0, 0.015, 0);
@@ -273,9 +273,9 @@ window.init3DBoard = function (container) {
 
   const metalRingTex = createBrushedRingTexture();
 
-  // A) Geschlossenes Plateau in der Mitte (saubere, flache Metallfläche mit geschlossener Oberseite)
+  // A) Geschlossenes Plateau in der Mitte
   const centerPlateau = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.5, 1.54, 0.08, 80, 1, false),
+    new THREE.CylinderGeometry(1.48, 1.52, 0.08, 80, 1, false),
     new THREE.MeshBasicMaterial({
       map: metalRingTex,
       color: new THREE.Color("#8ea6c8"),
@@ -285,37 +285,21 @@ window.init3DBoard = function (container) {
   centerPlateau.position.y = 0.04;
   centerRingGroup.add(centerPlateau);
 
-  // B) Eingelassener äußerer Leuchtring im Boden (ruhig, ohne Pulsieren)
-  const recessedGlowRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.82, 2.08, 80),
-    new THREE.MeshBasicMaterial({
-      color: new THREE.Color("#38bdf8").multiplyScalar(1.35),
-      transparent: true,
-      opacity: 0.78,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    })
-  );
-  recessedGlowRing.rotation.x = -Math.PI / 2;
-  recessedGlowRing.position.y = 0.012;
-  centerRingGroup.add(recessedGlowRing);
-
-  // C) Gebürstete Metall-Erhöhung rund um das Plateau
+  // B) Gebürstete Metall-Erhöhung rund um das Plateau
   const metalLipMesh = new THREE.Mesh(
-    new THREE.TorusGeometry(1.55, 0.075, 24, 96),
+    new THREE.TorusGeometry(1.52, 0.07, 24, 96),
     new THREE.MeshBasicMaterial({
       map: metalRingTex
     })
   );
   metalLipMesh.rotation.x = Math.PI / 2;
-  metalLipMesh.scale.set(1, 1, 1.6);
-  metalLipMesh.position.y = 0.085;
+  metalLipMesh.scale.set(1, 1, 1.5);
+  metalLipMesh.position.y = 0.082;
   centerRingGroup.add(metalLipMesh);
 
-  // D) Kleiner leuchtender Ring oben auf der Metall-Erhöhung
+  // C) Kleiner leuchtender Ring oben auf der Metall-Erhöhung
   const topSmallGlowRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.48, 1.62, 80),
+    new THREE.RingGeometry(1.46, 1.58, 80),
     new THREE.MeshBasicMaterial({
       color: new THREE.Color("#7dd3fc").multiplyScalar(1.65),
       transparent: true,
@@ -326,8 +310,65 @@ window.init3DBoard = function (container) {
     })
   );
   topSmallGlowRing.rotation.x = -Math.PI / 2;
-  topSmallGlowRing.position.y = 0.162;
+  topSmallGlowRing.position.y = 0.156;
   centerRingGroup.add(topSmallGlowRing);
+
+  // D) Feine Metall-Einfassungskante (innen & außen) für den eingelassenen Boden-Lichtring
+  const innerGrooveRim = new THREE.Mesh(
+    new THREE.RingGeometry(1.78, 1.835, 96),
+    new THREE.MeshBasicMaterial({
+      map: metalRingTex,
+      color: new THREE.Color("#9fb6d6"),
+      side: THREE.DoubleSide
+    })
+  );
+  innerGrooveRim.rotation.x = -Math.PI / 2;
+  innerGrooveRim.position.y = 0.015;
+  centerRingGroup.add(innerGrooveRim);
+
+  const outerGrooveRim = new THREE.Mesh(
+    new THREE.RingGeometry(2.085, 2.15, 96),
+    new THREE.MeshBasicMaterial({
+      map: metalRingTex,
+      color: new THREE.Color("#88a0c2"),
+      side: THREE.DoubleSide
+    })
+  );
+  outerGrooveRim.rotation.x = -Math.PI / 2;
+  outerGrooveRim.position.y = 0.015;
+  centerRingGroup.add(outerGrooveRim);
+
+  // E) Eingelassener Leuchtring direkt im Bodenkanal (ruhig, ohne Pulsieren)
+  const recessedGlowRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.835, 2.085, 96),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color("#38bdf8").multiplyScalar(1.45),
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  recessedGlowRing.rotation.x = -Math.PI / 2;
+  recessedGlowRing.position.y = 0.014;
+  centerRingGroup.add(recessedGlowRing);
+
+  // F) Zarter äußerer Lichthof auf dem gebürsteten Metall
+  const outerGrooveSoftGlow = new THREE.Mesh(
+    new THREE.RingGeometry(2.14, 2.42, 96),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color("#38bdf8").multiplyScalar(0.8),
+      transparent: true,
+      opacity: 0.24,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  outerGrooveSoftGlow.rotation.x = -Math.PI / 2;
+  outerGrooveSoftGlow.position.y = 0.013;
+  centerRingGroup.add(outerGrooveSoftGlow);
 
   // 4. EQUALIZER-SEGMENTE IN DER INNENWAND
   const eqColumns = [];
