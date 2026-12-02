@@ -904,7 +904,17 @@ function createTimelineHtml(player, isActive) {
       activeCardIndex = insertPos;
     }
 
-    window.setBoardCards(cardsForBoard, activeCardIndex);
+    const boardSyncKey = JSON.stringify({
+      cards: cardsForBoard.map(c => `${c.id}|${c.hidden}|${c.artist}|${c.year}|${c.title}`),
+      activeCardIndex,
+      revealed: Boolean(currentCard?.revealed),
+      position: currentCard?.position ?? null
+    });
+
+    if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
+      threeBoard.dataset.lastBoardSyncKey = boardSyncKey;
+      window.setBoardCards(cardsForBoard, activeCardIndex);
+    }
 
     if (
       currentCard &&
