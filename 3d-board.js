@@ -623,7 +623,19 @@ window.init3DBoard = function (container) {
 
       col.spillMat.opacity = 0.1 + col.currentLevel * 0.28;
     }
+    
+    for (let i = 0; i < activeCardEntries.length; i++) {
+      const entry = activeCardEntries[i];
+      const moveFactor = 1 - Math.exp(-delta * 9);
+      entry.mesh.position.lerp(entry.targetPos, moveFactor);
+      entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, entry.targetRotX, moveFactor);
+      entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, entry.targetRotY, moveFactor);
 
+      const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, entry.targetScale, moveFactor);
+      entry.mesh.scale.set(nextScale, nextScale, nextScale);
+    }
+    
+    
     composer.render();
   }
   animate();
@@ -640,3 +652,183 @@ window.init3DBoard = function (container) {
   };
   window.addEventListener("resize", currentResizeHandler);
 };
+// 6. DYNAMISCHE 3D-KARTEN OHNE SLOTS (MIT FLUG- & AUFLÖSE-ANIMATION)
+  const tableCardsGroup = new THREE.Group();
+  boardGroup.add(tableCardsGroup);
+
+  const cardWidth = 1.24;
+  const cardHeight = 0.045;
+  const cardDepth = 1.24;
+  const cardGap = 0.24;
+  const cardRowZ = 3.65;
+  const baseCardY = 0.04;
+
+  const cardColors = ["#f3c7d7", "#c8d8f4", "#c8e7d0", "#f4dfaa", "#d9c9f1"];
+  const activeCardEntries = []; // { mesh, mat, state }
+
+  let revealTimer = null;
+
+  function createCardCanvasTexture(card = {}, forceRevealed = false) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext("2d");
+
+    const isHidden = Boolean(card.hidden) && !forceRevealed;
+    const colorHex = card.colorHex || cardColors[(card.colorIndex || 0) % cardColors.length];
+
+    if (isHidden) {
+      ctx.fillStyle = "#121722";
+      ctx.fillRect(0, 0, 512, 512);
+
+      const cx = 256;
+      const cy = 256;
+      const ringColors = ["#ff2e9f", "#18d2ff", "#39ff88", "#c05cff"];
+      ringColors.forEach((col, idx) => {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 78 + idx * 34, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(216, 216, 80, 80);
+      ctx.fillStyle = "#121722";
+      ctx.font = "bold 22px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("?", 256, 264);
+    } else {
+      const grad = ctx.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, colorHex);
+      grad.addColorStop(1, "#252f45");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      ctx.fillStyle = "#141b29";
+      ctx.textAlign = "center";
+
+      if (card.artist) {
+        ctx.font = "bold 30px Arial, sans-serif";
+        ctx.fillText(String(card.artist), 256, 98, 456);
+      }
+      if (card.year !== undefined && card.year !== null && card.year !== "") {
+        ctx.font = "bold 98px Arial, sans-serif";
+        ctx.fillText(String(card.year), 256, 286, 456);
+      }
+      if (card.title) {
+        ctx.font = "bold 26px Arial, sans-serif";
+        ctx.fillText(String(card.title), 256, 418, 456);
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
+    return tex;
+  }
+
+  function computeRowPosition(index, count) {
+    const safeCount = Math.max(count, 1);
+    const totalW = safeCount * cardWidth + (safeCount - 1) * cardGap;
+    const startX = -totalW / 2 + cardWidth / 2;
+    return {
+      x: startX + index * (cardWidth + cardGap),
+      y: baseCardY,
+      z: cardRowZ
+    };
+  }
+
+  function syncCardMeshes(cards = [], activeIndex = -1) {
+    if (revealTimer) {
+      clearTimeout(revealTimer);
+      revealTimer = null;
+    }
+
+    while (activeCardEntries.length > cards.length) {
+      const removed = activeCardEntries.pop();
+      tableCardsGroup.remove(removed.mesh);
+      if (removed.mat.map) removed.mat.map.dispose();
+      removed.mat.dispose();
+    }
+
+    while (activeCardEntries.length < cards.length) {
+      const mat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(cardWidth, cardHeight, cardDepth),
+        mat
+      );
+      const startPos = computeRowPosition(activeCardEntries.length, cards.length);
+      mesh.position.set(startPos.x, startPos.y + 1.2, startPos.z);
+      tableCardsGroup.add(mesh);
+
+      activeCardEntries.push({
+        mesh,
+        mat,
+        targetPos: new THREE.Vector3(startPos.x, startPos.y, startPos.z),
+        targetRotX: 0,
+        targetRotY: 0,
+        targetScale: 1,
+        isInspecting: false
+      });
+    }
+
+    for (let i = 0; i < cards.length; i++) {
+      const cardData = cards[i] || {};
+      const entry = activeCardEntries[i];
+      const rowPos = computeRowPosition(i, cards.length);
+
+      if (entry.mat.map) entry.mat.map.dispose();
+      entry.mat.map = createCardCanvasTexture(cardData, false);
+      entry.mat.needsUpdate = true;
+
+      if (!entry.isInspecting) {
+        const isActive = i === activeIndex;
+        entry.targetPos.set(
+          rowPos.x,
+          isActive ? baseCardY + 0.14 : rowPos.y,
+          rowPos.z
+        );
+        entry.targetRotX = 0;
+        entry.targetRotY = 0;
+        entry.targetScale = isActive ? 1.06 : 1.0;
+      }
+    }
+  }
+
+  // Vom Handy aufgerufen: setzt die Kartenreihe & bewegt eingeordnete Karten sanft an ihre Zielposition
+  window.setBoardCards = function (cards = [], activeIndex = -1) {
+    syncCardMeshes(cards, activeIndex);
+  };
+
+  // Vom Handy aufgerufen bei "Auflösen": Karte fliegt in die Mitte/hoch zur Lesbarkeit und dann zurück
+  window.revealBoardCard = function (cardIndex, updatedCardData = null, holdMs = 2200) {
+    const entry = activeCardEntries[cardIndex];
+    if (!entry) return;
+
+    if (revealTimer) {
+      clearTimeout(revealTimer);
+      revealTimer = null;
+    }
+
+    if (updatedCardData) {
+      if (entry.mat.map) entry.mat.map.dispose();
+      entry.mat.map = createCardCanvasTexture(updatedCardData, true);
+      entry.mat.needsUpdate = true;
+    }
+
+    const returnPos = entry.targetPos.clone();
+    entry.isInspecting = true;
+    entry.targetPos.set(0, 2.25, 4.35);
+    entry.targetRotX = -0.52;
+    entry.targetRotY = 0;
+    entry.targetScale = 1.65;
+
+    revealTimer = setTimeout(() => {
+      entry.isInspecting = false;
+      entry.targetPos.copy(returnPos);
+      entry.targetRotX = 0;
+      entry.targetRotY = 0;
+      entry.targetScale = 1.0;
+    }, holdMs);
+  };
