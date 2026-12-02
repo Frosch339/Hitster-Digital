@@ -837,6 +837,8 @@ function createTimelineHtml(player, isActive) {
       </div>
     `;
   }
+  const existingThreeBoard = document.querySelector("#three-board");
+
   app.innerHTML = `
     <main class="arena-screen">
       <header class="arena-header">
@@ -849,7 +851,7 @@ function createTimelineHtml(player, isActive) {
         </div>
       </header>
 
-          <div class="arena-board">
+      <div class="arena-board">
         <div id="three-board" class="three-board"></div>
 
         ${playerHtml}
@@ -860,11 +862,15 @@ function createTimelineHtml(player, isActive) {
       </div>
 
       <footer class="arena-footer">
-  <span>Am Zug: <strong>${escapeHtml(activePlayer.name || "")}</strong></span>
-  <span>${players.length} Spieler</span>
-</footer>
-</main>
-`;
+        <span>Am Zug: <strong>${escapeHtml(activePlayer.name || "")}</strong></span>
+        <span>${players.length} Spieler</span>
+      </footer>
+    </main>
+  `;
+
+  if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
+    document.querySelector("#three-board").replaceWith(existingThreeBoard);
+  }
   // 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
  // 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
  const threeBoard = document.querySelector("#three-board");
