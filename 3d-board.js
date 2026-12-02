@@ -552,94 +552,7 @@ window.init3DBoard = function (container) {
       }
     } catch (_) {}
   };
-
-  // 5. ANIMATION LOOP
-  const clock = new THREE.Clock();
-
-  function animate() {
-    currentAnimFrameId = requestAnimationFrame(animate);
-    const delta = Math.min(clock.getDelta(), 0.05);
-    const time = clock.getElapsedTime();
-
-    recessedGlowRing.scale.set(1, 1, 1);
-
-    let hasLiveAudio = false;
-    if (analyser && freqData) {
-      analyser.getByteFrequencyData(freqData);
-      hasLiveAudio = true;
-    }
-    const hasExternal =
-      externalAudioLevels && performance.now() - lastExternalUpdate < 1500;
-
-    for (let i = 0; i < eqColumns.length; i++) {
-      const col = eqColumns[i];
-      let targetLevel = 0.5;
-
-      if (hasLiveAudio) {
-        const binIdx = Math.min(
-          Math.floor((i / eqColumns.length) * freqData.length * 0.75),
-          freqData.length - 1
-        );
-        targetLevel = Math.max(0.25, freqData[binIdx] / 255);
-      } else if (hasExternal) {
-        const idx = Math.floor((i / eqColumns.length) * externalAudioLevels.length);
-        targetLevel = THREE.MathUtils.clamp(
-          Number(externalAudioLevels[idx]) || 0.25,
-          0.25,
-          1
-        );
-      } else {
-        const beat = 0.5 + 0.5 * Math.sin(time * col.speed + col.phase);
-        const pulseMod = 0.5 + 0.5 * Math.sin(time * 1.4 + i * 0.25);
-        targetLevel = THREE.MathUtils.clamp(0.25 + beat * (0.45 + 0.3 * pulseMod), 0.25, 1);
-      }
-
-      col.currentLevel = THREE.MathUtils.lerp(col.currentLevel, targetLevel, delta * 14);
-      const activeCount = Math.max(
-        2,
-        Math.round(col.currentLevel * segmentsPerColumn)
-      );
-
-      for (let s = 0; s < col.cells.length; s++) {
-        const cellMat = col.cells[s].material;
-        if (s < activeCount) {
-          cellMat.color.copy(col.activeColorBoosted);
-        } else {
-          cellMat.color.copy(offColor);
-        }
-      }
-
-      col.spillMat.opacity = 0.1 + col.currentLevel * 0.28;
-    }
-
-    for (let i = 0; i < activeCardEntries.length; i++) {
-      const entry = activeCardEntries[i];
-      const moveFactor = 1 - Math.exp(-delta * 9);
-      entry.mesh.position.lerp(entry.targetPos, moveFactor);
-      entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, entry.targetRotX, moveFactor);
-      entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, entry.targetRotY, moveFactor);
-
-      const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, entry.targetScale, moveFactor);
-      entry.mesh.scale.set(nextScale, nextScale, nextScale);
-    }
-
-    composer.render();
-  }
-  animate();
-
-  currentResizeHandler = function () {
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    if (!w || !h) return;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-    composer.setSize(w, h);
-    bloomPass.setSize(w, h);
-  };
-  window.addEventListener("resize", currentResizeHandler);
-};
-// 6. DYNAMISCHE 3D-KARTEN OHNE SLOTS (FLÜSSIGES UMSORTIEREN PER KEY)
+  // 6. DYNAMISCHE 3D-KARTEN OHNE SLOTS (FLÜSSIGES UMSORTIEREN PER KEY)
   const tableCardsGroup = new THREE.Group();
   boardGroup.add(tableCardsGroup);
 
@@ -861,3 +774,91 @@ window.init3DBoard = function (container) {
       entry.targetScale = 1.0;
     }, holdMs);
   };
+
+
+  // 5. ANIMATION LOOP
+  const clock = new THREE.Clock();
+
+  function animate() {
+    currentAnimFrameId = requestAnimationFrame(animate);
+    const delta = Math.min(clock.getDelta(), 0.05);
+    const time = clock.getElapsedTime();
+
+    recessedGlowRing.scale.set(1, 1, 1);
+
+    let hasLiveAudio = false;
+    if (analyser && freqData) {
+      analyser.getByteFrequencyData(freqData);
+      hasLiveAudio = true;
+    }
+    const hasExternal =
+      externalAudioLevels && performance.now() - lastExternalUpdate < 1500;
+
+    for (let i = 0; i < eqColumns.length; i++) {
+      const col = eqColumns[i];
+      let targetLevel = 0.5;
+
+      if (hasLiveAudio) {
+        const binIdx = Math.min(
+          Math.floor((i / eqColumns.length) * freqData.length * 0.75),
+          freqData.length - 1
+        );
+        targetLevel = Math.max(0.25, freqData[binIdx] / 255);
+      } else if (hasExternal) {
+        const idx = Math.floor((i / eqColumns.length) * externalAudioLevels.length);
+        targetLevel = THREE.MathUtils.clamp(
+          Number(externalAudioLevels[idx]) || 0.25,
+          0.25,
+          1
+        );
+      } else {
+        const beat = 0.5 + 0.5 * Math.sin(time * col.speed + col.phase);
+        const pulseMod = 0.5 + 0.5 * Math.sin(time * 1.4 + i * 0.25);
+        targetLevel = THREE.MathUtils.clamp(0.25 + beat * (0.45 + 0.3 * pulseMod), 0.25, 1);
+      }
+
+      col.currentLevel = THREE.MathUtils.lerp(col.currentLevel, targetLevel, delta * 14);
+      const activeCount = Math.max(
+        2,
+        Math.round(col.currentLevel * segmentsPerColumn)
+      );
+
+      for (let s = 0; s < col.cells.length; s++) {
+        const cellMat = col.cells[s].material;
+        if (s < activeCount) {
+          cellMat.color.copy(col.activeColorBoosted);
+        } else {
+          cellMat.color.copy(offColor);
+        }
+      }
+
+      col.spillMat.opacity = 0.1 + col.currentLevel * 0.28;
+    }
+
+    for (let i = 0; i < activeCardEntries.length; i++) {
+      const entry = activeCardEntries[i];
+      const moveFactor = 1 - Math.exp(-delta * 9);
+      entry.mesh.position.lerp(entry.targetPos, moveFactor);
+      entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, entry.targetRotX, moveFactor);
+      entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, entry.targetRotY, moveFactor);
+
+      const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, entry.targetScale, moveFactor);
+      entry.mesh.scale.set(nextScale, nextScale, nextScale);
+    }
+
+    composer.render();
+  }
+  animate();
+
+  currentResizeHandler = function () {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    composer.setSize(w, h);
+    bloomPass.setSize(w, h);
+  };
+  window.addEventListener("resize", currentResizeHandler);
+};
