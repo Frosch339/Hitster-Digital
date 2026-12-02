@@ -197,21 +197,32 @@ window.init3DBoard = function (container) {
   boardSurface.position.y = 0.01;
   boardGroup.add(boardSurface);
 
-  // 2. HÖHERER METALL-RAND MIT INNENWAND
+  // 2. GESCHLOSSENER METALL-RAND (4 WÄNDE + ECKSTÜCKE + ZIERLEISTE)
   const railThickness = 0.72;
   const railHeight = 0.62;
 
   const outerWallMat = new THREE.MeshBasicMaterial({ color: "#3d4b63" });
   const innerWallMat = new THREE.MeshBasicMaterial({ color: "#0a0f1a" });
-  const topCapMat = new THREE.MeshBasicMaterial({ color: "#8da4c7" });
+  const grooveTrimMat = new THREE.MeshBasicMaterial({ color: "#151f33" });
+  const topCapMat = new THREE.MeshBasicMaterial({ color: "#9eb6d9" });
+  const cornerCapMat = new THREE.MeshBasicMaterial({ color: "#b6cce8" });
 
   function createHighWall(w, d, x, z, innerFaceAxis) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(w, railHeight, d), outerWallMat);
     wall.position.set(x, railHeight / 2, z);
     boardGroup.add(wall);
 
+    // Dunkle Ziernut knapp unter der Oberkante
+    const groove = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.015, 0.025, d + 0.015),
+      grooveTrimMat
+    );
+    groove.position.set(x, railHeight - 0.035, z);
+    boardGroup.add(groove);
+
+    // Helle gebürstete Deckkappe oben
     const cap = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.02, 0.03, d + 0.02),
+      new THREE.BoxGeometry(w + 0.025, 0.03, d + 0.025),
       topCapMat
     );
     cap.position.set(x, railHeight + 0.015, z);
@@ -223,6 +234,14 @@ window.init3DBoard = function (container) {
         innerWallMat
       );
       innerPanel.position.set(x, railHeight / 2, z + d / 2 + 0.002);
+      boardGroup.add(innerPanel);
+    } else if (innerFaceAxis === "z-") {
+      const innerPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(w - 0.08, railHeight - 0.06),
+        innerWallMat
+      );
+      innerPanel.rotation.y = Math.PI;
+      innerPanel.position.set(x, railHeight / 2, z - d / 2 - 0.002);
       boardGroup.add(innerPanel);
     } else if (innerFaceAxis === "x+") {
       const innerPanel = new THREE.Mesh(
@@ -243,6 +262,7 @@ window.init3DBoard = function (container) {
     }
   }
 
+  // Hintere und vordere Wand (über volle Breite inkl. Seitenteile)
   createHighWall(
     boardWidth + railThickness * 2,
     railThickness,
@@ -250,6 +270,15 @@ window.init3DBoard = function (container) {
     -boardDepth / 2 - railThickness / 2,
     "z+"
   );
+  createHighWall(
+    boardWidth + railThickness * 2,
+    railThickness,
+    0,
+    boardDepth / 2 + railThickness / 2,
+    "z-"
+  );
+
+  // Linke und rechte Seitenwand
   createHighWall(
     railThickness,
     boardDepth,
@@ -265,6 +294,32 @@ window.init3DBoard = function (container) {
     "x-"
   );
 
+  // Saubere Metall-Eckblöcke an allen 4 Ecken
+  const cornerSize = railThickness + 0.04;
+  const cornerX = boardWidth / 2 + railThickness / 2;
+  const cornerZ = boardDepth / 2 + railThickness / 2;
+  const cornerCoords = [
+    [-cornerX, -cornerZ],
+    [cornerX, -cornerZ],
+    [-cornerX, cornerZ],
+    [cornerX, cornerZ]
+  ];
+
+  for (const [cx, cz] of cornerCoords) {
+    const cornerBlock = new THREE.Mesh(
+      new THREE.BoxGeometry(cornerSize, railHeight + 0.035, cornerSize),
+      outerWallMat
+    );
+    cornerBlock.position.set(cx, (railHeight + 0.035) / 2, cz);
+    boardGroup.add(cornerBlock);
+
+    const cornerTop = new THREE.Mesh(
+      new THREE.BoxGeometry(cornerSize + 0.02, 0.035, cornerSize + 0.02),
+      cornerCapMat
+    );
+    cornerTop.position.set(cx, railHeight + 0.045, cz);
+    boardGroup.add(cornerTop);
+  }
 // 3. MITTEL-RING: RÄUMLICHE METALLKANTE + SCHARFER LICHTRING + PLATEAU
   const centerRingGroup = new THREE.Group();
   centerRingGroup.scale.set(1.15, 1, 0.88);
