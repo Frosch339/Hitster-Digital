@@ -29,9 +29,9 @@ window.init3DBoard = function (container) {
   scene.background = fogColor.clone();
   scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.018);
 
-  const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 160);
-  camera.position.set(0, 14.5, 11.5);
-  camera.lookAt(0, 0, 0);
+  const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 160);
+  camera.position.set(0, 6.2, 11.8);
+  camera.lookAt(0, 0.25, -0.8);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
