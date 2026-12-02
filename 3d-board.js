@@ -74,6 +74,43 @@ window.init3DBoard = function (container) {
     return tex;
   }
 
+  function createBrushedRingTexture() {
+    const size = 1024;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0.0, "#3b4963");
+    grad.addColorStop(0.25, "#7e96ba");
+    grad.addColorStop(0.5, "#b8cce8");
+    grad.addColorStop(0.75, "#596c8c");
+    grad.addColorStop(1.0, "#2d384d");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    for (let i = 0; i < 2400; i++) {
+      const y = Math.random() * size;
+      const x = Math.random() * size;
+      const len = 40 + Math.random() * 220;
+      const bright = Math.random() > 0.45;
+      ctx.strokeStyle = bright
+        ? `rgba(245, 250, 255, ${0.04 + Math.random() * 0.08})`
+        : `rgba(10, 15, 26, ${0.05 + Math.random() * 0.09})`;
+      ctx.lineWidth = 0.8 + Math.random() * 1.0;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(Math.min(x + len, size), y);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
+    return tex;
+  }
+
   // 1. GEBÜRSTETES METALL FÜR DAS SPIELFELD
   function createBrushedMetalTexture() {
     const size = 2048;
@@ -228,7 +265,7 @@ window.init3DBoard = function (container) {
     "x-"
   );
 
- // 3. MITTEL-RING: EINGELASSENER BODENRING + GEBÜRSTETE METALL-ERHÖHUNG + OBERER LEUCHTRING
+  // 3. MITTEL-RING: EINGELASSENER BODENRING + GEBÜRSTETE METALL-ERHÖHUNG + OBERER LEUCHTRING
   const centerRingGroup = new THREE.Group();
   centerRingGroup.scale.set(1.15, 1, 0.88);
   centerRingGroup.position.set(0, 0.015, 0);
