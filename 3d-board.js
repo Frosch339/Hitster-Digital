@@ -489,8 +489,7 @@ window.init3DBoard = function (container) {
     const delta = Math.min(clock.getDelta(), 0.05);
     const time = clock.getElapsedTime();
 
-    const ringPulse = 1 + Math.sin(time * 2.2) * 0.02;
-    recessedGlowRing.scale.set(ringPulse, ringPulse, 1);
+   recessedGlowRing.scale.set(1, 1, 1);
    
 
     let hasLiveAudio = false;
