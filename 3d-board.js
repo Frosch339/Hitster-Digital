@@ -645,10 +645,11 @@ window.init3DBoard = function (container) {
     };
   }
 
-  function getCardKey(card, fallbackIdx) {
+ function getCardKey(card, fallbackIdx) {
     if (card?.hidden) return "active-hidden-card";
-    if (card?.id !== undefined && card?.id !== null) return `song-${card.id}`;
-    return `card-${fallbackIdx}-${card?.title || ""}-${card?.year || ""}`;
+    if (card?.id !== undefined && card?.id !== null) return `song-${String(card.id)}`;
+    if (card?.title || card?.year) return `song-${String(card?.title || "")}-${String(card?.year || "")}`;
+    return `card-${fallbackIdx}`;
   }
 
   function syncCardMeshes(cards = [], activeIndex = -1) {
@@ -826,7 +827,9 @@ window.init3DBoard = function (container) {
     for (let i = 0; i < activeCardEntries.length; i++) {
       const entry = activeCardEntries[i];
       const moveFactor = 1 - Math.exp(-delta * 3.2);
-      entry.mesh.position.lerp(entry.targetPos, moveFactor);
+      entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, entry.targetPos.x, moveFactor);
+      entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, entry.targetPos.y, moveFactor);
+      entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, entry.targetPos.z, moveFactor);
       entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, entry.targetRotX, moveFactor);
       entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, entry.targetRotY, moveFactor);
 
