@@ -809,16 +809,16 @@ let currentSides = 4;
     polygonTableGroup.add(surfaceMesh);
 
     // Boden unterhalb des Polygons an dieselbe N-Eck-Form anpassen
-    const floorRadius = radius + railThickness + 1.8;
+    const floorRadius = radius + railThickness + 0.9;
     const floorGeo = new THREE.CircleGeometry(floorRadius, sides);
     floorGeo.rotateX(-Math.PI / 2);
     floorGeo.rotateY(Math.PI / sides);
 
     const floorMat = new THREE.MeshBasicMaterial({
-      color: "#09101f"
+      color: "#111a2e"
     });
     const polygonFloorMesh = new THREE.Mesh(floorGeo, floorMat);
-    polygonFloorMesh.position.y = -0.08;
+    polygonFloorMesh.position.y = -0.02;
     polygonTableGroup.add(polygonFloorMesh);
 
     const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
@@ -911,10 +911,12 @@ let currentSides = 4;
     const apothem = count > 4 ? radius * Math.cos(Math.PI / count) : 6.2;
 
     const sideIndex = idx % Math.max(count, 4);
+
+    // Im Uhrzeigersinn: mit steigendem idx wird der Winkel subtrahiert
     const flatSideAngle =
       count > 4
-        ? (sideIndex * Math.PI * 2) / count + Math.PI / count
-        : Math.PI / 2 + (idx * Math.PI * 2) / count;
+        ? Math.PI / count - (sideIndex * Math.PI * 2) / count
+        : Math.PI / 2 - (idx * Math.PI * 2) / count;
 
     const outX = Math.sin(flatSideAngle);
     const outZ = Math.cos(flatSideAngle);
