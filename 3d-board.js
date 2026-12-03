@@ -195,8 +195,8 @@ window.init3DBoard = function (container) {
   const polygonTableGroup = new THREE.Group();
   boardGroup.add(polygonTableGroup);
 
-  const boardWidth = 19;
-  const boardDepth = 19;
+  const boardWidth = 19.02;
+  const boardDepth = 19.02;
 
   const boardSurface = new THREE.Mesh(
     new THREE.PlaneGeometry(boardWidth, boardDepth),
@@ -528,16 +528,18 @@ window.init3DBoard = function (container) {
 
  function buildRectEqualizers() {
     eqColumns.length = 0;
-    const halfSpan = boardWidth / 2 - 0.55;
+    const eqCount = 27;
+    const step = 0.67; // 0.52 Segmentbreite + 0.15 Luftspalt
+    const halfSpan = ((eqCount - 1) * step) / 2; // 8.71
 
     // Rückwand (-Z)
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, -halfSpan, -boardDepth / 2, halfSpan, -boardDepth / 2, 34, 0, 1, 0);
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, -halfSpan, -boardDepth / 2, halfSpan, -boardDepth / 2, eqCount, 0, 1, 0);
     // Linke Wand (-X)
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, -boardWidth / 2, -halfSpan, -boardWidth / 2, halfSpan, 34, 1, 0, 2);
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, -boardWidth / 2, -halfSpan, -boardWidth / 2, halfSpan, eqCount, 1, 0, 2);
     // Rechte Wand (+X)
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, boardWidth / 2, -halfSpan, boardWidth / 2, halfSpan, 34, -1, 0, 5);
-    // Vorderwand (+Z) – falls es komplett einmal rundherum gehen soll
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, -halfSpan, boardDepth / 2, halfSpan, boardDepth / 2, 34, 0, -1, 7);
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, boardWidth / 2, -halfSpan, boardWidth / 2, halfSpan, eqCount, -1, 0, 5);
+    // Vorderwand (+Z)
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, -halfSpan, boardDepth / 2, halfSpan, boardDepth / 2, eqCount, 0, -1, 7);
   }
 
   buildRectEqualizers();
