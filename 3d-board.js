@@ -808,6 +808,19 @@ let currentSides = 4;
     surfaceMesh.position.y = 0.011;
     polygonTableGroup.add(surfaceMesh);
 
+    // Boden unterhalb des Polygons an dieselbe N-Eck-Form anpassen
+    const floorRadius = radius + railThickness + 1.8;
+    const floorGeo = new THREE.CircleGeometry(floorRadius, sides);
+    floorGeo.rotateX(-Math.PI / 2);
+    floorGeo.rotateY(Math.PI / sides);
+
+    const floorMat = new THREE.MeshBasicMaterial({
+      color: "#09101f"
+    });
+    const polygonFloorMesh = new THREE.Mesh(floorGeo, floorMat);
+    polygonFloorMesh.position.y = -0.08;
+    polygonTableGroup.add(polygonFloorMesh);
+
     const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
     const apothem = radius * Math.cos(Math.PI / sides);
 
@@ -883,38 +896,37 @@ let currentSides = 4;
     rectTableGroup.visible = false;
     polygonTableGroup.visible = true;
 
-    if (currentSides !== desiredSides) {
-      currentSides = desiredSides;
-      buildPolygonTable(desiredSides);
-    }
-  }
-
     window.setBoardTurnState = function ({ playerCount = 1, activePlayerIndex = 0 } = {}) {
     const count = Math.max(1, Number(playerCount) || 1);
     const idx = (((Number(activePlayerIndex) || 0) % count) + count) % count;
 
     applyTableShape(count);
 
-    const seatAngle = Math.PI / 2 + (idx * Math.PI * 2) / count;
-    const orbitRadius = count > 4 ? Math.max(14.5, 12.2 + count * 0.7) : 13.8;
-    const camHeight = count > 4 ? Math.min(14.0, 9.6 + (count - 4) * 0.65) : 9.2;
+    const radius = count > 4 ? Math.max(9.6, 7.2 + count * 0.65) : 7.5;
+    const apothem = count > 4 ? radius * Math.cos(Math.PI / count) : 6.2;
 
-    const angleDiff = Math.atan2(
-      Math.sin(seatAngle - Math.PI / 2),
-      Math.cos(seatAngle - Math.PI / 2)
-    );
-    const effectiveAngle = Math.PI / 2 + angleDiff * 0.55;
+    const sideIndex = idx % Math.max(count, 4);
+    const flatSideAngle =
+      count > 4
+        ? (sideIndex * Math.PI * 2) / count + Math.PI / count
+        : Math.PI / 2 + (idx * Math.PI * 2) / count;
+
+    const outX = Math.sin(flatSideAngle);
+    const outZ = Math.cos(flatSideAngle);
+
+    const camDistance = count > 4 ? apothem + 6.4 : 13.8;
+    const camHeight = count > 4 ? Math.min(13.5, 9.2 + (count - 4) * 0.55) : 9.2;
 
     cameraTargetPos.set(
-      Math.cos(effectiveAngle) * orbitRadius * 0.65,
+      outX * camDistance,
       camHeight,
-      Math.sin(effectiveAngle) * orbitRadius
+      outZ * camDistance
     );
 
     cameraLookTarget.set(
-      Math.cos(effectiveAngle) * 1.1,
+      -outX * 0.8,
       0.0,
-      0.6
+      -outZ * 0.8
     );
   };
   
