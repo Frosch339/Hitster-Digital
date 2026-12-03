@@ -855,11 +855,11 @@ let currentSides = 4;
       floorGeo.computeVertexNormals();
 
       const floorMat = new THREE.MeshBasicMaterial({
-        color: "#111a2e",
+        color: "#ff0000",
         side: THREE.DoubleSide
       });
       const polygonFloorMesh = new THREE.Mesh(floorGeo, floorMat);
-      polygonFloorMesh.position.y = -0.02;
+      polygonFloorMesh.position.y = -0.08;
       polygonTableGroup.add(polygonFloorMesh);
       }
 
