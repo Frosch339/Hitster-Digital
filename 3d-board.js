@@ -195,8 +195,8 @@ window.init3DBoard = function (container) {
   const polygonTableGroup = new THREE.Group();
   boardGroup.add(polygonTableGroup);
 
-  const boardWidth = 18.70;
-  const boardDepth = 18.70;
+  const boardWidth = 18.76;
+  const boardDepth = 18.76;
 
   const boardSurface = new THREE.Mesh(
     new THREE.PlaneGeometry(boardWidth, boardDepth),
