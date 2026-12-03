@@ -939,11 +939,20 @@ let currentSides = 4;
 
     const sideIndex = idx % Math.max(count, 4);
 
-    // <= 4 Spieler: Start bei 0 (+Z), dann im Uhrzeigersinn
+    // <= 4 Spieler: Start bei 0 (+Z), dann gleichmäßig auf count verteilt im Uhrzeigersinn
     // >= 5 Spieler: Mitte der flachen Wandseite, im Uhrzeigersinn weitergeschaltet
-    const baseAngle = count > 4 ? Math.PI / count : 0;
-    const stepAngle = (Math.PI * 2) / (count > 4 ? count : Math.max(count, 4));
-    const desiredAngle = baseAngle - (count > 4 ? sideIndex : idx) * stepAngle;
+   let desiredAngle;
+    if (count > 4) {
+      const baseAngle = Math.PI / count;
+      const stepAngle = (Math.PI * 2) / count;
+      desiredAngle = baseAngle - sideIndex * stepAngle;
+    } else if (count === 2) {
+      // 2 Spieler gegenüber: 0° und 180°
+      desiredAngle = idx === 0 ? 0 : -Math.PI;
+    } else {
+      // 1, 3 oder 4 Spieler auf dem 4er-Tisch: 90°-Schritte im Uhrzeigersinn (3 Spieler = 3 von 4 Seiten)
+      desiredAngle = -(idx * (Math.PI / 2));
+    }
 
     if (!cameraAngleInitialized) {
       currentCameraAngle = desiredAngle;
