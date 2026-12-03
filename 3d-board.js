@@ -526,12 +526,18 @@ window.init3DBoard = function (container) {
     }
   }
 
-  function buildRectEqualizers() {
+ function buildRectEqualizers() {
     eqColumns.length = 0;
-    const halfSpan = boardWidth / 2 - 1.5;
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, -halfSpan, -boardDepth / 2, halfSpan, -boardDepth / 2, 26, 0, 1, 0);
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, -boardWidth / 2, -halfSpan, -boardWidth / 2, halfSpan, 26, 1, 0, 2);
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, boardWidth / 2, -halfSpan, boardWidth / 2, halfSpan, 26, -1, 0, 5);
+    const halfSpan = boardWidth / 2 - 0.55;
+
+    // Rückwand (-Z)
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, -halfSpan, -boardDepth / 2, halfSpan, -boardDepth / 2, 34, 0, 1, 0);
+    // Linke Wand (-X)
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, -boardWidth / 2, -halfSpan, -boardWidth / 2, halfSpan, 34, 1, 0, 2);
+    // Rechte Wand (+X)
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, boardWidth / 2, -halfSpan, boardWidth / 2, halfSpan, 34, -1, 0, 5);
+    // Vorderwand (+Z) – falls es komplett einmal rundherum gehen soll
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, -halfSpan, boardDepth / 2, halfSpan, boardDepth / 2, 34, 0, -1, 7);
   }
 
   buildRectEqualizers();
