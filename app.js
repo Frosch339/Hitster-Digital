@@ -956,6 +956,12 @@ function createTimelineHtml(player, isActive) {
       );
     }
   }
+  if (typeof window.setBoardTurnState === "function") {
+    window.setBoardTurnState({
+      playerCount: players.length,
+      activePlayerIndex: playerIndex
+    });
+  }
 
   // QR-Codes für alle verdeckten Karten erzeugen
   document.querySelectorAll(".hitster-card-qr").forEach(element => {
