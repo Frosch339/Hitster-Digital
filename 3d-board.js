@@ -823,27 +823,36 @@ let currentSides = 4;
     const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
     const apothem = radius * Math.cos(Math.PI / sides);
 
-    // Boden nur ab 5 Seiten/Spielern aufbauen
+    // Boden nur ab 5 Seiten/Spielern aufbauen – direkt im (x, z)-Raum wie die Wände
     if (sides >= 5) {
-      const outerApothem = apothem + railThickness + 0.45;
+      const outerApothem = apothem + railThickness;
       const floorVertexRadius = outerApothem / Math.cos(Math.PI / sides);
 
-      const floorShape = new THREE.Shape();
-      for (let i = 0; i < sides; i++) {
-        const vertexAngle = (i * Math.PI * 2) / sides;
-        const vx = Math.sin(vertexAngle) * floorVertexRadius;
-        // Nach rotateX(-Math.PI / 2) wird +y zu -z -> -cos hält +z exakt deckungsgleich zu den Wänden
-        const vy = -Math.cos(vertexAngle) * floorVertexRadius;
-        if (i === 0) {
-          floorShape.moveTo(vx, vy);
-        } else {
-          floorShape.lineTo(vx, vy);
-        }
-      }
-      floorShape.closePath();
+      const positions = [];
+      const indices = [];
 
-      const floorGeo = new THREE.ShapeGeometry(floorShape);
-      floorGeo.rotateX(-Math.PI / 2);
+      // Mittelpunkt (0, 0, 0) als Index 0
+      positions.push(0, 0, 0);
+
+      for (let i = 0; i < sides; i++) {
+        const cornerAngle = (i * Math.PI * 2) / sides;
+        const x = Math.sin(cornerAngle) * floorVertexRadius;
+        const z = Math.cos(cornerAngle) * floorVertexRadius;
+        positions.push(x, 0, z);
+      }
+
+      for (let i = 0; i < sides; i++) {
+        const a = 0;
+        const b = 1 + i;
+        const c = 1 + ((i + 1) % sides);
+        // Nach oben (+Y) zeigende Normale
+        indices.push(a, c, b);
+      }
+
+      const floorGeo = new THREE.BufferGeometry();
+      floorGeo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      floorGeo.setIndex(indices);
+      floorGeo.computeVertexNormals();
 
       const floorMat = new THREE.MeshBasicMaterial({
         color: "#111a2e",
@@ -852,7 +861,7 @@ let currentSides = 4;
       const polygonFloorMesh = new THREE.Mesh(floorGeo, floorMat);
       polygonFloorMesh.position.y = -0.02;
       polygonTableGroup.add(polygonFloorMesh);
-    }
+      }
 
     for (let s = 0; s < sides; s++) {
       const theta = (s * Math.PI * 2) / sides + Math.PI / sides;
