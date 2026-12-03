@@ -809,10 +809,35 @@ let currentSides = 4;
     clearPolygonGroup();
 
     const radius = Math.max(9.6, 7.2 + sides * 0.65);
-    const surfaceGeo = new THREE.CircleGeometry(radius, sides);
-    surfaceGeo.rotateX(-Math.PI / 2);
-    surfaceGeo.rotateY(Math.PI / sides);
 
+    function createPolygonCapGeometry(polyRadius, polySides) {
+      const pos = [0, 0, 0];
+      const uvs = [0.5, 0.5];
+      const idx = [];
+
+      for (let i = 0; i < polySides; i++) {
+        const angle = (i * Math.PI * 2) / polySides;
+        const x = Math.sin(angle) * polyRadius;
+        const z = Math.cos(angle) * polyRadius;
+        pos.push(x, 0, z);
+        uvs.push(0.5 + (x / (polyRadius * 2)), 0.5 - (z / (polyRadius * 2)));
+      }
+
+      for (let i = 0; i < polySides; i++) {
+        const b = 1 + i;
+        const c = 1 + ((i + 1) % polySides);
+        idx.push(0, c, b);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const surfaceGeo = createPolygonCapGeometry(radius, sides);
     const surfaceMesh = new THREE.Mesh(
       surfaceGeo,
       new THREE.MeshBasicMaterial({ map: createBrushedMetalTexture() })
