@@ -973,6 +973,7 @@ let currentSides = 4;
       0.0,
       -Math.cos(targetCameraAngle) * 0.8
     );
+    };
   
   // 5. ANIMATION LOOP
   const clock = new THREE.Clock();
