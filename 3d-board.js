@@ -788,6 +788,9 @@ let currentSides = 4;
   let cameraTargetPos = new THREE.Vector3(0, 9.2, 13.8);
   let cameraLookTarget = new THREE.Vector3(0, 0.0, 0.6);
   const cameraCurrentLook = new THREE.Vector3(0, 0.0, 0.6);
+  let targetCameraAngle = 0;
+  let currentCameraAngle = 0;
+  let cameraAngleInitialized = false;
 
   const polygonWallMat = new THREE.MeshBasicMaterial({ color: "#323f54" });
   const polygonCapMat = new THREE.MeshBasicMaterial({ color: "#4e6282" });
@@ -937,30 +940,39 @@ let currentSides = 4;
     const sideIndex = idx % Math.max(count, 4);
 
     // <= 4 Spieler: Start bei 0 (+Z), dann im Uhrzeigersinn
-    // >= 5 Spieler: Mitte der flachen Wandseite s, im Uhrzeigersinn weitergeschaltet
-    const flatSideAngle =
-      count > 4
-        ? Math.PI / count - (sideIndex * Math.PI * 2) / count
-        : 0 - (idx * Math.PI * 2) / count;
+    // >= 5 Spieler: Mitte der flachen Wandseite, im Uhrzeigersinn weitergeschaltet
+    const baseAngle = count > 4 ? Math.PI / count : 0;
+    const stepAngle = (Math.PI * 2) / (count > 4 ? count : Math.max(count, 4));
+    const desiredAngle = baseAngle - (count > 4 ? sideIndex : idx) * stepAngle;
 
-    const outX = Math.sin(flatSideAngle);
-    const outZ = Math.cos(flatSideAngle);
+    if (!cameraAngleInitialized) {
+      currentCameraAngle = desiredAngle;
+      targetCameraAngle = desiredAngle;
+      cameraAngleInitialized = true;
+    } else {
+      // Immer im Uhrzeigersinn (negative Winkelrichtung) auf desiredAngle laufen
+      const twoPi = Math.PI * 2;
+      let deltaCW = (((desiredAngle - currentCameraAngle) % twoPi) + twoPi) % twoPi;
+      if (deltaCW > 0.0001) {
+        deltaCW -= twoPi;
+      }
+      targetCameraAngle = currentCameraAngle + deltaCW;
+    }
 
     const camDistance = count > 4 ? apothem + 6.4 : 13.8;
     const camHeight = count > 4 ? Math.min(13.5, 9.2 + (count - 4) * 0.55) : 9.2;
 
     cameraTargetPos.set(
-      outX * camDistance,
+      Math.sin(targetCameraAngle) * camDistance,
       camHeight,
-      outZ * camDistance
+      Math.cos(targetCameraAngle) * camDistance
     );
 
     cameraLookTarget.set(
-      -outX * 0.8,
+      -Math.sin(targetCameraAngle) * 0.8,
       0.0,
-      -outZ * 0.8
+      -Math.cos(targetCameraAngle) * 0.8
     );
-  };
   
   // 5. ANIMATION LOOP
   const clock = new THREE.Clock();
@@ -1036,8 +1048,14 @@ let currentSides = 4;
       entry.mesh.scale.set(nextScale, nextScale, nextScale);
     }
 
-    const camFactor = 1 - Math.exp(-delta * 3.0);
-    camera.position.lerp(cameraTargetPos, camFactor);
+   const camFactor = 1 - Math.exp(-delta * 3.0);
+    const camDistanceActive = Math.hypot(cameraTargetPos.x, cameraTargetPos.z) || 13.8;
+    currentCameraAngle += (targetCameraAngle - currentCameraAngle) * camFactor;
+
+    camera.position.x = Math.sin(currentCameraAngle) * camDistanceActive;
+    camera.position.z = Math.cos(currentCameraAngle) * camDistanceActive;
+    camera.position.y += (cameraTargetPos.y - camera.position.y) * camFactor;
+
     cameraCurrentLook.lerp(cameraLookTarget, camFactor);
     camera.lookAt(cameraCurrentLook);
     
