@@ -189,6 +189,12 @@ window.init3DBoard = function (container) {
   const boardGroup = new THREE.Group();
   scene.add(boardGroup);
 
+  const rectTableGroup = new THREE.Group();
+  boardGroup.add(rectTableGroup);
+
+  const polygonTableGroup = new THREE.Group();
+  boardGroup.add(polygonTableGroup);
+
   const boardWidth = 19;
   const boardDepth = 12.4;
 
@@ -200,7 +206,7 @@ window.init3DBoard = function (container) {
   );
   boardSurface.rotation.x = -Math.PI / 2;
   boardSurface.position.y = 0.01;
-  boardGroup.add(boardSurface);
+  rectTableGroup.add(boardSurface);
 
   // 2. GESCHLOSSENER METALL-RAND (4 WÄNDE + ECKSTÜCKE + ZIERLEISTE)
   const railThickness = 0.72;
@@ -215,21 +221,21 @@ window.init3DBoard = function (container) {
   function createHighWall(w, d, x, z, innerFaceAxis) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(w, railHeight, d), outerWallMat);
     wall.position.set(x, railHeight / 2, z);
-    boardGroup.add(wall);
+    rectTableGroup.add(wall);
 
     const groove = new THREE.Mesh(
       new THREE.BoxGeometry(w + 0.015, 0.025, d + 0.015),
       grooveTrimMat
     );
     groove.position.set(x, railHeight - 0.035, z);
-    boardGroup.add(groove);
+    rectTableGroup.add(groove);
 
     const cap = new THREE.Mesh(
       new THREE.BoxGeometry(w + 0.025, 0.03, d + 0.025),
       topCapMat
     );
     cap.position.set(x, railHeight + 0.015, z);
-    boardGroup.add(cap);
+   rectTableGroup.add(cap);
 
     if (innerFaceAxis === "z+") {
       const innerPanel = new THREE.Mesh(
@@ -237,7 +243,7 @@ window.init3DBoard = function (container) {
         innerWallMat
       );
       innerPanel.position.set(x, railHeight / 2, z + d / 2 + 0.002);
-      boardGroup.add(innerPanel);
+     rectTableGroup.add(innerPanel);
     } else if (innerFaceAxis === "z-") {
       const innerPanel = new THREE.Mesh(
         new THREE.PlaneGeometry(w - 0.08, railHeight - 0.06),
@@ -245,7 +251,7 @@ window.init3DBoard = function (container) {
       );
       innerPanel.rotation.y = Math.PI;
       innerPanel.position.set(x, railHeight / 2, z - d / 2 - 0.002);
-      boardGroup.add(innerPanel);
+     rectTableGroup.add(innerPanel);
     } else if (innerFaceAxis === "x+") {
       const innerPanel = new THREE.Mesh(
         new THREE.PlaneGeometry(d - 0.08, railHeight - 0.06),
@@ -253,7 +259,7 @@ window.init3DBoard = function (container) {
       );
       innerPanel.rotation.y = Math.PI / 2;
       innerPanel.position.set(x + w / 2 + 0.002, railHeight / 2, z);
-      boardGroup.add(innerPanel);
+      rectTableGroup.add(innerPanel);
     } else if (innerFaceAxis === "x-") {
       const innerPanel = new THREE.Mesh(
         new THREE.PlaneGeometry(d - 0.08, railHeight - 0.06),
@@ -261,7 +267,7 @@ window.init3DBoard = function (container) {
       );
       innerPanel.rotation.y = -Math.PI / 2;
       innerPanel.position.set(x - w / 2 - 0.002, railHeight / 2, z);
-      boardGroup.add(innerPanel);
+     rectTableGroup.add(innerPanel);
     }
   }
 
@@ -310,14 +316,14 @@ window.init3DBoard = function (container) {
       outerWallMat
     );
     cornerBlock.position.set(cx, (railHeight + 0.035) / 2, cz);
-    boardGroup.add(cornerBlock);
+    rectTableGroup.add(cornerBlock);
 
     const cornerTop = new THREE.Mesh(
       new THREE.BoxGeometry(cornerSize + 0.02, 0.035, cornerSize + 0.02),
       cornerCapMat
     );
     cornerTop.position.set(cx, railHeight + 0.045, cz);
-    boardGroup.add(cornerTop);
+    rectTableGroup.add(cornerTop);
   }
 
   // 3. MITTEL-RING: RÄUMLICHE METALLKANTE + SCHARFER LICHTRING + PLATEAU
@@ -406,8 +412,9 @@ window.init3DBoard = function (container) {
   recessedGlowRing.position.y = 0.022;
   centerRingGroup.add(recessedGlowRing);
 
-  // 4. EQUALIZER-SEGMENTE IN DER INNENWAND
+ // 4. EQUALIZER-SEGMENTE IN DER INNENWAND (FÜR RECHTECK UND POLYGON)
   const eqColumns = [];
+  const activeEqColumns = [];
   const segmentsPerColumn = 5;
   const segGeo = new THREE.BoxGeometry(0.52, 0.055, 0.03);
 
@@ -447,16 +454,20 @@ window.init3DBoard = function (container) {
     return indices;
   }
 
-  function addInnerWallEqualizerRow(
+  function addEqualizerAlongSegment(
+    targetGroup,
+    targetList,
     startX,
     startZ,
     endX,
     endZ,
     count,
-    wallSide,
+    inwardNormalX,
+    inwardNormalZ,
     seedOffset = 0
   ) {
     const colorIndices = buildAlternatingColorIndices(count, seedOffset);
+    const yaw = Math.atan2(inwardNormalX, inwardNormalZ);
 
     for (let c = 0; c < count; c++) {
       const t = count === 1 ? 0.5 : c / (count - 1);
@@ -475,17 +486,14 @@ window.init3DBoard = function (container) {
         const cell = new THREE.Mesh(segGeo, mat);
         const y = 0.11 + s * 0.095;
 
-        if (wallSide === "back") {
-          cell.position.set(baseX, y, -boardDepth / 2 + 0.025);
-        } else if (wallSide === "left") {
-          cell.position.set(-boardWidth / 2 + 0.025, y, baseZ);
-          cell.rotation.y = Math.PI / 2;
-        } else if (wallSide === "right") {
-          cell.position.set(boardWidth / 2 - 0.025, y, baseZ);
-          cell.rotation.y = -Math.PI / 2;
-        }
+        cell.position.set(
+          baseX + inwardNormalX * 0.025,
+          y,
+          baseZ + inwardNormalZ * 0.025
+        );
+        cell.rotation.y = yaw;
 
-        boardGroup.add(cell);
+        targetGroup.add(cell);
         cells.push(cell);
       }
 
@@ -499,18 +507,15 @@ window.init3DBoard = function (container) {
       });
       const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.35), spillMat);
       spill.rotation.x = -Math.PI / 2;
+      spill.position.set(
+        baseX + inwardNormalX * 0.44,
+        0.022,
+        baseZ + inwardNormalZ * 0.44
+      );
 
-      if (wallSide === "back") {
-        spill.position.set(baseX, 0.022, -boardDepth / 2 + 0.44);
-      } else if (wallSide === "left") {
-        spill.position.set(-boardWidth / 2 + 0.44, 0.022, baseZ);
-      } else if (wallSide === "right") {
-        spill.position.set(boardWidth / 2 - 0.44, 0.022, baseZ);
-      }
+      targetGroup.add(spill);
 
-      boardGroup.add(spill);
-
-      eqColumns.push({
+      targetList.push({
         cells,
         spillMat,
         activeColorBoosted,
@@ -521,9 +526,14 @@ window.init3DBoard = function (container) {
     }
   }
 
-  addInnerWallEqualizerRow(-8.4, -boardDepth / 2, 8.4, -boardDepth / 2, 26, "back", 0);
-  addInnerWallEqualizerRow(-boardWidth / 2, -5.2, -boardWidth / 2, 5.2, 13, "left", 2);
-  addInnerWallEqualizerRow(boardWidth / 2, -5.2, boardWidth / 2, 5.2, 13, "right", 5);
+  function buildRectEqualizers() {
+    eqColumns.length = 0;
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, -8.4, -boardDepth / 2, 8.4, -boardDepth / 2, 26, 0, 1, 0);
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, -boardWidth / 2, -5.2, -boardWidth / 2, 5.2, 13, 1, 0, 2);
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, boardWidth / 2, -5.2, boardWidth / 2, 5.2, 13, -1, 0, 5);
+  }
+
+  buildRectEqualizers();
 
   let externalAudioLevels = null;
   let lastExternalUpdate = 0;
@@ -764,26 +774,29 @@ window.init3DBoard = function (container) {
     }, holdMs);
   };
   
-// DYNAMISCHER TISCH (<= 4 RECHTECK, >= 5 N-ECK) & KAMERADREHUNG
-  let currentSides = 4;
+  
+let currentSides = 4;
   let cameraTargetPos = new THREE.Vector3(0, 9.2, 13.8);
   let cameraLookTarget = new THREE.Vector3(0, 0.0, 0.6);
   const cameraCurrentLook = new THREE.Vector3(0, 0.0, 0.6);
 
-  const dynamicTableGroup = new THREE.Group();
-  boardGroup.add(dynamicTableGroup);
-
   const polygonWallMat = new THREE.MeshBasicMaterial({ color: "#323f54" });
   const polygonCapMat = new THREE.MeshBasicMaterial({ color: "#4e6282" });
+  const polygonInnerMat = new THREE.MeshBasicMaterial({ color: "#0a0f1a" });
 
-  function buildPolygonTable(sides) {
-    while (dynamicTableGroup.children.length > 0) {
-      const child = dynamicTableGroup.children[0];
-      dynamicTableGroup.remove(child);
+  function clearPolygonGroup() {
+    activeEqColumns.length = 0;
+    while (polygonTableGroup.children.length > 0) {
+      const child = polygonTableGroup.children[0];
+      polygonTableGroup.remove(child);
       if (child.geometry) child.geometry.dispose();
     }
+  }
 
-    const radius = Math.max(8.5, 6.2 + sides * 0.58);
+  function buildPolygonTable(sides) {
+    clearPolygonGroup();
+
+    const radius = Math.max(9.6, 7.2 + sides * 0.65);
     const surfaceGeo = new THREE.CircleGeometry(radius, sides);
     surfaceGeo.rotateX(-Math.PI / 2);
     surfaceGeo.rotateY(Math.PI / sides);
@@ -792,32 +805,67 @@ window.init3DBoard = function (container) {
       surfaceGeo,
       new THREE.MeshBasicMaterial({ map: createBrushedMetalTexture() })
     );
-    surfaceMesh.position.y = 0.012;
-    dynamicTableGroup.add(surfaceMesh);
+    surfaceMesh.position.y = 0.011;
+    polygonTableGroup.add(surfaceMesh);
 
     const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
     const apothem = radius * Math.cos(Math.PI / sides);
 
     for (let s = 0; s < sides; s++) {
       const theta = (s * Math.PI * 2) / sides + Math.PI / sides;
-      const wx = Math.sin(theta) * (apothem + railThickness / 2);
-      const wz = Math.cos(theta) * (apothem + railThickness / 2);
+      const dirX = Math.sin(theta);
+      const dirZ = Math.cos(theta);
+
+      const wx = dirX * (apothem + railThickness / 2);
+      const wz = dirZ * (apothem + railThickness / 2);
 
       const wall = new THREE.Mesh(
-        new THREE.BoxGeometry(edgeLen + railThickness * 0.6, railHeight, railThickness),
+        new THREE.BoxGeometry(edgeLen + railThickness * 0.65, railHeight, railThickness),
         polygonWallMat
       );
       wall.position.set(wx, railHeight / 2, wz);
       wall.rotation.y = theta;
-      dynamicTableGroup.add(wall);
+      polygonTableGroup.add(wall);
 
       const cap = new THREE.Mesh(
-        new THREE.BoxGeometry(edgeLen + railThickness * 0.64, 0.03, railThickness + 0.025),
+        new THREE.BoxGeometry(edgeLen + railThickness * 0.68, 0.03, railThickness + 0.025),
         polygonCapMat
       );
       cap.position.set(wx, railHeight + 0.015, wz);
       cap.rotation.y = theta;
-      dynamicTableGroup.add(cap);
+      polygonTableGroup.add(cap);
+
+      const innerPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(Math.max(1, edgeLen - 0.16), railHeight - 0.06),
+        polygonInnerMat
+      );
+      innerPanel.position.set(
+        dirX * (apothem - 0.003),
+        railHeight / 2,
+        dirZ * (apothem - 0.003)
+      );
+      innerPanel.rotation.y = theta + Math.PI;
+      polygonTableGroup.add(innerPanel);
+
+      const tanX = Math.cos(theta);
+      const tanZ = -Math.sin(theta);
+      const halfSpan = Math.max(0.5, (edgeLen - 1.2) / 2);
+      const centerWallX = dirX * apothem;
+      const centerWallZ = dirZ * apothem;
+
+      const eqCount = Math.max(4, Math.floor((edgeLen - 1.0) / 0.72));
+      addEqualizerAlongSegment(
+        polygonTableGroup,
+        activeEqColumns,
+        centerWallX - tanX * halfSpan,
+        centerWallZ - tanZ * halfSpan,
+        centerWallX + tanX * halfSpan,
+        centerWallZ + tanZ * halfSpan,
+        eqCount,
+        -dirX,
+        -dirZ,
+        s
+      );
     }
   }
 
@@ -826,14 +874,14 @@ window.init3DBoard = function (container) {
     const desiredSides = safeCount > 4 ? safeCount : 4;
 
     if (desiredSides <= 4) {
-      boardGroup.visible = true;
-      dynamicTableGroup.visible = false;
+      rectTableGroup.visible = true;
+      polygonTableGroup.visible = false;
       currentSides = 4;
       return;
     }
 
-    boardGroup.visible = true;
-    dynamicTableGroup.visible = true;
+    rectTableGroup.visible = false;
+    polygonTableGroup.visible = true;
 
     if (currentSides !== desiredSides) {
       currentSides = desiredSides;
@@ -841,19 +889,20 @@ window.init3DBoard = function (container) {
     }
   }
 
-  window.setBoardTurnState = function ({ playerCount = 1, activePlayerIndex = 0 } = {}) {
+    window.setBoardTurnState = function ({ playerCount = 1, activePlayerIndex = 0 } = {}) {
     const count = Math.max(1, Number(playerCount) || 1);
-    const idx = ((Number(activePlayerIndex) || 0) % count + count) % count;
+    const idx = (((Number(activePlayerIndex) || 0) % count) + count) % count;
 
     applyTableShape(count);
 
-    // Spieler 0 startet unten (+Z); beim Spielerwechsel rotiert die Kamera weich um den Tisch
     const seatAngle = Math.PI / 2 + (idx * Math.PI * 2) / count;
-    const orbitRadius = count > 4 ? Math.max(13.8, 11.5 + count * 0.65) : 13.8;
-    const camHeight = count > 4 ? Math.min(13.5, 9.2 + (count - 4) * 0.6) : 9.2;
+    const orbitRadius = count > 4 ? Math.max(14.5, 12.2 + count * 0.7) : 13.8;
+    const camHeight = count > 4 ? Math.min(14.0, 9.6 + (count - 4) * 0.65) : 9.2;
 
-    // Leichter Schwenk statt harter Sprünge, damit das Spielfeld lesbar bleibt
-    const angleDiff = Math.atan2(Math.sin(seatAngle - Math.PI / 2), Math.cos(seatAngle - Math.PI / 2));
+    const angleDiff = Math.atan2(
+      Math.sin(seatAngle - Math.PI / 2),
+      Math.cos(seatAngle - Math.PI / 2)
+    );
     const effectiveAngle = Math.PI / 2 + angleDiff * 0.55;
 
     cameraTargetPos.set(
@@ -868,6 +917,7 @@ window.init3DBoard = function (container) {
       0.6
     );
   };
+  
   // 5. ANIMATION LOOP
   const clock = new THREE.Clock();
 
@@ -886,18 +936,20 @@ window.init3DBoard = function (container) {
     const hasExternal =
       externalAudioLevels && performance.now() - lastExternalUpdate < 1500;
 
-    for (let i = 0; i < eqColumns.length; i++) {
-      const col = eqColumns[i];
+    const columnsToAnimate = polygonTableGroup.visible ? activeEqColumns : eqColumns;
+
+    for (let i = 0; i < columnsToAnimate.length; i++) {
+      const col = columnsToAnimate[i];
       let targetLevel = 0.5;
 
       if (hasLiveAudio) {
         const binIdx = Math.min(
-          Math.floor((i / eqColumns.length) * freqData.length * 0.75),
+          Math.floor((i / Math.max(1, columnsToAnimate.length)) * freqData.length * 0.75),
           freqData.length - 1
         );
         targetLevel = Math.max(0.25, freqData[binIdx] / 255);
       } else if (hasExternal) {
-        const idx = Math.floor((i / eqColumns.length) * externalAudioLevels.length);
+        const idx = Math.floor((i / Math.max(1, columnsToAnimate.length)) * externalAudioLevels.length);
         targetLevel = THREE.MathUtils.clamp(
           Number(externalAudioLevels[idx]) || 0.25,
           0.25,
