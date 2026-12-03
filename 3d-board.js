@@ -896,6 +896,11 @@ let currentSides = 4;
     rectTableGroup.visible = false;
     polygonTableGroup.visible = true;
 
+    if (currentSides !== desiredSides) {
+      currentSides = desiredSides;
+      buildPolygonTable(desiredSides);
+    }
+  }
     window.setBoardTurnState = function ({ playerCount = 1, activePlayerIndex = 0 } = {}) {
     const count = Math.max(1, Number(playerCount) || 1);
     const idx = (((Number(activePlayerIndex) || 0) % count) + count) % count;
