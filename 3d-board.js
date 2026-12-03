@@ -850,41 +850,18 @@ let currentSides = 4;
 
     // Boden nur ab 5 Seiten/Spielern aufbauen – direkt im (x, z)-Raum wie die Wände
     if (sides >= 5) {
-      const floorRadius = radius + railThickness;
-
-      const positions = [];
-      const indices = [];
-
-      // Mittelpunkt (0, 0, 0) als Index 0
-      positions.push(0, 0, 0);
-
-      for (let i = 0; i < sides; i++) {
-        // Gleiche Winkel-Ausrichtung wie die Wände/Oberfläche
-        const angle = (i * Math.PI * 2) / sides + Math.PI / sides;
-        const x = Math.sin(angle) * floorRadius;
-        const z = Math.cos(angle) * floorRadius;
-        positions.push(x, 0, z);
-      }
-
-      for (let i = 0; i < sides; i++) {
-        const a = 0;
-        const b = 1 + i;
-        const c = 1 + ((i + 1) % sides);
-        indices.push(a, c, b);
-      }
-
-      const floorGeo = new THREE.BufferGeometry();
-      floorGeo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-      floorGeo.setIndex(indices);
-      floorGeo.computeVertexNormals();
+      const outerApothem = apothem + railThickness;
+      const floorVertexRadius = outerApothem / Math.cos(Math.PI / sides);
+      const floorGeo = createPolygonCapGeometry(floorVertexRadius, sides);
 
       const floorMat = new THREE.MeshBasicMaterial({
-        color: "#ff0000",
+        color: "#111a2e",
         side: THREE.DoubleSide
       });
       const polygonFloorMesh = new THREE.Mesh(floorGeo, floorMat);
       polygonFloorMesh.position.y = -0.02;
       polygonTableGroup.add(polygonFloorMesh);
+    }
       }
 
     for (let s = 0; s < sides; s++) {
