@@ -195,8 +195,8 @@ window.init3DBoard = function (container) {
   const polygonTableGroup = new THREE.Group();
   boardGroup.add(polygonTableGroup);
 
-  const boardWidth = 19;
-  const boardDepth = 12.4;
+  const boardWidth = 15;
+  const boardDepth = 15;
 
   const boardSurface = new THREE.Mesh(
     new THREE.PlaneGeometry(boardWidth, boardDepth),
@@ -528,9 +528,10 @@ window.init3DBoard = function (container) {
 
   function buildRectEqualizers() {
     eqColumns.length = 0;
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, -8.4, -boardDepth / 2, 8.4, -boardDepth / 2, 26, 0, 1, 0);
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, -boardWidth / 2, -5.2, -boardWidth / 2, 5.2, 13, 1, 0, 2);
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, boardWidth / 2, -5.2, boardWidth / 2, 5.2, 13, -1, 0, 5);
+    const halfSpan = boardWidth / 2 - 1.5;
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, -halfSpan, -boardDepth / 2, halfSpan, -boardDepth / 2, 20, 0, 1, 0);
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, -boardWidth / 2, -halfSpan, -boardWidth / 2, halfSpan, 20, 1, 0, 2);
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, boardWidth / 2, -halfSpan, boardWidth / 2, halfSpan, 20, -1, 0, 5);
   }
 
   buildRectEqualizers();
@@ -808,8 +809,12 @@ let currentSides = 4;
     surfaceMesh.position.y = 0.011;
     polygonTableGroup.add(surfaceMesh);
 
-    // Boden unterhalb des Polygons an dieselbe N-Eck-Form anpassen
-    const floorRadius = radius + railThickness + 0.9;
+    const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
+    const apothem = radius * Math.cos(Math.PI / sides);
+
+    // Boden deckungsgleich zur Polygon-Ausrichtung unter den Wänden platzieren
+    const outerApothem = apothem + railThickness + 0.45;
+    const floorRadius = outerApothem / Math.cos(Math.PI / sides);
     const floorGeo = new THREE.CircleGeometry(floorRadius, sides);
     floorGeo.rotateX(-Math.PI / 2);
     floorGeo.rotateY(Math.PI / sides);
@@ -820,9 +825,6 @@ let currentSides = 4;
     const polygonFloorMesh = new THREE.Mesh(floorGeo, floorMat);
     polygonFloorMesh.position.y = -0.02;
     polygonTableGroup.add(polygonFloorMesh);
-
-    const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
-    const apothem = radius * Math.cos(Math.PI / sides);
 
     for (let s = 0; s < sides; s++) {
       const theta = (s * Math.PI * 2) / sides + Math.PI / sides;
@@ -912,11 +914,12 @@ let currentSides = 4;
 
     const sideIndex = idx % Math.max(count, 4);
 
-    // Im Uhrzeigersinn: mit steigendem idx wird der Winkel subtrahiert
+    // <= 4 Spieler: Start bei 0 (+Z), dann im Uhrzeigersinn
+    // >= 5 Spieler: Mitte der flachen Wandseite s, im Uhrzeigersinn weitergeschaltet
     const flatSideAngle =
       count > 4
         ? Math.PI / count - (sideIndex * Math.PI * 2) / count
-        : Math.PI / 2 - (idx * Math.PI * 2) / count;
+        : 0 - (idx * Math.PI * 2) / count;
 
     const outX = Math.sin(flatSideAngle);
     const outZ = Math.cos(flatSideAngle);
