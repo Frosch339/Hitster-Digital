@@ -862,7 +862,7 @@ let currentSides = 4;
       polygonFloorMesh.position.y = -0.02;
       polygonTableGroup.add(polygonFloorMesh);
     }
-      }
+  
 
     for (let s = 0; s < sides; s++) {
       const theta = (s * Math.PI * 2) / sides + Math.PI / sides;
