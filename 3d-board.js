@@ -763,7 +763,111 @@ window.init3DBoard = function (container) {
       entry.targetScale = 1.0;
     }, holdMs);
   };
+  
+// DYNAMISCHER TISCH (<= 4 RECHTECK, >= 5 N-ECK) & KAMERADREHUNG
+  let currentSides = 4;
+  let cameraTargetPos = new THREE.Vector3(0, 9.2, 13.8);
+  let cameraLookTarget = new THREE.Vector3(0, 0.0, 0.6);
+  const cameraCurrentLook = new THREE.Vector3(0, 0.0, 0.6);
 
+  const dynamicTableGroup = new THREE.Group();
+  boardGroup.add(dynamicTableGroup);
+
+  const polygonWallMat = new THREE.MeshBasicMaterial({ color: "#323f54" });
+  const polygonCapMat = new THREE.MeshBasicMaterial({ color: "#4e6282" });
+
+  function buildPolygonTable(sides) {
+    while (dynamicTableGroup.children.length > 0) {
+      const child = dynamicTableGroup.children[0];
+      dynamicTableGroup.remove(child);
+      if (child.geometry) child.geometry.dispose();
+    }
+
+    const radius = Math.max(8.5, 6.2 + sides * 0.58);
+    const surfaceGeo = new THREE.CircleGeometry(radius, sides);
+    surfaceGeo.rotateX(-Math.PI / 2);
+    surfaceGeo.rotateY(Math.PI / sides);
+
+    const surfaceMesh = new THREE.Mesh(
+      surfaceGeo,
+      new THREE.MeshBasicMaterial({ map: createBrushedMetalTexture() })
+    );
+    surfaceMesh.position.y = 0.012;
+    dynamicTableGroup.add(surfaceMesh);
+
+    const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
+    const apothem = radius * Math.cos(Math.PI / sides);
+
+    for (let s = 0; s < sides; s++) {
+      const theta = (s * Math.PI * 2) / sides + Math.PI / sides;
+      const wx = Math.sin(theta) * (apothem + railThickness / 2);
+      const wz = Math.cos(theta) * (apothem + railThickness / 2);
+
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(edgeLen + railThickness * 0.6, railHeight, railThickness),
+        polygonWallMat
+      );
+      wall.position.set(wx, railHeight / 2, wz);
+      wall.rotation.y = theta;
+      dynamicTableGroup.add(wall);
+
+      const cap = new THREE.Mesh(
+        new THREE.BoxGeometry(edgeLen + railThickness * 0.64, 0.03, railThickness + 0.025),
+        polygonCapMat
+      );
+      cap.position.set(wx, railHeight + 0.015, wz);
+      cap.rotation.y = theta;
+      dynamicTableGroup.add(cap);
+    }
+  }
+
+  function applyTableShape(playerCount) {
+    const safeCount = Math.max(1, Number(playerCount) || 1);
+    const desiredSides = safeCount > 4 ? safeCount : 4;
+
+    if (desiredSides <= 4) {
+      boardGroup.visible = true;
+      dynamicTableGroup.visible = false;
+      currentSides = 4;
+      return;
+    }
+
+    boardGroup.visible = true;
+    dynamicTableGroup.visible = true;
+
+    if (currentSides !== desiredSides) {
+      currentSides = desiredSides;
+      buildPolygonTable(desiredSides);
+    }
+  }
+
+  window.setBoardTurnState = function ({ playerCount = 1, activePlayerIndex = 0 } = {}) {
+    const count = Math.max(1, Number(playerCount) || 1);
+    const idx = ((Number(activePlayerIndex) || 0) % count + count) % count;
+
+    applyTableShape(count);
+
+    // Spieler 0 startet unten (+Z); beim Spielerwechsel rotiert die Kamera weich um den Tisch
+    const seatAngle = Math.PI / 2 + (idx * Math.PI * 2) / count;
+    const orbitRadius = count > 4 ? Math.max(13.8, 11.5 + count * 0.65) : 13.8;
+    const camHeight = count > 4 ? Math.min(13.5, 9.2 + (count - 4) * 0.6) : 9.2;
+
+    // Leichter Schwenk statt harter Sprünge, damit das Spielfeld lesbar bleibt
+    const angleDiff = Math.atan2(Math.sin(seatAngle - Math.PI / 2), Math.cos(seatAngle - Math.PI / 2));
+    const effectiveAngle = Math.PI / 2 + angleDiff * 0.55;
+
+    cameraTargetPos.set(
+      Math.cos(effectiveAngle) * orbitRadius * 0.65,
+      camHeight,
+      Math.sin(effectiveAngle) * orbitRadius
+    );
+
+    cameraLookTarget.set(
+      Math.cos(effectiveAngle) * 1.1,
+      0.0,
+      0.6
+    );
+  };
   // 5. ANIMATION LOOP
   const clock = new THREE.Clock();
 
@@ -836,6 +940,11 @@ window.init3DBoard = function (container) {
       entry.mesh.scale.set(nextScale, nextScale, nextScale);
     }
 
+    const camFactor = 1 - Math.exp(-delta * 3.0);
+    camera.position.lerp(cameraTargetPos, camFactor);
+    cameraCurrentLook.lerp(cameraLookTarget, camFactor);
+    camera.lookAt(cameraCurrentLook);
+    
     composer.render();
   }
   animate();
