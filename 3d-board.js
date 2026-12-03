@@ -195,8 +195,8 @@ window.init3DBoard = function (container) {
   const polygonTableGroup = new THREE.Group();
   boardGroup.add(polygonTableGroup);
 
-  const boardWidth = 15;
-  const boardDepth = 15;
+  const boardWidth = 19;
+  const boardDepth = 19;
 
   const boardSurface = new THREE.Mesh(
     new THREE.PlaneGeometry(boardWidth, boardDepth),
@@ -529,9 +529,9 @@ window.init3DBoard = function (container) {
   function buildRectEqualizers() {
     eqColumns.length = 0;
     const halfSpan = boardWidth / 2 - 1.5;
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, -halfSpan, -boardDepth / 2, halfSpan, -boardDepth / 2, 20, 0, 1, 0);
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, -boardWidth / 2, -halfSpan, -boardWidth / 2, halfSpan, 20, 1, 0, 2);
-    addEqualizerAlongSegment(rectTableGroup, eqColumns, boardWidth / 2, -halfSpan, boardWidth / 2, halfSpan, 20, -1, 0, 5);
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, -halfSpan, -boardDepth / 2, halfSpan, -boardDepth / 2, 26, 0, 1, 0);
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, -boardWidth / 2, -halfSpan, -boardWidth / 2, halfSpan, 26, 1, 0, 2);
+    addEqualizerAlongSegment(rectTableGroup, eqColumns, boardWidth / 2, -halfSpan, boardWidth / 2, halfSpan, 26, -1, 0, 5);
   }
 
   buildRectEqualizers();
@@ -812,15 +812,29 @@ let currentSides = 4;
     const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
     const apothem = radius * Math.cos(Math.PI / sides);
 
-    // Boden deckungsgleich zur Polygon-Ausrichtung unter den Wänden platzieren
+    // Boden exakt mit denselben Winkeln (sin/cos) wie die Polygon-Wände aufbauen
     const outerApothem = apothem + railThickness + 0.45;
-    const floorRadius = outerApothem / Math.cos(Math.PI / sides);
-    const floorGeo = new THREE.CircleGeometry(floorRadius, sides);
+    const floorVertexRadius = outerApothem / Math.cos(Math.PI / sides);
+
+    const floorShape = new THREE.Shape();
+    for (let i = 0; i < sides; i++) {
+      const vertexAngle = (i * Math.PI * 2) / sides;
+      const vx = Math.sin(vertexAngle) * floorVertexRadius;
+      const vy = Math.cos(vertexAngle) * floorVertexRadius;
+      if (i === 0) {
+        floorShape.moveTo(vx, vy);
+      } else {
+        floorShape.lineTo(vx, vy);
+      }
+    }
+    floorShape.closePath();
+
+    const floorGeo = new THREE.ShapeGeometry(floorShape);
     floorGeo.rotateX(-Math.PI / 2);
-    floorGeo.rotateY(Math.PI / sides);
 
     const floorMat = new THREE.MeshBasicMaterial({
-      color: "#111a2e"
+      color: "#111a2e",
+      side: THREE.DoubleSide
     });
     const polygonFloorMesh = new THREE.Mesh(floorGeo, floorMat);
     polygonFloorMesh.position.y = -0.02;
