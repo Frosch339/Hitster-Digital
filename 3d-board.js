@@ -195,8 +195,8 @@ window.init3DBoard = function (container) {
   const polygonTableGroup = new THREE.Group();
   boardGroup.add(polygonTableGroup);
 
-  const boardWidth = 19.02;
-  const boardDepth = 19.02;
+  const boardWidth = 18.70;
+  const boardDepth = 18.70;
 
   const boardSurface = new THREE.Mesh(
     new THREE.PlaneGeometry(boardWidth, boardDepth),
@@ -528,9 +528,9 @@ window.init3DBoard = function (container) {
 
  function buildRectEqualizers() {
     eqColumns.length = 0;
-    const eqCount = 27;
+    const eqCount = 28;
     const step = 0.67; // 0.52 Segmentbreite + 0.15 Luftspalt
-    const halfSpan = ((eqCount - 1) * step) / 2; // 8.71
+    const halfSpan = ((eqCount - 1) * step) / 2; // 9.045
 
     // Rückwand (-Z)
     addEqualizerAlongSegment(rectTableGroup, eqColumns, -halfSpan, -boardDepth / 2, halfSpan, -boardDepth / 2, eqCount, 0, 1, 0);
