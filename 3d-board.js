@@ -1381,7 +1381,14 @@ let currentSides = 4;
     Math.cos(desiredAngle) * lookForwardOffset
   );
 };
-  
+  window.setBoardHandFocus = function (enabled = true) {
+    handFocusEnabled = Boolean(enabled);
+    if (handFocusEnabled && turnPhase === "idle") {
+      turnPhase = "guessing";
+    } else if (!handFocusEnabled && turnPhase === "guessing") {
+      turnPhase = "idle";
+    }
+  };
   
   // 5. ANIMATION LOOP
   const clock = new THREE.Clock();
