@@ -583,11 +583,11 @@ rectTableGroup.add(rectFrameMesh);
   const tableCardsGroup = new THREE.Group();
   boardGroup.add(tableCardsGroup);
 
-  const cardWidth = 1.42;
+  const cardWidth = 1.56;
   const cardHeight = 0.045;
-  const cardDepth = 1.88;
-  const cardGap = 0.22;
-  const cardRowZ = 4.2;
+  const cardDepth = 2.08;
+  const cardGap = 0.16;
+  const cardRowZ = 3.2;
   const baseCardY = 0.055;
 
   const cardColors = ["#ff2e9f", "#18d2ff", "#39ff88", "#c05cff", "#f59e0b"];
@@ -1149,8 +1149,8 @@ let currentSides = 4;
     }
 
    const rectSpan = Math.max(boardWidth, boardDepth);
-  const camDistance = count > 4 ? apothem + 10.5 : Math.max(24.0, rectSpan * 1.45);
-  const camHeight = count > 4 ? Math.min(17.5, 14.5 + (count - 4) * 0.65) : Math.max(17.5, rectSpan * 1.05);
+  const camDistance = count > 4 ? apothem + 8.5 : rectSpan * 1.08;
+  const camHeight = count > 4 ? Math.min(15.0, 12.0 + (count - 4) * 0.55) : rectSpan * 0.72;
 
   cameraTargetPos.set(
     Math.sin(targetCameraAngle) * camDistance,
