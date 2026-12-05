@@ -1374,9 +1374,14 @@ let currentSides = 4;
     camHeight,
     Math.cos(targetCameraAngle) * camDistance
   );
-
-  cameraLookTarget.set(0.0, -0.8, 1.8);
-    };
+    const lookForwardOffset = 1.8;
+  cameraLookTarget.set(
+    Math.sin(desiredAngle) * lookForwardOffset,
+    -0.8,
+    Math.cos(desiredAngle) * lookForwardOffset
+  );
+};
+  
   
   // 5. ANIMATION LOOP
   const clock = new THREE.Clock();
