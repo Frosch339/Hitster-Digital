@@ -839,33 +839,15 @@ let currentSides = 4;
       return geo;
     }
 
-    // Gebürstete Metallfläche exakt auf die Polygon-Ecken ausgerichtet
-    const vertexRadius = radius / Math.cos(Math.PI / sides);
-    const surfaceGeo = createPolygonCapGeometry(vertexRadius, sides);
-    const surfaceMesh = new THREE.Mesh(
-      surfaceGeo,
-      new THREE.MeshBasicMaterial({
-        map: createBrushedMetalTexture(),
-        color: "#b8cce8"
-      })
-    );
-    surfaceMesh.position.y = 0.012;
+    const surfaceGeo = createPolygonCapGeometry(radius, sides);
+    const surfaceMat = new THREE.MeshBasicMaterial({
+      map: createBrushedMetalTexture(),
+      color: 0xffffff
+    });
+    const surfaceMesh = new THREE.Mesh(surfaceGeo, surfaceMat);
+    surfaceMesh.position.y = 0.016;
+    surfaceMesh.renderOrder = 2;
     polygonTableGroup.add(surfaceMesh);
-
-    // Boden nur ab 5 Seiten/Spielern aufbauen – exakt auf die Ecken ausgerichtet
-    if (sides >= 5) {
-      const outerApothem = apothem + railThickness + 0.15;
-      const floorVertexRadius = outerApothem / Math.cos(Math.PI / sides);
-      const floorGeo = createPolygonCapGeometry(floorVertexRadius, sides);
-
-      const floorMat = new THREE.MeshBasicMaterial({
-        color: "#111a2e",
-        side: THREE.DoubleSide
-      });
-      const polygonFloorMesh = new THREE.Mesh(floorGeo, floorMat);
-      polygonFloorMesh.position.y = -0.04;
-      polygonTableGroup.add(polygonFloorMesh);
-    }
 
     for (let s = 0; s < sides; s++) {
       const theta = (s * Math.PI * 2) / sides + Math.PI / sides;
