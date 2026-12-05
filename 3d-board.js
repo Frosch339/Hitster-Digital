@@ -812,17 +812,18 @@ let currentSides = 4;
     const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
     const apothem = radius * Math.cos(Math.PI / sides);
 
-    function createPolygonCapGeometry(polyRadius, polySides) {
+    function createAlignedMetalCapGeometry(polyApothem, polySides, tileSpan = 18.76) {
+      const vertexRadius = polyApothem / Math.cos(Math.PI / polySides);
       const pos = [0, 0, 0];
       const uvs = [0.5, 0.5];
       const idx = [];
 
       for (let i = 0; i < polySides; i++) {
-        const angle = (i * Math.PI * 2) / polySides;
-        const x = Math.sin(angle) * polyRadius;
-        const z = Math.cos(angle) * polyRadius;
+        const angle = (i * Math.PI * 2) / polySides + Math.PI / polySides;
+        const x = Math.sin(angle) * vertexRadius;
+        const z = Math.cos(angle) * vertexRadius;
         pos.push(x, 0, z);
-        uvs.push(0.5 + x / (polyRadius * 2), 0.5 - z / (polyRadius * 2));
+        uvs.push(0.5 + x / tileSpan, 0.5 - z / tileSpan);
       }
 
       for (let i = 0; i < polySides; i++) {
@@ -839,13 +840,17 @@ let currentSides = 4;
       return geo;
     }
 
-    const surfaceGeo = createPolygonCapGeometry(radius, sides);
+    const metalTex = createBrushedMetalTexture();
+    metalTex.wrapS = THREE.RepeatWrapping;
+    metalTex.wrapT = THREE.RepeatWrapping;
+
+    const surfaceGeo = createAlignedMetalCapGeometry(apothem, sides, boardWidth);
     const surfaceMat = new THREE.MeshBasicMaterial({
-      map: createBrushedMetalTexture(),
+      map: metalTex,
       color: 0xffffff
     });
     const surfaceMesh = new THREE.Mesh(surfaceGeo, surfaceMat);
-    surfaceMesh.position.y = 0.016;
+    surfaceMesh.position.y = 0.012;
     surfaceMesh.renderOrder = 2;
     polygonTableGroup.add(surfaceMesh);
 
