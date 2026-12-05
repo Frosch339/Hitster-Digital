@@ -267,7 +267,7 @@ camera.lookAt(0, 0.0, 0.0);
   const topCapMat = new THREE.MeshBasicMaterial({ color: "#4e6282" });
   const cornerCapMat = new THREE.MeshBasicMaterial({ color: "#62799e" });
 
-onst woodTex = createRealisticWoodTexture();
+  const woodTex = createRealisticWoodTexture();
   woodTex.repeat.set(1, 1);
 
   const cozyRailMat = new THREE.MeshBasicMaterial({
