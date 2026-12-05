@@ -587,7 +587,7 @@ rectTableGroup.add(rectFrameMesh);
   const cardHeight = 0.045;
   const cardDepth = 1.98;
   const cardGap = 0.14;
-  const cardRowZ = 3.0;
+  const cardRowZ = 5.4;
   const baseCardY = 0.055;
 
   const cardColors = ["#ff2e9f", "#18d2ff", "#39ff88", "#c05cff", "#f59e0b"];
