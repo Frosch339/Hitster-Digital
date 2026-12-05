@@ -33,10 +33,9 @@ window.init3DBoard = function (container) {
   const scene = new THREE.Scene();
   scene.background = fogColor.clone();
   scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.018);
-
-  const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 180);
-  camera.position.set(0, 9.2, 13.8);
-  camera.lookAt(0, 0.0, 0.6);
+const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 180);
+camera.position.set(0, 14.5, 20.5);
+camera.lookAt(0, 0.0, 0.0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -420,6 +419,7 @@ const cozyRailMat = new THREE.MeshBasicMaterial({
   const centerRingGroup = new THREE.Group();
   centerRingGroup.scale.set(1.15, 1, 0.88);
   centerRingGroup.position.set(0, 0.015, 0);
+  centerRingGroup.visible = false
   boardGroup.add(centerRingGroup);
 
   const metalRingTex = createBrushedRingTexture();
@@ -1066,20 +1066,16 @@ let currentSides = 4;
       targetCameraAngle = currentCameraAngle + deltaCW;
     }
 
-    const camDistance = count > 4 ? apothem + 6.4 : 13.8;
-    const camHeight = count > 4 ? Math.min(13.5, 9.2 + (count - 4) * 0.55) : 9.2;
+   const camDistance = count > 4 ? apothem + 10.5 : 20.5;
+  const camHeight = count > 4 ? Math.min(17.5, 14.5 + (count - 4) * 0.65) : 14.5;
 
-    cameraTargetPos.set(
-      Math.sin(targetCameraAngle) * camDistance,
-      camHeight,
-      Math.cos(targetCameraAngle) * camDistance
-    );
+  cameraTargetPos.set(
+    Math.sin(targetCameraAngle) * camDistance,
+    camHeight,
+    Math.cos(targetCameraAngle) * camDistance
+  );
 
-    cameraLookTarget.set(
-      -Math.sin(targetCameraAngle) * 0.8,
-      0.0,
-      -Math.cos(targetCameraAngle) * 0.8
-    );
+  cameraLookTarget.set(0.0, 0.0, 0.0);
     };
   
   // 5. ANIMATION LOOP
