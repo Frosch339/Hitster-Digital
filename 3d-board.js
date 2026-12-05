@@ -583,76 +583,199 @@ rectTableGroup.add(rectFrameMesh);
   const tableCardsGroup = new THREE.Group();
   boardGroup.add(tableCardsGroup);
 
-  const cardWidth = 1.24;
-  const cardHeight = 0.05;
-  const cardDepth = 1.24;
-  const cardGap = 0.26;
-  const cardRowZ = 3.65;
+  const cardWidth = 1.22;
+  const cardHeight = 0.045;
+  const cardDepth = 1.62;
+  const cardGap = 0.24;
+  const cardRowZ = 3.85;
   const baseCardY = 0.055;
 
-  const cardColors = ["#f3c7d7", "#c8d8f4", "#c8e7d0", "#f4dfaa", "#d9c9f1"];
+  const cardColors = ["#ff2e9f", "#18d2ff", "#39ff88", "#c05cff", "#f59e0b"];
   const cardMapByKey = new Map();
+  const loadedCoverImages = new Map();
   let activeCardEntries = [];
   let revealTimer = null;
 
-  function createCardCanvasTexture(card = {}, forceRevealed = false) {
+  function drawRoundedRectPath(ctx, x, y, w, h, r) {
+    const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+
+  function createRoundedCardGeometry(w, d, h, radius = 0.14) {
+    const hw = w / 2;
+    const hd = d / 2;
+    const r = Math.min(radius, hw * 0.4, hd * 0.4);
+
+    const shape = new THREE.Shape();
+    shape.moveTo(-hw + r, -hd);
+    shape.lineTo(hw - r, -hd);
+    shape.quadraticCurveTo(hw, -hd, hw, -hd + r);
+    shape.lineTo(hw, hd - r);
+    shape.quadraticCurveTo(hw, hd, hw - r, hd);
+    shape.lineTo(-hw + r, hd);
+    shape.quadraticCurveTo(-hw, hd, -hw, hd - r);
+    shape.lineTo(-hw, -hd + r);
+    shape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: h,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.01,
+      bevelSegments: 2,
+      curveSegments: 16
+    });
+    geo.rotateX(Math.PI / 2);
+    geo.translate(0, h, 0);
+    return geo;
+  }
+
+  const sharedCardGeo = createRoundedCardGeometry(cardWidth, cardDepth, cardHeight, 0.14);
+
+  function drawFallbackArtwork(ctx, x, y, size, accentHex, seedStr = "") {
+    const artGrad = ctx.createLinearGradient(x, y, x + size, y + size);
+    artGrad.addColorStop(0, "#1e293b");
+    artGrad.addColorStop(0.5, "#0f172a");
+    artGrad.addColorStop(1, accentHex);
+    ctx.fillStyle = artGrad;
+    ctx.fillRect(x, y, size, size);
+
+    const cx = x + size / 2;
+    const cy = y + size / 2;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.24)";
+    for (let i = 1; i <= 4; i++) {
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, i * 26, 0.2 * seedStr.length, Math.PI * 1.65);
+      ctx.stroke();
+    }
+    ctx.fillStyle = accentHex;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function createCardCanvasTexture(card = {}, _forceRevealed = false, coverImg = null) {
+    const w = 512;
+    const h = 680;
     const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 512;
+    canvas.width = w;
+    canvas.height = h;
     const ctx = canvas.getContext("2d");
 
-    const isHidden = Boolean(card.hidden) && !forceRevealed;
-    const colorHex = card.colorHex || cardColors[(card.colorIndex || 0) % cardColors.length];
+    const accentHex = card.colorHex || cardColors[(card.colorIndex || 0) % cardColors.length];
 
-    if (isHidden) {
-      ctx.fillStyle = "#121722";
-      ctx.fillRect(0, 0, 512, 512);
+    ctx.save();
+    drawRoundedRectPath(ctx, 10, 10, w - 20, h - 20, 38);
+    ctx.clip();
 
-      const cx = 256;
-      const cy = 256;
-      const ringColors = ["#ff2e9f", "#18d2ff", "#39ff88", "#c05cff"];
-      ringColors.forEach((col, idx) => {
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 14;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 78 + idx * 34, 0, Math.PI * 2);
-        ctx.stroke();
-      });
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+    bgGrad.addColorStop(0, "#192236");
+    bgGrad.addColorStop(0.55, "#111827");
+    bgGrad.addColorStop(1, "#0b101b");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
 
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(0, 0, w, 10);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (card.year !== undefined && card.year !== null && card.year !== "") {
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(216, 216, 80, 80);
-      ctx.fillStyle = "#121722";
-      ctx.font = "bold 24px Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("?", 256, 265);
-    } else {
-      const grad = ctx.createLinearGradient(0, 0, 512, 512);
-      grad.addColorStop(0, colorHex);
-      grad.addColorStop(1, "#252f45");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 512, 512);
-
-      ctx.fillStyle = "#141b29";
-      ctx.textAlign = "center";
-
-      if (card.artist) {
-        ctx.font = "bold 30px Arial, sans-serif";
-        ctx.fillText(String(card.artist), 256, 98, 456);
-      }
-      if (card.year !== undefined && card.year !== null && card.year !== "") {
-        ctx.font = "bold 98px Arial, sans-serif";
-        ctx.fillText(String(card.year), 256, 286, 456);
-      }
-      if (card.title) {
-        ctx.font = "bold 26px Arial, sans-serif";
-        ctx.fillText(String(card.title), 256, 418, 456);
-      }
+      ctx.font = "italic bold 82px Arial, sans-serif";
+      ctx.fillText(String(card.year), w / 2, 86, w - 64);
     }
+
+    const artSize = 290;
+    const artX = (w - artSize) / 2;
+    const artY = 148;
+
+    ctx.save();
+    drawRoundedRectPath(ctx, artX, artY, artSize, artSize, 16);
+    ctx.clip();
+
+    if (coverImg) {
+      ctx.drawImage(coverImg, artX, artY, artSize, artSize);
+    } else {
+      drawFallbackArtwork(
+        ctx,
+        artX,
+        artY,
+        artSize,
+        accentHex,
+        `${card.title || ""}${card.artist || ""}`
+      );
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.lineWidth = 3;
+    drawRoundedRectPath(ctx, artX, artY, artSize, artSize, 16);
+    ctx.stroke();
+
+    if (card.title) {
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 34px Arial, sans-serif";
+      ctx.fillText(String(card.title), w / 2, 496, w - 56);
+    }
+
+    if (card.artist) {
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "28px Arial, sans-serif";
+      ctx.fillText(`(${String(card.artist)})`, w / 2, 548, w - 56);
+    }
+
+    ctx.restore();
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.lineWidth = 5;
+    drawRoundedRectPath(ctx, 10, 10, w - 20, h - 20, 38);
+    ctx.stroke();
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = maxAniso;
     return tex;
+  }
+
+  function refreshCardTexture(entry, cardData, forceRevealed = false) {
+    const coverUrl = cardData.coverUrl || "";
+    let coverImg = null;
+
+    if (coverUrl) {
+      if (loadedCoverImages.has(coverUrl)) {
+        coverImg = loadedCoverImages.get(coverUrl);
+      } else {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          loadedCoverImages.set(coverUrl, img);
+          if (entry && entry.mat && !entry.mat.disposed) {
+            if (entry.mat.map) entry.mat.map.dispose();
+            entry.mat.map = createCardCanvasTexture(cardData, forceRevealed, img);
+            entry.mat.needsUpdate = true;
+          }
+        };
+        img.src = coverUrl;
+      }
+    }
+
+    if (entry.mat.map) entry.mat.map.dispose();
+    entry.mat.map = createCardCanvasTexture(cardData, forceRevealed, coverImg);
+    entry.mat.needsUpdate = true;
   }
 
   function computeRowPosition(index, count) {
@@ -692,10 +815,7 @@ rectTableGroup.add(rectFrameMesh);
 
       if (!entry) {
         const mat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
-        const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(cardWidth, cardHeight, cardDepth),
-          mat
-        );
+        const mesh = new THREE.Mesh(sharedCardGeo, mat);
         mesh.position.set(rowPos.x, rowPos.y + 0.35, rowPos.z);
         tableCardsGroup.add(mesh);
 
@@ -713,11 +833,9 @@ rectTableGroup.add(rectFrameMesh);
         cardMapByKey.set(key, entry);
       }
 
-      const nextSig = `${Boolean(cardData.hidden)}|${cardData.artist || ""}|${cardData.year || ""}|${cardData.title || ""}|${cardData.colorIndex ?? 0}`;
+      const nextSig = `${cardData.artist || ""}|${cardData.year || ""}|${cardData.title || ""}|${cardData.colorIndex ?? 0}|${cardData.coverUrl || ""}`;
       if (entry.signature !== nextSig) {
-        if (entry.mat.map) entry.mat.map.dispose();
-        entry.mat.map = createCardCanvasTexture(cardData, false);
-        entry.mat.needsUpdate = true;
+        refreshCardTexture(entry, cardData, false);
         entry.signature = nextSig;
       }
 
@@ -761,11 +879,9 @@ rectTableGroup.add(rectFrameMesh);
     }
 
     if (updatedCardData) {
-      if (entry.mat.map) entry.mat.map.dispose();
-      entry.mat.map = createCardCanvasTexture(updatedCardData, true);
-      entry.mat.needsUpdate = true;
-      entry.signature = `revealed|${updatedCardData.artist || ""}|${updatedCardData.year || ""}|${updatedCardData.title || ""}`;
-    }
+    refreshCardTexture(entry, updatedCardData, true);
+    entry.signature = `revealed|${updatedCardData.artist || ""}|${updatedCardData.year || ""}|${updatedCardData.title || ""}|${updatedCardData.coverUrl || ""}`;
+  }
 
     const returnPos = entry.targetPos.clone();
     returnPos.y = baseCardY;
