@@ -923,7 +923,7 @@ let currentSides = 4;
       const dirX = Math.sin(theta);
       const dirZ = Math.cos(theta);
 
-      const innerPanel = new THREE.Mesh(
+  
     
 
       const innerPanel = new THREE.Mesh(
