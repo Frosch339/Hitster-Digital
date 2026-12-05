@@ -183,80 +183,48 @@ camera.lookAt(0, 0.0, 0.0);
  
   // HIER kommt Schritt 1 (function createRealisticWoodTexture() { ... }) hin:
   function createRealisticWoodTexture() {
-    const size = 2048;
+    const size = 1024;
     const canvas = document.createElement("canvas");
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext("2d");
 
-    const baseGrad = ctx.createLinearGradient(0, 0, 0, size);
-    baseGrad.addColorStop(0.0, "#4a2c18");
-    baseGrad.addColorStop(0.25, "#5d371e");
-    baseGrad.addColorStop(0.5, "#693f23");
-    baseGrad.addColorStop(0.75, "#56321a");
-    baseGrad.addColorStop(1.0, "#3f2412");
-    ctx.fillStyle = baseGrad;
+    // Ruhiger, warmer Nussbaum-/Eichen-Ton mit weichem Verlauf
+    const grad = ctx.createLinearGradient(0, 0, 0, size);
+    grad.addColorStop(0.0, "#54341e");
+    grad.addColorStop(0.5, "#694226");
+    grad.addColorStop(1.0, "#4b2e19");
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
-    const ringCount = 46;
-    for (let r = 0; r < ringCount; r++) {
-      const baseY = (r / ringCount) * size + Math.sin(r * 1.7) * 18;
-      const amp1 = 10 + (r % 5) * 4.5;
-      const amp2 = 4 + (r % 3) * 3.0;
-      const freq1 = 0.0022 + (r % 4) * 0.0004;
-      const freq2 = 0.0075;
-      const phase = r * 0.65;
+    // Sanfte, weitläufige Holzmaserung (nicht zu wild oder pixelig)
+    for (let i = 0; i < 650; i++) {
+      const y = (i / 650) * size + (Math.random() - 0.5) * 6;
+      const amp = 3 + Math.random() * 6;
+      const freq = 0.003 + Math.random() * 0.004;
+      const phase = Math.random() * Math.PI * 2;
+      const light = Math.random() > 0.5;
 
-      ctx.strokeStyle =
-        r % 2 === 0
-          ? "rgba(28, 13, 5, 0.14)"
-          : "rgba(235, 185, 130, 0.07)";
-      ctx.lineWidth = 2.5 + (r % 4) * 1.6;
+      ctx.strokeStyle = light
+        ? `rgba(235, 190, 145, ${0.015 + Math.random() * 0.03})`
+        : `rgba(22, 11, 4, ${0.02 + Math.random() * 0.045})`;
+      ctx.lineWidth = 0.8 + Math.random() * 1.4;
 
       ctx.beginPath();
-      for (let x = 0; x <= size; x += 16) {
-        const y =
-          baseY +
-          Math.sin(x * freq1 + phase) * amp1 +
-          Math.cos(x * freq2 + phase * 1.4) * amp2;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      for (let x = 0; x <= size; x += 32) {
+        const wy = y + Math.sin(x * freq + phase) * amp;
+        if (x === 0) ctx.moveTo(x, wy);
+        else ctx.lineTo(x, wy);
       }
       ctx.stroke();
     }
 
-    for (let i = 0; i < 9000; i++) {
-      const x = Math.random() * size;
-      const y = Math.random() * size;
-      const len = 18 + Math.random() * 95;
-      const isHighlight = Math.random() > 0.56;
-
-      ctx.strokeStyle = isHighlight
-        ? `rgba(245, 205, 160, ${0.02 + Math.random() * 0.05})`
-        : `rgba(18, 8, 3, ${0.03 + Math.random() * 0.07})`;
-      ctx.lineWidth = 0.6 + Math.random() * 1.1;
-
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(Math.min(x + len, size), y + (Math.random() - 0.5) * 2.2);
-      ctx.stroke();
-    }
-
-    const planks = 4;
-    const plankH = size / planks;
-    for (let p = 1; p < planks; p++) {
-      const py = Math.round(p * plankH);
-      ctx.fillStyle = "rgba(15, 7, 3, 0.65)";
-      ctx.fillRect(0, py - 2, size, 4);
-      ctx.fillStyle = "rgba(255, 215, 170, 0.14)";
-      ctx.fillRect(0, py + 2, size, 2);
-    }
-
-    const oilSheen = ctx.createLinearGradient(0, 0, size, size);
-    oilSheen.addColorStop(0.0, "rgba(255, 225, 185, 0.05)");
-    oilSheen.addColorStop(0.5, "rgba(255, 235, 205, 0.11)");
-    oilSheen.addColorStop(1.0, "rgba(20, 10, 4, 0.12)");
-    ctx.fillStyle = oilSheen;
+    // Dezenter warmer Glanzverlauf für Tiefe
+    const sheen = ctx.createLinearGradient(0, 0, size, size);
+    sheen.addColorStop(0.0, "rgba(255, 225, 190, 0.04)");
+    sheen.addColorStop(0.5, "rgba(255, 235, 210, 0.08)");
+    sheen.addColorStop(1.0, "rgba(15, 7, 2, 0.08)");
+    ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, size, size);
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -299,13 +267,13 @@ camera.lookAt(0, 0.0, 0.0);
   const topCapMat = new THREE.MeshBasicMaterial({ color: "#4e6282" });
   const cornerCapMat = new THREE.MeshBasicMaterial({ color: "#62799e" });
 
-const woodTex = createRealisticWoodTexture();
-woodTex.repeat.set(2, 1);
+onst woodTex = createRealisticWoodTexture();
+  woodTex.repeat.set(1, 1);
 
-const cozyRailMat = new THREE.MeshBasicMaterial({
-  map: woodTex,
-  color: 0xffffff
-});
+  const cozyRailMat = new THREE.MeshBasicMaterial({
+    map: woodTex,
+    color: "#e8d8c8"
+  });
 
   function createHighWall(w, d, x, z, innerFaceAxis) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(w, railHeight, d), cozyRailMat);
