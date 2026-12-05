@@ -1594,7 +1594,7 @@ let currentSides = 4;
 
     cameraCurrentLook.lerp(cameraLookTarget, camFactor);
     camera.lookAt(cameraCurrentLook);
-    const targetBlurStrength = handFocusEnabled ? 0.0014 : 0;
+    const targetBlurStrength = handFocusEnabled ? 0.00035 : 0;
     const blurFactor = 1 - Math.exp(-delta * 6.0);
     const nextH = THREE.MathUtils.lerp(hBlurPass.uniforms.h.value, targetBlurStrength, blurFactor);
     const nextV = THREE.MathUtils.lerp(vBlurPass.uniforms.v.value, targetBlurStrength, blurFactor);
@@ -1603,42 +1603,9 @@ let currentSides = 4;
     hBlurPass.enabled = nextH > 0.00002;
     vBlurPass.enabled = nextV > 0.00002;
     composer.render();
-    const focusEntries = activeCardEntries.filter((entry) => {
-      const cardSeat = Number(entry.cardData?.playerIndex ?? entry.cardData?.sideIndex ?? -1);
-      return (
-        handFocusEnabled &&
-        (turnPhase === "guessing" || turnPhase === "idle") &&
-        !entry.isInspecting &&
-        cardSeat === currentActivePlayerIndex
-      );
-    });
-
-    if (focusEntries.length > 0) {
-      const hiddenObjects = [];
-      scene.traverse((obj) => {
-        if (obj.isMesh && obj.visible) {
-          const isFocusMesh = focusEntries.some(
-            (e) => e.mesh === obj || e.mesh.getObjectById(obj.id)
-          );
-          if (!isFocusMesh) {
-            obj.visible = false;
-            hiddenObjects.push(obj);
-          }
-        }
-      });
-
-      const prevAutoClear = renderer.autoClear;
-      renderer.autoClear = false;
-      renderer.clearDepth();
-      renderer.render(scene, camera);
-      renderer.autoClear = prevAutoClear;
-
-      for (let i = 0; i < hiddenObjects.length; i++) {
-        hiddenObjects[i].visible = true;
-      }
+    
     }
-  }
-  
+
   animate();
 
   currentResizeHandler = function () {
