@@ -829,10 +829,15 @@ rectTableGroup.add(rectFrameMesh);
     const count = Math.max(1, Number(playerCount) || 1);
     const safeSeat = (((Number(seatIndex) || 0) % count) + count) % count;
 
-    const wallAngle =
-      count > 4
-        ? Math.PI / count - safeSeat * ((Math.PI * 2) / count)
-        : -(safeSeat * (Math.PI / 2));
+    let wallAngle;
+    if (count > 4) {
+      wallAngle = Math.PI / count - safeSeat * ((Math.PI * 2) / count);
+    } else if (count === 2) {
+      wallAngle = safeSeat === 0 ? 0 : Math.PI;
+    } else {
+      // 1, 3 oder 4 Spieler: 0 = unten, 1 = links, 2 = oben, 3 = rechts
+      wallAngle = -(safeSeat * (Math.PI / 2));
+    }
 
     const currentRadius =
       count > 4 ? Math.max(9.6, 7.2 + count * 0.65) : 7.5;
