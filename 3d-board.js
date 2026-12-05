@@ -176,11 +176,7 @@ window.init3DBoard = function (container) {
       ctx.fillRect(0, pos + 1, size, 2);
     }
 
-    ctx.strokeStyle = "rgba(225, 240, 255, 0.36)";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(28, 28, size - 56, size - 56);
-
-    const tex = new THREE.CanvasTexture(canvas);
+     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = maxAniso;
     return tex;
