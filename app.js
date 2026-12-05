@@ -871,7 +871,7 @@ function createTimelineHtml(player, isActive) {
   if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
     document.querySelector("#three-board").replaceWith(existingThreeBoard);
   }
-  // 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
+ 
  // 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
  const threeBoard = document.querySelector("#three-board");
 
@@ -881,110 +881,7 @@ function createTimelineHtml(player, isActive) {
       delete threeBoard.dataset.lastBoardSyncKey;
     }
   }
-if (typeof window.setBoardCards === "function" && players.length > 0) {
-    const cardsForBoard = [];
 
-    players.forEach((player, pIdx) => {
-      const playerTimeline = timelines[player.id] || [];
-      playerTimeline.forEach((song, cIdx) => {
-        cardsForBoard.push({
-          id: song.id ?? `p${pIdx}-c${cIdx}`,
-          playerIndex: pIdx,
-          sideIndex: pIdx,
-          artist: song.artist || "",
-          title: song.title || "",
-          year: song.year || "",
-          spotifyId: song.spotifyId || "",
-          hidden: false,
-          colorIndex: Math.abs(Number(song.id) || (pIdx + cIdx)) % 5
-        });
-      });
-    });
-
-    const boardSyncKey = JSON.stringify({
-      playerCount: players.length,
-      playerIndex,
-      cards: cardsForBoard.map(c => `${c.id}|${c.playerIndex}|${c.hidden}|${c.artist}|${c.year}|${c.title}`)
-    });
-
-    if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
-      threeBoard.dataset.lastBoardSyncKey = boardSyncKey;
-      window.setBoardCards(cardsForBoard, -1, players.length);
-    }
-  if (typeof window.setBoardCards === "function" && activePlayer) {
-    const baseTimeline = [...(timelines[activePlayer.id] || [])];
-    const cardsForBoard = baseTimeline.map((song, idx) => ({
-      id: song.id,
-      artist: song.artist || "",
-      title: song.title || "",
-      year: song.year || "",
-      hidden: false,
-      colorIndex: Math.abs(Number(song.id) || idx) % 5
-    }));
-
-    let activeCardIndex = -1;
-
-    if (currentCard && !currentCard.revealed && currentCard.song) {
-      const insertPos = Number.isInteger(currentCard.position)
-        ? Math.max(0, Math.min(currentCard.position, cardsForBoard.length))
-        : cardsForBoard.length;
-
-      cardsForBoard.splice(insertPos, 0, {
-        id: "active-hidden-card",
-        artist: "",
-        title: "",
-        year: "",
-        hidden: true,
-        colorIndex: 1
-      });
-      activeCardIndex = insertPos;
-    }
-
-    const boardSyncKey = JSON.stringify({
-      cards: cardsForBoard.map(c => `${c.id}|${c.hidden}|${c.artist}|${c.year}|${c.title}`),
-      activeCardIndex,
-      revealed: Boolean(currentCard?.revealed),
-      position: currentCard?.position ?? null
-    });
-
- 
-
-    if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
-      threeBoard.dataset.lastBoardSyncKey = boardSyncKey;
-      window.setBoardCards(cardsForBoard, activeCardIndex);
-    }
-
-    if (
-      currentCard &&
-      currentCard.revealed &&
-      currentCard.song &&
-      typeof window.revealBoardCard === "function"
-    ) {
-      const revealedIndex = currentCard.correct
-        ? Math.max(
-            0,
-            baseTimeline.findIndex(
-              s =>
-                s.id === currentCard.song.id ||
-                (s.title === currentCard.song.title && s.year === currentCard.song.year)
-            )
-          )
-        : Math.max(0, Math.min(Number(currentCard.position) || 0, cardsForBoard.length - 1));
-
-      window.revealBoardCard(
-        revealedIndex,
-        {
-          id: currentCard.song.id,
-          artist: currentCard.song.artist || "",
-          title: currentCard.song.title || "",
-          year: currentCard.song.year || "",
-          hidden: false,
-          colorIndex: 3
-        },
-        2200
-      );
-    }
-  }
   if (typeof window.setBoardTurnState === "function") {
     window.setBoardTurnState({
       playerCount: players.length,
