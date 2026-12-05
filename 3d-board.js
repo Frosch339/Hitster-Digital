@@ -30,9 +30,20 @@ window.init3DBoard = function (container) {
   const height = Math.max(container.clientHeight, 1);
 
   const fogColor = new THREE.Color("#060b18");
-  const scene = new THREE.Scene();
-  scene.background = fogColor.clone();
-  scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.018);
+const scene = new THREE.Scene();
+scene.background = fogColor.clone();
+scene.fog = new THREE.FogExp2(fogColor.getHex(), 0.018);
+
+const ambientLight = new THREE.AmbientLight("#fff3e4", 0.65);
+scene.add(ambientLight);
+
+const keyLight = new THREE.DirectionalLight("#ffe8cc", 1.25);
+keyLight.position.set(10, 18, 12);
+scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight("#b8d4ff", 0.45);
+fillLight.position.set(-12, 10, -10);
+scene.add(fillLight);
 const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 180);
 camera.position.set(0, 14.5, 20.5);
 camera.lookAt(0, 0.0, 0.0);
@@ -181,59 +192,48 @@ camera.lookAt(0, 0.0, 0.0);
     return tex;
   }
  
-  // HIER kommt Schritt 1 (function createRealisticWoodTexture() { ... }) hin:
   function createRealisticWoodTexture() {
-    const size = 1024;
-    const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext("2d");
+  const size = 1024;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
 
-    // Ruhiger, warmer Nussbaum-/Eichen-Ton mit weichem Verlauf
-    const grad = ctx.createLinearGradient(0, 0, 0, size);
-    grad.addColorStop(0.0, "#54341e");
-    grad.addColorStop(0.5, "#694226");
-    grad.addColorStop(1.0, "#4b2e19");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, size);
+  baseGrad.addColorStop(0.0, "#5c3820");
+  baseGrad.addColorStop(0.5, "#75492b");
+  baseGrad.addColorStop(1.0, "#4e2e19");
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, size, size);
 
-    // Sanfte, weitläufige Holzmaserung (nicht zu wild oder pixelig)
-    for (let i = 0; i < 650; i++) {
-      const y = (i / 650) * size + (Math.random() - 0.5) * 6;
-      const amp = 3 + Math.random() * 6;
-      const freq = 0.003 + Math.random() * 0.004;
-      const phase = Math.random() * Math.PI * 2;
-      const light = Math.random() > 0.5;
+  for (let i = 0; i < 900; i++) {
+    const y = (i / 900) * size + (Math.random() - 0.5) * 5;
+    const amp = 2.5 + Math.random() * 5;
+    const freq = 0.003 + Math.random() * 0.003;
+    const phase = Math.random() * Math.PI * 2;
+    const isLight = Math.random() > 0.5;
 
-      ctx.strokeStyle = light
-        ? `rgba(235, 190, 145, ${0.015 + Math.random() * 0.03})`
-        : `rgba(22, 11, 4, ${0.02 + Math.random() * 0.045})`;
-      ctx.lineWidth = 0.8 + Math.random() * 1.4;
+    ctx.strokeStyle = isLight
+      ? `rgba(245, 205, 160, ${0.02 + Math.random() * 0.035})`
+      : `rgba(20, 10, 4, ${0.025 + Math.random() * 0.05})`;
+    ctx.lineWidth = 0.7 + Math.random() * 1.2;
 
-      ctx.beginPath();
-      for (let x = 0; x <= size; x += 32) {
-        const wy = y + Math.sin(x * freq + phase) * amp;
-        if (x === 0) ctx.moveTo(x, wy);
-        else ctx.lineTo(x, wy);
-      }
-      ctx.stroke();
+    ctx.beginPath();
+    for (let x = 0; x <= size; x += 24) {
+      const wy = y + Math.sin(x * freq + phase) * amp;
+      if (x === 0) ctx.moveTo(x, wy);
+      else ctx.lineTo(x, wy);
     }
-
-    // Dezenter warmer Glanzverlauf für Tiefe
-    const sheen = ctx.createLinearGradient(0, 0, size, size);
-    sheen.addColorStop(0.0, "rgba(255, 225, 190, 0.04)");
-    sheen.addColorStop(0.5, "rgba(255, 235, 210, 0.08)");
-    sheen.addColorStop(1.0, "rgba(15, 7, 2, 0.08)");
-    ctx.fillStyle = sheen;
-    ctx.fillRect(0, 0, size, size);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = maxAniso;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    return tex;
+    ctx.stroke();
   }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
 
   const boardGroup = new THREE.Group();
   scene.add(boardGroup);
@@ -257,131 +257,75 @@ camera.lookAt(0, 0.0, 0.0);
   boardSurface.position.y = 0.01;
   rectTableGroup.add(boardSurface);
 
-  // 2. GESCHLOSSENER METALL-RAND (4 WÄNDE + ECKSTÜCKE + ZIERLEISTE)
-  const railThickness = 0.72;
-  const railHeight = 0.62;
+  /// 2. DURCHGEHENDER ABGERUNDETER HOLZRAND (1-4 SPIELER)
+const railThickness = 0.72;
+const railHeight = 0.62;
+const innerWallMat = new THREE.MeshBasicMaterial({ color: "#0a0f1a" });
 
-  const outerWallMat = new THREE.MeshBasicMaterial({ color: "#323f54" });
-  const innerWallMat = new THREE.MeshBasicMaterial({ color: "#0a0f1a" });
-  const grooveTrimMat = new THREE.MeshBasicMaterial({ color: "#111929" });
-  const topCapMat = new THREE.MeshBasicMaterial({ color: "#4e6282" });
-  const cornerCapMat = new THREE.MeshBasicMaterial({ color: "#62799e" });
+const woodTex = createRealisticWoodTexture();
+woodTex.repeat.set(0.22, 0.22);
 
-  const woodTex = createRealisticWoodTexture();
-  woodTex.repeat.set(1, 1);
+const cozyRailMat = new THREE.MeshStandardMaterial({
+  map: woodTex,
+  roughness: 0.56,
+  metalness: 0.05
+});
 
-  const cozyRailMat = new THREE.MeshBasicMaterial({
-    map: woodTex,
-    color: "#e8d8c8"
+function createRoundedRectFrameGeometry(innerW, innerD, thickness, height, radius) {
+  const outerW = innerW + thickness * 2;
+  const outerD = innerD + thickness * 2;
+  const hw = outerW / 2;
+  const hd = outerD / 2;
+  const r = Math.min(radius, hw * 0.45, hd * 0.45);
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw + r, -hd);
+  shape.lineTo(hw - r, -hd);
+  shape.quadraticCurveTo(hw, -hd, hw, -hd + r);
+  shape.lineTo(hw, hd - r);
+  shape.quadraticCurveTo(hw, hd, hw - r, hd);
+  shape.lineTo(-hw + r, hd);
+  shape.quadraticCurveTo(-hw, hd, -hw, hd - r);
+  shape.lineTo(-hw, -hd + r);
+  shape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+
+  const ihw = innerW / 2;
+  const ihd = innerD / 2;
+  const ir = Math.max(0.15, r - thickness * 0.5);
+  const hole = new THREE.Path();
+  hole.moveTo(-ihw + ir, -ihd);
+  hole.lineTo(ihw - ir, -ihd);
+  hole.quadraticCurveTo(ihw, -ihd, ihw, -ihd + ir);
+  hole.lineTo(ihw, ihd - ir);
+  hole.quadraticCurveTo(ihw, ihd, ihw - ir, ihd);
+  hole.lineTo(-ihw + ir, ihd);
+  hole.quadraticCurveTo(-ihw, ihd, -ihw, ihd - ir);
+  hole.lineTo(-ihw, -ihd + ir);
+  hole.quadraticCurveTo(-ihw, -ihd, -ihw + ir, -ihd);
+  shape.holes.push(hole);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: height,
+    bevelEnabled: true,
+    bevelThickness: 0.025,
+    bevelSize: 0.02,
+    bevelSegments: 3,
+    curveSegments: 24
   });
+  geo.rotateX(Math.PI / 2);
+  geo.translate(0, height, 0);
+  return geo;
+}
 
-  function createHighWall(w, d, x, z, innerFaceAxis) {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, railHeight, d), cozyRailMat);
-    wall.position.set(x, railHeight / 2, z);
-    rectTableGroup.add(wall);
-
-    const groove = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.015, 0.025, d + 0.015),
-      grooveTrimMat
-    );
-    groove.position.set(x, railHeight - 0.035, z);
-    rectTableGroup.add(groove);
-
-    const cap = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.025, 0.03, d + 0.025),
-      cozyRailMat
-    );
-    cap.position.set(x, railHeight + 0.015, z);
-    rectTableGroup.add(cap);
-
-    if (innerFaceAxis === "z+") {
-      const innerPanel = new THREE.Mesh(
-        new THREE.PlaneGeometry(w - 0.08, railHeight - 0.06),
-        innerWallMat
-      );
-      innerPanel.position.set(x, railHeight / 2, z + d / 2 + 0.002);
-     rectTableGroup.add(innerPanel);
-    } else if (innerFaceAxis === "z-") {
-      const innerPanel = new THREE.Mesh(
-        new THREE.PlaneGeometry(w - 0.08, railHeight - 0.06),
-        innerWallMat
-      );
-      innerPanel.rotation.y = Math.PI;
-      innerPanel.position.set(x, railHeight / 2, z - d / 2 - 0.002);
-     rectTableGroup.add(innerPanel);
-    } else if (innerFaceAxis === "x+") {
-      const innerPanel = new THREE.Mesh(
-        new THREE.PlaneGeometry(d - 0.08, railHeight - 0.06),
-        innerWallMat
-      );
-      innerPanel.rotation.y = Math.PI / 2;
-      innerPanel.position.set(x + w / 2 + 0.002, railHeight / 2, z);
-      rectTableGroup.add(innerPanel);
-    } else if (innerFaceAxis === "x-") {
-      const innerPanel = new THREE.Mesh(
-        new THREE.PlaneGeometry(d - 0.08, railHeight - 0.06),
-        innerWallMat
-      );
-      innerPanel.rotation.y = -Math.PI / 2;
-      innerPanel.position.set(x - w / 2 - 0.002, railHeight / 2, z);
-     rectTableGroup.add(innerPanel);
-    }
-  }
-
-  createHighWall(
-    boardWidth + railThickness * 2,
-    railThickness,
-    0,
-    -boardDepth / 2 - railThickness / 2,
-    "z+"
-  );
-  createHighWall(
-    boardWidth + railThickness * 2,
-    railThickness,
-    0,
-    boardDepth / 2 + railThickness / 2,
-    "z-"
-  );
-  createHighWall(
-    railThickness,
-    boardDepth,
-    -boardWidth / 2 - railThickness / 2,
-    0,
-    "x+"
-  );
-  createHighWall(
-    railThickness,
-    boardDepth,
-    boardWidth / 2 + railThickness / 2,
-    0,
-    "x-"
-  );
-
-  const cornerSize = railThickness + 0.04;
-  const cornerX = boardWidth / 2 + railThickness / 2;
-  const cornerZ = boardDepth / 2 + railThickness / 2;
-  const cornerCoords = [
-    [-cornerX, -cornerZ],
-    [cornerX, -cornerZ],
-    [-cornerX, cornerZ],
-    [cornerX, cornerZ]
-  ];
-
-  for (const [cx, cz] of cornerCoords) {
-    const cornerBlock = new THREE.Mesh(
-      new THREE.BoxGeometry(cornerSize, railHeight + 0.035, cornerSize),
-      cozyRailMat
-    );
-    cornerBlock.position.set(cx, (railHeight + 0.035) / 2, cz);
-    rectTableGroup.add(cornerBlock);
-
-    const cornerTop = new THREE.Mesh(
-      new THREE.BoxGeometry(cornerSize + 0.02, 0.035, cornerSize + 0.02),
-      cozyRailMat
-    );
-    cornerTop.position.set(cx, railHeight + 0.045, cz);
-    rectTableGroup.add(cornerTop);
-  }
+const rectFrameGeo = createRoundedRectFrameGeometry(
+  boardWidth,
+  boardDepth,
+  railThickness,
+  railHeight,
+  1.15
+);
+const rectFrameMesh = new THREE.Mesh(rectFrameGeo, cozyRailMat);
+rectTableGroup.add(rectFrameMesh);
 
   // 3. MITTEL-RING: RÄUMLICHE METALLKANTE + SCHARFER LICHTRING + PLATEAU
   const centerRingGroup = new THREE.Group();
@@ -911,35 +855,76 @@ let currentSides = 4;
       side: THREE.DoubleSide
     });
 
-    
     const surfaceMesh = new THREE.Mesh(surfaceGeo, surfaceMat);
     surfaceMesh.position.y = 0.012;
     surfaceMesh.renderOrder = 2;
     polygonTableGroup.add(surfaceMesh);
+
+    function createRoundedPolygonFrameGeometry(polyApothem, polySides, thickness, height, cornerRoundness = 0.85) {
+      const cornerRadius = polyApothem / Math.cos(Math.PI / polySides);
+      const outerApothem = polyApothem + thickness;
+      const outerCornerRadius = outerApothem / Math.cos(Math.PI / polySides);
+
+      const buildPolyPath = (target, rad, rRound) => {
+        const pts = [];
+        for (let i = 0; i < polySides; i++) {
+          const angle = (i * Math.PI * 2) / polySides;
+          pts.push(new THREE.Vector2(Math.sin(angle) * rad, Math.cos(angle) * rad));
+        }
+        for (let i = 0; i < polySides; i++) {
+          const prev = pts[(i - 1 + polySides) % polySides];
+          const curr = pts[i];
+          const next = pts[(i + 1) % polySides];
+
+          const v1 = prev.clone().sub(curr).normalize();
+          const v2 = next.clone().sub(curr).normalize();
+          const pStart = curr.clone().addScaledVector(v1, rRound);
+          const pEnd = curr.clone().addScaledVector(v2, rRound);
+
+          if (i === 0) target.moveTo(pStart.x, pStart.y);
+          else target.lineTo(pStart.x, pStart.y);
+          target.quadraticCurveTo(curr.x, curr.y, pEnd.x, pEnd.y);
+        }
+        target.closePath();
+      };
+
+      const shape = new THREE.Shape();
+      buildPolyPath(shape, outerCornerRadius, cornerRoundness + thickness * 0.4);
+
+      const hole = new THREE.Path();
+      buildPolyPath(hole, cornerRadius, Math.max(0.2, cornerRoundness - thickness * 0.25));
+      shape.holes.push(hole);
+
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: height,
+        bevelEnabled: true,
+        bevelThickness: 0.025,
+        bevelSize: 0.02,
+        bevelSegments: 3,
+        curveSegments: 20
+      });
+      geo.rotateX(Math.PI / 2);
+      geo.translate(0, height, 0);
+      return geo;
+    }
+
+    const polyFrameGeo = createRoundedPolygonFrameGeometry(
+      apothem,
+      sides,
+      railThickness,
+      railHeight,
+      0.85
+    );
+    const polyFrameMesh = new THREE.Mesh(polyFrameGeo, cozyRailMat);
+    polygonTableGroup.add(polyFrameMesh);
 
     for (let s = 0; s < sides; s++) {
       const theta = (s * Math.PI * 2) / sides + Math.PI / sides;
       const dirX = Math.sin(theta);
       const dirZ = Math.cos(theta);
 
-      const wx = dirX * (apothem + railThickness / 2);
-      const wz = dirZ * (apothem + railThickness / 2);
-
-      const wall = new THREE.Mesh(
-        new THREE.BoxGeometry(edgeLen + railThickness * 0.65, railHeight, railThickness),
-        cozyRailMat
-      );
-      wall.position.set(wx, railHeight / 2, wz);
-      wall.rotation.y = theta;
-      polygonTableGroup.add(wall);
-
-      const cap = new THREE.Mesh(
-        new THREE.BoxGeometry(edgeLen + railThickness * 0.68, 0.03, railThickness + 0.025),
-        cozyRailMat
-      );
-      cap.position.set(wx, railHeight + 0.015, wz);
-      cap.rotation.y = theta;
-      polygonTableGroup.add(cap);
+      const innerPanel = new THREE.Mesh(
+    
 
       const innerPanel = new THREE.Mesh(
         new THREE.PlaneGeometry(Math.max(1, edgeLen - 0.16), railHeight - 0.06),
