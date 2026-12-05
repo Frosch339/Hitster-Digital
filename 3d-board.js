@@ -181,12 +181,7 @@ window.init3DBoard = function (container) {
     tex.anisotropy = maxAniso;
     return tex;
   }
-  const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = maxAniso;
-    return tex;
-  }
-
+ 
   // HIER kommt Schritt 1 (function createRealisticWoodTexture() { ... }) hin:
   function createRealisticWoodTexture() {
     const size = 2048;
