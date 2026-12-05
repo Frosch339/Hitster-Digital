@@ -808,20 +808,22 @@ let currentSides = 4;
   function buildPolygonTable(sides) {
     clearPolygonGroup();
 
-    const radius = Math.max(9.6, 7.2 + sides * 0.65);
+   const radius = Math.max(9.6, 7.2 + sides * 0.65);
     const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
     const apothem = radius * Math.cos(Math.PI / sides);
 
-   function createAlignedMetalCapGeometry(polyApothem, polySides, tileSpan = 18.76) {
-      const vertexRadius = polyApothem / Math.cos(Math.PI / polySides);
+    function createPolygonFloorGeometry(polyApothem, polySides, tileSpan = 18.76) {
+      // Ecken liegen genau auf dem Schnittpunkt der benachbarten Wände (Radius = polyApothem / cos(pi / sides))
+      const cornerRadius = polyApothem / Math.cos(Math.PI / polySides);
       const pos = [0, 0, 0];
       const uvs = [0.5, 0.5];
       const idx = [];
 
       for (let i = 0; i < polySides; i++) {
-        const angle = (i * Math.PI * 2) / polySides + Math.PI / polySides;
-        const x = Math.sin(angle) * vertexRadius;
-        const z = Math.cos(angle) * vertexRadius;
+        // Wände liegen bei theta = (s * 2pi) / sides + pi / sides, Ecken liegen genau dazwischen bei (i * 2pi) / sides
+        const angle = (i * Math.PI * 2) / polySides;
+        const x = Math.sin(angle) * cornerRadius;
+        const z = Math.cos(angle) * cornerRadius;
         pos.push(x, 0, z);
         uvs.push(0.5 + x / tileSpan, 0.5 - z / tileSpan);
       }
@@ -829,7 +831,6 @@ let currentSides = 4;
       for (let i = 0; i < polySides; i++) {
         const b = 1 + i;
         const c = 1 + ((i + 1) % polySides);
-        // Normale nach +Y (oben) ausrichten
         idx.push(0, b, c);
       }
 
@@ -845,7 +846,7 @@ let currentSides = 4;
     metalTex.wrapS = THREE.RepeatWrapping;
     metalTex.wrapT = THREE.RepeatWrapping;
 
-    const surfaceGeo = createAlignedMetalCapGeometry(apothem, sides, boardWidth);
+    const surfaceGeo = createPolygonFloorGeometry(apothem, sides, boardWidth);
     const surfaceMat = new THREE.MeshBasicMaterial({
       map: metalTex,
       color: 0xffffff,
