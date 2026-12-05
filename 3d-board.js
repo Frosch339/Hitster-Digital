@@ -812,7 +812,7 @@ let currentSides = 4;
     const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
     const apothem = radius * Math.cos(Math.PI / sides);
 
-    function createAlignedMetalCapGeometry(polyApothem, polySides, tileSpan = 18.76) {
+   function createAlignedMetalCapGeometry(polyApothem, polySides, tileSpan = 18.76) {
       const vertexRadius = polyApothem / Math.cos(Math.PI / polySides);
       const pos = [0, 0, 0];
       const uvs = [0.5, 0.5];
@@ -829,7 +829,8 @@ let currentSides = 4;
       for (let i = 0; i < polySides; i++) {
         const b = 1 + i;
         const c = 1 + ((i + 1) % polySides);
-        idx.push(0, c, b);
+        // Normale nach +Y (oben) ausrichten
+        idx.push(0, b, c);
       }
 
       const geo = new THREE.BufferGeometry();
@@ -847,7 +848,8 @@ let currentSides = 4;
     const surfaceGeo = createAlignedMetalCapGeometry(apothem, sides, boardWidth);
     const surfaceMat = new THREE.MeshBasicMaterial({
       map: metalTex,
-      color: 0xffffff
+      color: 0xffffff,
+      side: THREE.DoubleSide
     });
     const surfaceMesh = new THREE.Mesh(surfaceGeo, surfaceMat);
     surfaceMesh.position.y = 0.012;
