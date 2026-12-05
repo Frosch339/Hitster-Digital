@@ -1533,7 +1533,7 @@ let currentSides = 4;
           camera.position.z + lookDir.z * distAlongRay + rightZ * offsetAlong;
 
         entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, focusX, moveFactor);
-        entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, heightY, moveFactor);
+        entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, focusY, moveFactor);
         entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, focusZ, moveFactor);
         entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, -0.45, moveFactor);
         entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, currentCameraAngle + Math.PI, moveFactor);
