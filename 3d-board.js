@@ -1543,6 +1543,10 @@ let currentSides = 4;
         lookDummy.rotateX(-Math.PI / 3);
         lookDummy.rotateZ(Math.PI);
         entry.mesh.quaternion.slerp(lookDummy.quaternion, moveFactor);
+        if (!entry._focusLogged) {
+          entry._focusLogged = true;
+          console.log("FOCUS ACTIVE:", entry.mesh.position.toArray(), entry.mesh.quaternion.toArray());
+        }
 
         const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, 1.35, moveFactor);
         entry.mesh.scale.set(nextScale, nextScale, nextScale);
