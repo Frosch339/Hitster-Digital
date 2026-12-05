@@ -583,11 +583,11 @@ rectTableGroup.add(rectFrameMesh);
   const tableCardsGroup = new THREE.Group();
   boardGroup.add(tableCardsGroup);
 
-  const cardWidth = 1.56;
+  const cardWidth = 1.62;
   const cardHeight = 0.045;
-  const cardDepth = 2.08;
-  const cardGap = 0.16;
-  const cardRowZ = 3.2;
+  const cardDepth = 1.98;
+  const cardGap = 0.14;
+  const cardRowZ = 3.0;
   const baseCardY = 0.055;
 
   const cardColors = ["#ff2e9f", "#18d2ff", "#39ff88", "#c05cff", "#f59e0b"];
@@ -680,9 +680,9 @@ rectTableGroup.add(rectFrameMesh);
     ctx.restore();
   }
 
-  function createCardCanvasTexture(card = {}, _forceRevealed = false, coverImg = null) {
-    const w = 512;
-    const h = 680;
+ function createCardCanvasTexture(card = {}, _forceRevealed = false, coverImg = null) {
+    const w = 1024;
+    const h = 1360;
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
@@ -691,33 +691,37 @@ rectTableGroup.add(rectFrameMesh);
     const accentHex = card.colorHex || cardColors[(card.colorIndex || 0) % cardColors.length];
 
     ctx.save();
-    drawRoundedRectPath(ctx, 10, 10, w - 20, h - 20, 38);
+    drawRoundedRectPath(ctx, 18, 18, w - 36, h - 36, 68);
     ctx.clip();
 
     const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-    bgGrad.addColorStop(0, "#192236");
-    bgGrad.addColorStop(0.55, "#111827");
-    bgGrad.addColorStop(1, "#0b101b");
+    bgGrad.addColorStop(0, "#1c2740");
+    bgGrad.addColorStop(0.55, "#0f172a");
+    bgGrad.addColorStop(1, "#070b14");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
+    // Kräftiger Farbstreifen oben
     ctx.fillStyle = accentHex;
-    ctx.fillRect(0, 0, w, 10);
+    ctx.fillRect(0, 0, w, 24);
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+
+    // Jahreszahl riesig und extrem kontrastreich oben
     if (card.year !== undefined && card.year !== null && card.year !== "") {
       ctx.fillStyle = "#ffffff";
-      ctx.font = "italic bold 82px Arial, sans-serif";
-      ctx.fillText(String(card.year), w / 2, 86, w - 64);
+      ctx.font = "italic 900 220px Arial, sans-serif";
+      ctx.fillText(String(card.year), w / 2, 185, w - 80);
     }
 
-    const artSize = 290;
+    // Kompaktes Cover in der Mitte (lässt mehr Platz für große Texte)
+    const artSize = 440;
     const artX = (w - artSize) / 2;
-    const artY = 148;
+    const artY = 325;
 
     ctx.save();
-    drawRoundedRectPath(ctx, artX, artY, artSize, artSize, 16);
+    drawRoundedRectPath(ctx, artX, artY, artSize, artSize, 32);
     ctx.clip();
 
     if (coverImg) {
@@ -734,28 +738,30 @@ rectTableGroup.add(rectFrameMesh);
     }
     ctx.restore();
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
-    ctx.lineWidth = 3;
-    drawRoundedRectPath(ctx, artX, artY, artSize, artSize, 16);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
+    ctx.lineWidth = 6;
+    drawRoundedRectPath(ctx, artX, artY, artSize, artSize, 32);
     ctx.stroke();
 
+    // Songtitel sehr groß unten
     if (card.title) {
-      ctx.fillStyle = "#f8fafc";
-      ctx.font = "bold 34px Arial, sans-serif";
-      ctx.fillText(String(card.title), w / 2, 496, w - 56);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 92px Arial, sans-serif";
+      ctx.fillText(String(card.title), w / 2, 915, w - 72);
     }
 
+    // Interpret klar und gut lesbar darunter
     if (card.artist) {
-      ctx.fillStyle = "#cbd5e1";
-      ctx.font = "28px Arial, sans-serif";
-      ctx.fillText(`(${String(card.artist)})`, w / 2, 548, w - 56);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "700 74px Arial, sans-serif";
+      ctx.fillText(String(card.artist), w / 2, 1055, w - 72);
     }
 
     ctx.restore();
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
-    ctx.lineWidth = 5;
-    drawRoundedRectPath(ctx, 10, 10, w - 20, h - 20, 38);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.lineWidth = 10;
+    drawRoundedRectPath(ctx, 18, 18, w - 36, h - 36, 68);
     ctx.stroke();
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -1148,9 +1154,9 @@ let currentSides = 4;
       targetCameraAngle = currentCameraAngle + deltaCW;
     }
 
-   const rectSpan = Math.max(boardWidth, boardDepth);
-  const camDistance = count > 4 ? apothem + 8.5 : rectSpan * 1.08;
-  const camHeight = count > 4 ? Math.min(15.0, 12.0 + (count - 4) * 0.55) : rectSpan * 0.72;
+  const rectSpan = Math.max(boardWidth, boardDepth);
+  const camDistance = count > 4 ? apothem + 8.5 : rectSpan * 0.96;
+  const camHeight = count > 4 ? Math.min(15.0, 12.0 + (count - 4) * 0.55) : rectSpan * 0.64;
 
   cameraTargetPos.set(
     Math.sin(targetCameraAngle) * camDistance,
