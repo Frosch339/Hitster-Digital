@@ -1523,7 +1523,7 @@ let currentSides = 4;
           .subVectors(cameraCurrentLook, camera.position)
           .normalize();
         const distAlongRay = 7.5;
-        const dropBelowRay = 1.65;
+        const dropBelowRay = 0.75;
 
         const focusX =
           camera.position.x + lookDir.x * distAlongRay + rightX * offsetAlong;
@@ -1535,11 +1535,13 @@ let currentSides = 4;
         entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, focusX, moveFactor);
         entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, focusY, moveFactor);
         entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, focusZ, moveFactor);
+
         const lookDummy = new THREE.Object3D();
         lookDummy.position.copy(entry.mesh.position);
         lookDummy.up.copy(camera.up);
         lookDummy.lookAt(camera.position);
         lookDummy.rotateX(-Math.PI / 3);
+        lookDummy.rotateZ(Math.PI);
         entry.mesh.quaternion.slerp(lookDummy.quaternion, moveFactor);
 
         const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, 1.35, moveFactor);
