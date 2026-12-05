@@ -881,6 +881,37 @@ function createTimelineHtml(player, isActive) {
       delete threeBoard.dataset.lastBoardSyncKey;
     }
   }
+  if (threeBoard && typeof window.setBoardCards === "function" && players.length > 0) {
+    const cardsForBoard = [];
+
+    players.forEach((player, pIdx) => {
+      const playerTimeline = timelines[player.id] || [];
+      playerTimeline.forEach((song, cIdx) => {
+        cardsForBoard.push({
+          id: song.id ?? `p${pIdx}-c${cIdx}`,
+          playerIndex: pIdx,
+          sideIndex: pIdx,
+          artist: song.artist || "",
+          title: song.title || "",
+          year: song.year || "",
+          spotifyId: song.spotifyId || "",
+          hidden: false,
+          colorIndex: Math.abs(Number(song.id) || (pIdx + cIdx)) % 5
+        });
+      });
+    });
+
+    const boardSyncKey = JSON.stringify({
+      playerCount: players.length,
+      playerIndex,
+      cards: cardsForBoard.map(c => `${c.id}|${c.playerIndex}|${c.hidden}|${c.artist}|${c.year}|${c.title}`)
+    });
+
+    if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
+      threeBoard.dataset.lastBoardSyncKey = boardSyncKey;
+      window.setBoardCards(cardsForBoard, -1, players.length);
+    }
+  }
 
   if (typeof window.setBoardTurnState === "function") {
     window.setBoardTurnState({
