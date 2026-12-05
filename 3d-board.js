@@ -815,61 +815,112 @@ rectTableGroup.add(rectFrameMesh);
     return `card-${fallbackIdx}`;
   }
 
-  function syncCardMeshes(cards = [], activeIndex = -1) {
+  function getSeatAngleAndEdge(seatIndex, playerCount, rowOffsetFromEdge) {
+    const count = Math.max(1, Number(playerCount) || 1);
+    const safeSeat = (((Number(seatIndex) || 0) % count) + count) % count;
+
+    const wallAngle =
+      count > 4
+        ? Math.PI / count - safeSeat * ((Math.PI * 2) / count)
+        : -(safeSeat * (Math.PI / 2));
+
+    const currentRadius =
+      count > 4 ? Math.max(9.6, 7.2 + count * 0.65) : 7.5;
+    const currentApothem =
+      count > 4 ? currentRadius * Math.cos(Math.PI / count) : 6.2;
+    const halfBoard = Math.max(boardWidth, boardDepth) / 2;
+
+    const edgeDistance =
+      count > 4
+        ? Math.max(3.5, currentApothem - rowOffsetFromEdge)
+        : Math.max(3.5, halfBoard - rowOffsetFromEdge);
+
+    const outX = Math.sin(wallAngle);
+    const outZ = Math.cos(wallAngle);
+    const rightX = Math.cos(wallAngle);
+    const rightZ = -Math.sin(wallAngle);
+    const rotY = Math.atan2(outX, outZ);
+
+    return { outX, outZ, rightX, rightZ, edgeDistance, rotY };
+  }
+
+  function syncCardMeshes(cards = [], activeIndex = -1, playerCount = 4) {
     if (revealTimer) {
       clearTimeout(revealTimer);
       revealTimer = null;
     }
 
-    const nextKeys = new Set();
-    const orderedEntries = [];
+    const count = Math.max(1, Number(playerCount) || 1);
+    const groupedBySeat = new Map();
 
     for (let i = 0; i < cards.length; i++) {
       const cardData = cards[i] || {};
-      const key = getCardKey(cardData, i);
-      nextKeys.add(key);
+      const rawSeat = cardData.playerIndex ?? cardData.sideIndex ?? (i % count);
+      const seatIndex = (((Number(rawSeat) || 0) % count) + count) % count;
 
-      const rowPos = computeRowPosition(i, cards.length);
-      let entry = cardMapByKey.get(key);
-
-      if (!entry) {
-        const mat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
-        const mesh = new THREE.Mesh(sharedCardGeo, mat);
-        mesh.position.set(rowPos.x, rowPos.y + 0.35, rowPos.z);
-        tableCardsGroup.add(mesh);
-
-        entry = {
-          key,
-          mesh,
-          mat,
-          signature: "",
-          targetPos: new THREE.Vector3(rowPos.x, rowPos.y, rowPos.z),
-          targetRotX: 0,
-          targetRotY: 0,
-          targetScale: 1,
-          isInspecting: false
-        };
-        cardMapByKey.set(key, entry);
+      if (!groupedBySeat.has(seatIndex)) {
+        groupedBySeat.set(seatIndex, []);
       }
+      groupedBySeat.get(seatIndex).push({ cardData, globalIndex: i });
+    }
 
-      const nextSig = `${cardData.artist || ""}|${cardData.year || ""}|${cardData.title || ""}|${cardData.colorIndex ?? 0}|${cardData.coverUrl || ""}`;
-      if (entry.signature !== nextSig) {
-        refreshCardTexture(entry, cardData, false);
-        entry.signature = nextSig;
+    const nextKeys = new Set();
+    const orderedEntries = [];
+    const rowOffsetFromEdge = Math.max(2.6, Math.max(boardWidth, boardDepth) / 2 - cardRowZ);
+
+    for (const [seatIndex, seatCards] of groupedBySeat.entries()) {
+      const totalInRow = seatCards.length;
+      const span = Math.max(0, totalInRow - 1) * (cardWidth + cardGap);
+      const seatGeom = getSeatAngleAndEdge(seatIndex, count, rowOffsetFromEdge);
+
+      for (let idxInRow = 0; idxInRow < totalInRow; idxInRow++) {
+        const { cardData, globalIndex } = seatCards[idxInRow];
+        const key = getCardKey(cardData, globalIndex);
+        nextKeys.add(key);
+
+        const along = -span / 2 + idxInRow * (cardWidth + cardGap);
+        const posX = seatGeom.outX * seatGeom.edgeDistance + seatGeom.rightX * along;
+        const posZ = seatGeom.outZ * seatGeom.edgeDistance + seatGeom.rightZ * along;
+        const isActive = globalIndex === activeIndex;
+        const posY = isActive ? baseCardY + 0.14 : baseCardY;
+
+        let entry = cardMapByKey.get(key);
+
+        if (!entry) {
+          const mat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+          const mesh = new THREE.Mesh(sharedCardGeo, mat);
+          mesh.position.set(posX, posY + 0.35, posZ);
+          mesh.rotation.y = seatGeom.rotY;
+          tableCardsGroup.add(mesh);
+
+          entry = {
+            key,
+            mesh,
+            mat,
+            signature: "",
+            targetPos: new THREE.Vector3(posX, posY, posZ),
+            targetRotX: 0,
+            targetRotY: seatGeom.rotY,
+            targetScale: 1,
+            isInspecting: false
+          };
+          cardMapByKey.set(key, entry);
+        }
+
+        const nextSig = `${cardData.artist || ""}|${cardData.year || ""}|${cardData.title || ""}|${cardData.colorIndex ?? 0}|${cardData.coverUrl || ""}`;
+        if (entry.signature !== nextSig) {
+          refreshCardTexture(entry, cardData, false);
+          entry.signature = nextSig;
+        }
+
+        entry.isInspecting = false;
+        entry.targetPos.set(posX, posY, posZ);
+        entry.targetRotX = 0;
+        entry.targetRotY = seatGeom.rotY;
+        entry.targetScale = isActive ? 1.05 : 1.0;
+
+        orderedEntries[globalIndex] = entry;
       }
-
-      entry.isInspecting = false;
-      const isActive = i === activeIndex;
-      entry.targetPos.set(
-        rowPos.x,
-        isActive ? baseCardY + 0.14 : rowPos.y,
-        rowPos.z
-      );
-      entry.targetRotX = 0;
-      entry.targetRotY = 0;
-      entry.targetScale = isActive ? 1.05 : 1.0;
-
-      orderedEntries.push(entry);
     }
 
     for (const [key, entry] of cardMapByKey.entries()) {
@@ -881,43 +932,11 @@ rectTableGroup.add(rectFrameMesh);
       }
     }
 
-    activeCardEntries = orderedEntries;
+    activeCardEntries = orderedEntries.filter(Boolean);
   }
 
-  window.setBoardCards = function (cards = [], activeIndex = -1) {
-    syncCardMeshes(cards, activeIndex);
-  };
-
-  window.revealBoardCard = function (cardIndex, updatedCardData = null, holdMs = 2200) {
-    const entry = activeCardEntries[cardIndex];
-    if (!entry) return;
-
-    if (revealTimer) {
-      clearTimeout(revealTimer);
-      revealTimer = null;
-    }
-
-    if (updatedCardData) {
-    refreshCardTexture(entry, updatedCardData, true);
-    entry.signature = `revealed|${updatedCardData.artist || ""}|${updatedCardData.year || ""}|${updatedCardData.title || ""}|${updatedCardData.coverUrl || ""}`;
-  }
-
-    const returnPos = entry.targetPos.clone();
-    returnPos.y = baseCardY;
-
-    entry.isInspecting = true;
-    entry.targetPos.set(0, 2.25, 4.35);
-    entry.targetRotX = -0.52;
-    entry.targetRotY = 0;
-    entry.targetScale = 1.65;
-
-    revealTimer = setTimeout(() => {
-      entry.isInspecting = false;
-      entry.targetPos.copy(returnPos);
-      entry.targetRotX = 0;
-      entry.targetRotY = 0;
-      entry.targetScale = 1.0;
-    }, holdMs);
+  window.setBoardCards = function (cards = [], activeIndex = -1, playerCount = 4) {
+    syncCardMeshes(cards, activeIndex, playerCount);
   };
   
   
