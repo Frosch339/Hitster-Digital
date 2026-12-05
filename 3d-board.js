@@ -820,7 +820,7 @@ let currentSides = 4;
         const x = Math.sin(angle) * polyRadius;
         const z = Math.cos(angle) * polyRadius;
         pos.push(x, 0, z);
-        uvs.push(0.5 + (x / (polyRadius * 2)), 0.5 - (z / (polyRadius * 2)));
+        uvs.push(0.5 + x / (polyRadius * 2), 0.5 - z / (polyRadius * 2));
       }
 
       for (let i = 0; i < polySides; i++) {
@@ -848,9 +848,9 @@ let currentSides = 4;
     const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
     const apothem = radius * Math.cos(Math.PI / sides);
 
-    // Boden nur ab 5 Seiten/Spielern aufbauen – direkt im (x, z)-Raum wie die Wände
+    // Boden nur ab 5 Seiten/Spielern aufbauen – exakt auf die Ecken ausgerichtet
     if (sides >= 5) {
-      const outerApothem = apothem + railThickness;
+      const outerApothem = apothem + railThickness + 0.15;
       const floorVertexRadius = outerApothem / Math.cos(Math.PI / sides);
       const floorGeo = createPolygonCapGeometry(floorVertexRadius, sides);
 
@@ -859,10 +859,9 @@ let currentSides = 4;
         side: THREE.DoubleSide
       });
       const polygonFloorMesh = new THREE.Mesh(floorGeo, floorMat);
-      polygonFloorMesh.position.y = -0.02;
+      polygonFloorMesh.position.y = -0.04;
       polygonTableGroup.add(polygonFloorMesh);
     }
-  
 
     for (let s = 0; s < sides; s++) {
       const theta = (s * Math.PI * 2) / sides + Math.PI / sides;
