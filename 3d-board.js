@@ -1535,8 +1535,12 @@ let currentSides = 4;
         entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, focusX, moveFactor);
         entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, focusY, moveFactor);
         entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, focusZ, moveFactor);
-        entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, -0.45, moveFactor);
-        entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, currentCameraAngle + Math.PI, moveFactor);
+        const lookDummy = new THREE.Object3D();
+        lookDummy.position.copy(entry.mesh.position);
+        lookDummy.up.copy(camera.up);
+        lookDummy.lookAt(camera.position);
+        lookDummy.rotateX(-Math.PI / 3);
+        entry.mesh.quaternion.slerp(lookDummy.quaternion, moveFactor);
 
         const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, 1.35, moveFactor);
         entry.mesh.scale.set(nextScale, nextScale, nextScale);
