@@ -1164,7 +1164,7 @@ let currentSides = 4;
     Math.cos(targetCameraAngle) * camDistance
   );
 
-  cameraLookTarget.set(0.0, 0.0, 0.0);
+  cameraLookTarget.set(0.0, -0.8, 1.8);
     };
   
   // 5. ANIMATION LOOP
