@@ -1442,7 +1442,7 @@ let currentSides = 4;
 
     // Zu ratende Karte: entweder auf dem Tisch (Mitte) oder im Fokus vor/über der Hand
     if (guessCardMesh.visible) {
-      if (handFocusEnabled && turnPhase === "guessing") {
+      if (handFocusEnabled && (turnPhase === "guessing" || turnPhase === "idle")) {
         const focusGuessX = camera.position.x - forwardX * 6.0;
         const focusGuessZ = camera.position.z - forwardZ * 6.0;
         const focusGuessY = camera.position.y - 1.55;
@@ -1495,7 +1495,7 @@ let currentSides = 4;
       const cardSeat = Number(entry.cardData?.playerIndex ?? entry.cardData?.sideIndex ?? -1);
       const isCurrentTurnCard =
         handFocusEnabled &&
-        turnPhase === "guessing" &&
+        (turnPhase === "guessing" || turnPhase === "idle") &&
         !entry.isInspecting &&
         cardSeat === currentActivePlayerIndex;
 
