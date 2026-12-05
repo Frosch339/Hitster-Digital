@@ -840,9 +840,12 @@ let currentSides = 4;
     const surfaceGeo = createPolygonCapGeometry(radius, sides);
     const surfaceMesh = new THREE.Mesh(
       surfaceGeo,
-      new THREE.MeshBasicMaterial({ map: createBrushedMetalTexture() })
+      new THREE.MeshBasicMaterial({
+        map: createBrushedMetalTexture(),
+        color: "#b8cce8"
+      })
     );
-    surfaceMesh.position.y = 0.011;
+    surfaceMesh.position.y = 0.012;
     polygonTableGroup.add(surfaceMesh);
 
     const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
