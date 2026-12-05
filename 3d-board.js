@@ -1155,8 +1155,8 @@ let currentSides = 4;
     }
 
   const rectSpan = Math.max(boardWidth, boardDepth);
-  const camDistance = count > 4 ? apothem + 8.5 : rectSpan * 0.92;
-  const camHeight = count > 4 ? Math.min(18.0, 14.0 + (count - 4) * 0.65) : rectSpan * 0.92;
+  const camDistance = count > 4 ? apothem + 8.0 : rectSpan * 0.85;
+  const camHeight = count > 4 ? Math.min(17.5, 13.5 + (count - 4) * 0.6) : rectSpan * 0.87;
 
   cameraTargetPos.set(
     Math.sin(targetCameraAngle) * camDistance,
