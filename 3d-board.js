@@ -954,7 +954,41 @@ rectTableGroup.add(rectFrameMesh);
   window.setBoardCards = function (cards = [], activeIndex = -1, playerCount = 4) {
     syncCardMeshes(cards, activeIndex, playerCount);
   };
-  
+  window.dealRandomStartCards = function (playerCount = 4, cardsPerPlayer = 1) {
+    const count = Math.max(1, Number(playerCount) || 4);
+    const perPlayer = Math.max(1, Number(cardsPerPlayer) || 1);
+    const pool = Array.isArray(window.songs) ? window.songs : [];
+
+    if (!pool.length) {
+      console.warn("window.songs ist leer oder nicht geladen.");
+      return;
+    }
+
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    const startCards = [];
+    let poolCursor = 0;
+
+    for (let p = 0; p < count; p++) {
+      for (let c = 0; c < perPlayer; c++) {
+        const song = shuffled[poolCursor % shuffled.length];
+        poolCursor++;
+
+        startCards.push({
+          id: song.id ?? `start-p${p}-${c}-${Math.random().toString(36).slice(2, 7)}`,
+          playerIndex: p,
+          sideIndex: p,
+          year: song.year ?? "",
+          title: song.title ?? "",
+          artist: song.artist ?? "",
+          spotifyId: song.spotifyId ?? "",
+          colorIndex: (Number(song.id) || (p + c)) % cardColors.length
+        });
+      }
+    }
+
+    window.setBoardTurnState({ playerCount: count, activePlayerIndex: 0 });
+    window.setBoardCards(startCards, -1, count);
+  };
   
 let currentSides = 4;
   let cameraTargetPos = new THREE.Vector3(0, 9.2, 13.8);
