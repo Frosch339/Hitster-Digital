@@ -809,6 +809,8 @@ let currentSides = 4;
     clearPolygonGroup();
 
     const radius = Math.max(9.6, 7.2 + sides * 0.65);
+    const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
+    const apothem = radius * Math.cos(Math.PI / sides);
 
     function createPolygonCapGeometry(polyRadius, polySides) {
       const pos = [0, 0, 0];
@@ -837,7 +839,9 @@ let currentSides = 4;
       return geo;
     }
 
-    const surfaceGeo = createPolygonCapGeometry(radius, sides);
+    // Gebürstete Metallfläche exakt auf die Polygon-Ecken ausgerichtet
+    const vertexRadius = radius / Math.cos(Math.PI / sides);
+    const surfaceGeo = createPolygonCapGeometry(vertexRadius, sides);
     const surfaceMesh = new THREE.Mesh(
       surfaceGeo,
       new THREE.MeshBasicMaterial({
@@ -847,9 +851,6 @@ let currentSides = 4;
     );
     surfaceMesh.position.y = 0.012;
     polygonTableGroup.add(surfaceMesh);
-
-    const edgeLen = 2 * radius * Math.sin(Math.PI / sides);
-    const apothem = radius * Math.cos(Math.PI / sides);
 
     // Boden nur ab 5 Seiten/Spielern aufbauen – exakt auf die Ecken ausgerichtet
     if (sides >= 5) {
