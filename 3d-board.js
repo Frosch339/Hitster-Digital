@@ -1519,12 +1519,6 @@ let currentSides = 4;
       if (isCurrentTurnCard) {
         const fanSpread = 0.88;
         const offsetAlong = (entry.handIdx - (entry.handTotal - 1) / 2) * fanSpread;
-        const distFromCam = 6.4;
-        const heightY = camera.position.y - 2.65;
-
-        const focusX = camera.position.x - forwardX * distFromCam + rightX * offsetAlong;
-        const focusZ = camera.position.z - forwardZ * distFromCam + rightZ * offsetAlong;
-
         const lookDir = new THREE.Vector3()
           .subVectors(cameraCurrentLook, camera.position)
           .normalize();
