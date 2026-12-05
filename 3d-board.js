@@ -637,6 +637,19 @@ rectTableGroup.add(rectFrameMesh);
     });
     geo.rotateX(Math.PI / 2);
     geo.translate(0, h, 0);
+
+    // UVs auf 0..1 normieren, damit die Textur vollflächig und richtig herum auf der Karte liegt
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const u = THREE.MathUtils.clamp((x + hw) / w, 0, 1);
+      const v = THREE.MathUtils.clamp(1 - (z + hd) / d, 0, 1);
+      uv.setXY(i, u, v);
+    }
+    uv.needsUpdate = true;
+
     return geo;
   }
 
