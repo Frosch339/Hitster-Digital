@@ -2,6 +2,9 @@ import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import { HorizontalBlurShader } from "three/examples/jsm/shaders/HorizontalBlurShader.js";
+import { VerticalBlurShader } from "three/examples/jsm/shaders/VerticalBlurShader.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 let currentAnimFrameId = null;
@@ -67,7 +70,14 @@ camera.lookAt(0, 0.0, 0.0);
     0.35
   );
   composer.addPass(bloomPass);
-
+const hBlurPass = new ShaderPass(HorizontalBlurShader);
+  const vBlurPass = new ShaderPass(VerticalBlurShader);
+  hBlurPass.uniforms.h.value = 0;
+  vBlurPass.uniforms.v.value = 0;
+  hBlurPass.enabled = false;
+  vBlurPass.enabled = false;
+  composer.addPass(hBlurPass);
+  composer.addPass(vBlurPass);
   const outputPass = new OutputPass();
   composer.addPass(outputPass);
 
@@ -583,11 +593,11 @@ rectTableGroup.add(rectFrameMesh);
   const tableCardsGroup = new THREE.Group();
   boardGroup.add(tableCardsGroup);
 
-  const cardWidth = 1.62;
+  const cardWidth = 1.14;
   const cardHeight = 0.045;
-  const cardDepth = 1.98;
+  const cardDepth = 1.39;
   const cardGap = 0.14;
-  const cardRowZ = 5.4;
+  const cardRowZ = 7.75;
   const baseCardY = 0.055;
 
   const cardColors = ["#ff2e9f", "#18d2ff", "#39ff88", "#c05cff", "#f59e0b"];
@@ -907,6 +917,12 @@ rectTableGroup.add(rectFrameMesh);
           cardMapByKey.set(key, entry);
         }
 
+        
+        entry.cardData = cardData;
+        entry.handIdx = idxInRow;
+        entry.handTotal = totalInRow;
+       
+
         const nextSig = `${cardData.artist || ""}|${cardData.year || ""}|${cardData.title || ""}|${cardData.colorIndex ?? 0}|${cardData.coverUrl || ""}`;
         if (entry.signature !== nextSig) {
           refreshCardTexture(entry, cardData, false);
@@ -1133,9 +1149,15 @@ let currentSides = 4;
       buildPolygonTable(desiredSides);
     }
   }
-    window.setBoardTurnState = function ({ playerCount = 1, activePlayerIndex = 0 } = {}) {
+  let currentPlayerCount = 1;
+  let currentActivePlayerIndex = 0;
+
+  window.setBoardTurnState = function ({ playerCount = 1, activePlayerIndex = 0 } = {}) {
     const count = Math.max(1, Number(playerCount) || 1);
     const idx = (((Number(activePlayerIndex) || 0) % count) + count) % count;
+
+    currentPlayerCount = count;
+    currentActivePlayerIndex = idx;
 
     applyTableShape(count);
 
@@ -1247,17 +1269,48 @@ let currentSides = 4;
       col.spillMat.opacity = 0.1 + col.currentLevel * 0.28;
     }
 
-     for (let i = 0; i < activeCardEntries.length; i++) {
+    for (let i = 0; i < activeCardEntries.length; i++) {
       const entry = activeCardEntries[i];
-      const moveFactor = 1 - Math.exp(-delta * 3.2);
-      entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, entry.targetPos.x, moveFactor);
-      entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, entry.targetPos.y, moveFactor);
-      entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, entry.targetPos.z, moveFactor);
-      entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, entry.targetRotX, moveFactor);
-      entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, entry.targetRotY, moveFactor);
+      const moveFactor = 1 - Math.exp(-delta * 4.5);
 
-      const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, entry.targetScale, moveFactor);
-      entry.mesh.scale.set(nextScale, nextScale, nextScale);
+      const cardSeat = Number(entry.cardData?.playerIndex ?? entry.cardData?.sideIndex ?? -1);
+      const isCurrentTurnCard =
+        handFocusEnabled &&
+        !entry.isInspecting &&
+        cardSeat === currentActivePlayerIndex;
+
+      if (isCurrentTurnCard) {
+        const forwardX = Math.sin(currentCameraAngle);
+        const forwardZ = Math.cos(currentCameraAngle);
+        const rightX = Math.cos(currentCameraAngle);
+        const rightZ = -Math.sin(currentCameraAngle);
+
+        const fanSpread = 0.88;
+        const offsetAlong = (entry.handIdx - (entry.handTotal - 1) / 2) * fanSpread;
+        const distFromCam = 6.4;
+        const heightY = camera.position.y - 2.5;
+
+        const focusX = camera.position.x - forwardX * distFromCam + rightX * offsetAlong;
+        const focusZ = camera.position.z - forwardZ * distFromCam + rightZ * offsetAlong;
+
+        entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, focusX, moveFactor);
+        entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, heightY, moveFactor);
+        entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, focusZ, moveFactor);
+        entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, -0.45, moveFactor);
+        entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, currentCameraAngle + Math.PI, moveFactor);
+
+        const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, 1.35, moveFactor);
+        entry.mesh.scale.set(nextScale, nextScale, nextScale);
+      } else {
+        entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, entry.targetPos.x, moveFactor);
+        entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, entry.targetPos.y, moveFactor);
+        entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, entry.targetPos.z, moveFactor);
+        entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, entry.targetRotX, moveFactor);
+        entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, entry.targetRotY, moveFactor);
+
+        const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, entry.targetScale, moveFactor);
+        entry.mesh.scale.set(nextScale, nextScale, nextScale);
+      }
     }
 
    const camFactor = 1 - Math.exp(-delta * 3.0);
@@ -1270,7 +1323,14 @@ let currentSides = 4;
 
     cameraCurrentLook.lerp(cameraLookTarget, camFactor);
     camera.lookAt(cameraCurrentLook);
-    
+    const targetBlurStrength = handFocusEnabled ? 0.0014 : 0;
+    const blurFactor = 1 - Math.exp(-delta * 6.0);
+    const nextH = THREE.MathUtils.lerp(hBlurPass.uniforms.h.value, targetBlurStrength, blurFactor);
+    const nextV = THREE.MathUtils.lerp(vBlurPass.uniforms.v.value, targetBlurStrength, blurFactor);
+    hBlurPass.uniforms.h.value = nextH;
+    vBlurPass.uniforms.v.value = nextV;
+    hBlurPass.enabled = nextH > 0.00002;
+    vBlurPass.enabled = nextV > 0.00002;
     composer.render();
   }
   animate();
@@ -1284,6 +1344,8 @@ let currentSides = 4;
     renderer.setSize(w, h);
     composer.setSize(w, h);
     bloomPass.setSize(w, h);
+    if (hBlurPass.setSize) hBlurPass.setSize(w, h);
+    if (vBlurPass.setSize) vBlurPass.setSize(w, h);
   };
   window.addEventListener("resize", currentResizeHandler);
 
