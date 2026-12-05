@@ -976,6 +976,120 @@ let currentSides = 4;
       if (child.geometry) child.geometry.dispose();
     }
   }
+  // 1) Zu ratende Karte auf dem Tisch erscheinen lassen (z. B. nach Kamera-Drehung)
+  window.showGuessCardOnTable = function (cardData = {}) {
+    currentGuessCard = cardData;
+    guessCardRevealed = false;
+    guessCardMesh.visible = true;
+    guessCardMesh.position.set(0, 0.35, 0);
+    guessCardMesh.rotation.set(0, currentCameraAngle, 0);
+    guessCardMesh.scale.setScalar(0.9);
+    guessCardMat.opacity = 1;
+
+    if (guessCardMat.map) guessCardMat.map.dispose();
+    guessCardMat.map = createCardCanvasTexture(
+      { ...cardData, title: "?", artist: "Zu raten", year: "?" },
+      false,
+      null
+    );
+    guessCardMat.needsUpdate = true;
+  };
+
+  // 2) Handkarten des aktiven Spielers + zu ratende Karte zur Kamera holen
+  window.openHandFocusWithGuessCard = function (cardData = null) {
+    if (cardData) {
+      currentGuessCard = cardData;
+    }
+    if (currentGuessCard && !guessCardMesh.visible) {
+      window.showGuessCardOnTable(currentGuessCard);
+    }
+    turnPhase = "guessing";
+    handFocusEnabled = true;
+  };
+
+  // 3) Spieler sortiert Karte über Smartphone in Lücke `insertIndex` ein
+  window.placeGuessCardInSlot = function (insertIndex = 0, cardData = null) {
+    const activeData = cardData || currentGuessCard || {};
+    placedCardInsertIndex = Math.max(0, Number(insertIndex) || 0);
+    placedCardRevealed = false;
+    turnPhase = "placing";
+
+    // Alte Platzierungs-Karte falls vorhanden entfernen
+    if (placedCardEntry) {
+      tableCardsGroup.remove(placedCardEntry.mesh);
+      if (placedCardEntry.mat.map) placedCardEntry.mat.map.dispose();
+      placedCardEntry.mat.dispose();
+      placedCardEntry = null;
+    }
+
+    const mat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+    const mesh = new THREE.Mesh(sharedCardGeo, mat);
+    mesh.position.copy(guessCardMesh.visible ? guessCardMesh.position : new THREE.Vector3(0, 1.5, 0));
+    mesh.rotation.copy(guessCardMesh.rotation);
+    mesh.scale.copy(guessCardMesh.scale);
+    tableCardsGroup.add(mesh);
+
+    mat.map = createCardCanvasTexture(
+      { ...activeData, title: "?", artist: "Eingesetzt", year: "?" },
+      false,
+      null
+    );
+    mat.needsUpdate = true;
+
+    placedCardEntry = {
+      mesh,
+      mat,
+      cardData: activeData,
+      insertIndex: placedCardInsertIndex,
+      targetPos: new THREE.Vector3(),
+      targetRotX: 0,
+      targetRotY: 0,
+      targetScale: 1
+    };
+
+    // Zu ratende Fokus-Karte ausblenden, da sie jetzt in die Reihe fliegt
+    guessCardMesh.visible = false;
+    handFocusEnabled = false;
+  };
+
+  // 4) Spieler klickt am Smartphone auf "Auflösen" (isCorrect = true/false)
+  window.resolvePlacedCard = function (isCorrect = true, revealedCardData = null) {
+    const finalData = revealedCardData || placedCardEntry?.cardData || currentGuessCard || {};
+    turnPhase = "revealing";
+
+    if (placedCardEntry && isCorrect) {
+      placedCardRevealed = true;
+      if (placedCardEntry.mat.map) placedCardEntry.mat.map.dispose();
+      placedCardEntry.mat.map = createCardCanvasTexture(finalData, true, null);
+      placedCardEntry.mat.needsUpdate = true;
+
+      // Nach kurzem Moment alle Karten wieder auf den Tisch senken
+      setTimeout(() => {
+        if (placedCardEntry) {
+          tableCardsGroup.remove(placedCardEntry.mesh);
+          if (placedCardEntry.mat.map) placedCardEntry.mat.map.dispose();
+          placedCardEntry.mat.dispose();
+          placedCardEntry = null;
+        }
+        currentGuessCard = null;
+        placedCardInsertIndex = null;
+        turnPhase = "idle";
+        handFocusEnabled = false;
+      }, 1300);
+    } else {
+      // Falsch: Karte verschwindet und alle Karten senken sich wieder auf den Tisch
+      if (placedCardEntry) {
+        tableCardsGroup.remove(placedCardEntry.mesh);
+        if (placedCardEntry.mat.map) placedCardEntry.mat.map.dispose();
+        placedCardEntry.mat.dispose();
+        placedCardEntry = null;
+      }
+      currentGuessCard = null;
+      placedCardInsertIndex = null;
+      turnPhase = "idle";
+      handFocusEnabled = false;
+    }
+  };
 
   function buildPolygonTable(sides) {
     clearPolygonGroup();
@@ -1151,7 +1265,24 @@ let currentSides = 4;
   }
   let currentPlayerCount = 1;
   let currentActivePlayerIndex = 0;
+  let turnPhase = "idle"; // "idle" | "guessing" | "placing" | "revealing"
+  let currentGuessCard = null;
+  let guessCardRevealed = false;
+  let placedCardEntry = null;
+  let placedCardInsertIndex = null;
+  let placedCardRevealed = false;
+  let handFocusEnabled = false;
+  let handFocusTimer = null;
 
+  const guessCardMat = new THREE.MeshBasicMaterial({
+    color: "#ffffff",
+    transparent: true,
+    opacity: 0
+  });
+  const guessCardMesh = new THREE.Mesh(sharedCardGeo, guessCardMat);
+  guessCardMesh.visible = false;
+  guessCardMesh.scale.setScalar(0.85);
+  tableCardsGroup.add(guessCardMesh);
   window.setBoardTurnState = function ({ playerCount = 1, activePlayerIndex = 0 } = {}) {
     const count = Math.max(1, Number(playerCount) || 1);
     const idx = (((Number(activePlayerIndex) || 0) % count) + count) % count;
@@ -1269,26 +1400,76 @@ let currentSides = 4;
       col.spillMat.opacity = 0.1 + col.currentLevel * 0.28;
     }
 
+    const moveFactor = 1 - Math.exp(-delta * 4.5);
+    const forwardX = Math.sin(currentCameraAngle);
+    const forwardZ = Math.cos(currentCameraAngle);
+    const rightX = Math.cos(currentCameraAngle);
+    const rightZ = -Math.sin(currentCameraAngle);
+
+    // Zu ratende Karte: entweder auf dem Tisch (Mitte) oder im Fokus vor/über der Hand
+    if (guessCardMesh.visible) {
+      if (handFocusEnabled && turnPhase === "guessing") {
+        const focusGuessX = camera.position.x - forwardX * 6.0;
+        const focusGuessZ = camera.position.z - forwardZ * 6.0;
+        const focusGuessY = camera.position.y - 1.55;
+
+        guessCardMesh.position.x = THREE.MathUtils.lerp(guessCardMesh.position.x, focusGuessX, moveFactor);
+        guessCardMesh.position.y = THREE.MathUtils.lerp(guessCardMesh.position.y, focusGuessY, moveFactor);
+        guessCardMesh.position.z = THREE.MathUtils.lerp(guessCardMesh.position.z, focusGuessZ, moveFactor);
+        guessCardMesh.rotation.x = THREE.MathUtils.lerp(guessCardMesh.rotation.x, -0.45, moveFactor);
+        guessCardMesh.rotation.y = THREE.MathUtils.lerp(guessCardMesh.rotation.y, currentCameraAngle + Math.PI, moveFactor);
+        const s = THREE.MathUtils.lerp(guessCardMesh.scale.x, 1.25, moveFactor);
+        guessCardMesh.scale.setScalar(s);
+      } else {
+        guessCardMesh.position.x = THREE.MathUtils.lerp(guessCardMesh.position.x, 0, moveFactor);
+        guessCardMesh.position.y = THREE.MathUtils.lerp(guessCardMesh.position.y, 0.22, moveFactor);
+        guessCardMesh.position.z = THREE.MathUtils.lerp(guessCardMesh.position.z, 0, moveFactor);
+        guessCardMesh.rotation.x = THREE.MathUtils.lerp(guessCardMesh.rotation.x, 0, moveFactor);
+        guessCardMesh.rotation.y = THREE.MathUtils.lerp(guessCardMesh.rotation.y, currentCameraAngle, moveFactor);
+        const s = THREE.MathUtils.lerp(guessCardMesh.scale.x, 0.95, moveFactor);
+        guessCardMesh.scale.setScalar(s);
+      }
+    }
+
+    // Eingesetzte Karte: in die gewählte Lücke der aktiven Spielerreihe fliegen
+    if (placedCardEntry) {
+      const rowOffsetFromEdge = Math.max(2.6, Math.max(boardWidth, boardDepth) / 2 - cardRowZ);
+      const seatGeom = getSeatAngleAndEdge(currentActivePlayerIndex, currentPlayerCount, rowOffsetFromEdge);
+      const activeHandCards = activeCardEntries.filter(
+        (e) => Number(e.cardData?.playerIndex ?? e.cardData?.sideIndex ?? -1) === currentActivePlayerIndex
+      );
+      const totalWithInserted = activeHandCards.length + 1;
+      const spanWithInserted = Math.max(0, totalWithInserted - 1) * (cardWidth + cardGap);
+      const clampedSlot = Math.min(Math.max(0, placedCardInsertIndex ?? 0), totalWithInserted - 1);
+      const along = -spanWithInserted / 2 + clampedSlot * (cardWidth + cardGap);
+
+      const slotX = seatGeom.outX * seatGeom.edgeDistance + seatGeom.rightX * along;
+      const slotZ = seatGeom.outZ * seatGeom.edgeDistance + seatGeom.rightZ * along;
+      const slotY = turnPhase === "revealing" ? baseCardY : baseCardY + 0.28;
+
+      placedCardEntry.mesh.position.x = THREE.MathUtils.lerp(placedCardEntry.mesh.position.x, slotX, moveFactor);
+      placedCardEntry.mesh.position.y = THREE.MathUtils.lerp(placedCardEntry.mesh.position.y, slotY, moveFactor);
+      placedCardEntry.mesh.position.z = THREE.MathUtils.lerp(placedCardEntry.mesh.position.z, slotZ, moveFactor);
+      placedCardEntry.mesh.rotation.x = THREE.MathUtils.lerp(placedCardEntry.mesh.rotation.x, 0, moveFactor);
+      placedCardEntry.mesh.rotation.y = THREE.MathUtils.lerp(placedCardEntry.mesh.rotation.y, seatGeom.rotY, moveFactor);
+      const ps = THREE.MathUtils.lerp(placedCardEntry.mesh.scale.x, 1.0, moveFactor);
+      placedCardEntry.mesh.scale.setScalar(ps);
+    }
+
     for (let i = 0; i < activeCardEntries.length; i++) {
       const entry = activeCardEntries[i];
-      const moveFactor = 1 - Math.exp(-delta * 4.5);
-
       const cardSeat = Number(entry.cardData?.playerIndex ?? entry.cardData?.sideIndex ?? -1);
       const isCurrentTurnCard =
         handFocusEnabled &&
+        turnPhase === "guessing" &&
         !entry.isInspecting &&
         cardSeat === currentActivePlayerIndex;
 
       if (isCurrentTurnCard) {
-        const forwardX = Math.sin(currentCameraAngle);
-        const forwardZ = Math.cos(currentCameraAngle);
-        const rightX = Math.cos(currentCameraAngle);
-        const rightZ = -Math.sin(currentCameraAngle);
-
         const fanSpread = 0.88;
         const offsetAlong = (entry.handIdx - (entry.handTotal - 1) / 2) * fanSpread;
         const distFromCam = 6.4;
-        const heightY = camera.position.y - 2.5;
+        const heightY = camera.position.y - 2.65;
 
         const focusX = camera.position.x - forwardX * distFromCam + rightX * offsetAlong;
         const focusZ = camera.position.z - forwardZ * distFromCam + rightZ * offsetAlong;
@@ -1302,11 +1483,38 @@ let currentSides = 4;
         const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, 1.35, moveFactor);
         entry.mesh.scale.set(nextScale, nextScale, nextScale);
       } else {
-        entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, entry.targetPos.x, moveFactor);
-        entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, entry.targetPos.y, moveFactor);
-        entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, entry.targetPos.z, moveFactor);
+        // Wenn eine Karte eingesetzt wird, rücken Karten ab insertIndex einen Platz weiter
+        let adjIdx = entry.handIdx;
+        let adjTotal = entry.handTotal;
+        if (
+          placedCardEntry &&
+          cardSeat === currentActivePlayerIndex &&
+          placedCardInsertIndex !== null
+        ) {
+          adjTotal = entry.handTotal + 1;
+          if (entry.handIdx >= placedCardInsertIndex) {
+            adjIdx = entry.handIdx + 1;
+          }
+        }
+
+        const rowOffsetFromEdge = Math.max(2.6, Math.max(boardWidth, boardDepth) / 2 - cardRowZ);
+        const seatGeom = getSeatAngleAndEdge(
+          cardSeat >= 0 ? cardSeat : 0,
+          currentPlayerCount,
+          rowOffsetFromEdge
+        );
+        const span = Math.max(0, adjTotal - 1) * (cardWidth + cardGap);
+        const along = -span / 2 + adjIdx * (cardWidth + cardGap);
+
+        const targetX = seatGeom.outX * seatGeom.edgeDistance + seatGeom.rightX * along;
+        const targetZ = seatGeom.outZ * seatGeom.edgeDistance + seatGeom.rightZ * along;
+        const targetY = turnPhase === "idle" ? entry.targetPos.y : entry.targetPos.y + 0.12;
+
+        entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, targetX, moveFactor);
+        entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, targetY, moveFactor);
+        entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, targetZ, moveFactor);
         entry.mesh.rotation.x = THREE.MathUtils.lerp(entry.mesh.rotation.x, entry.targetRotX, moveFactor);
-        entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, entry.targetRotY, moveFactor);
+        entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, seatGeom.rotY, moveFactor);
 
         const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, entry.targetScale, moveFactor);
         entry.mesh.scale.set(nextScale, nextScale, nextScale);
