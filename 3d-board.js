@@ -1522,8 +1522,8 @@ let currentSides = 4;
         const lookDir = new THREE.Vector3()
           .subVectors(cameraCurrentLook, camera.position)
           .normalize();
-        const distAlongRay = 7.5;
-        const dropBelowRay = 0.75;
+        const distAlongRay = 6.2;
+        const dropBelowRay = 0.25;
 
         const focusX =
           camera.position.x + lookDir.x * distAlongRay + rightX * offsetAlong;
@@ -1540,13 +1540,8 @@ let currentSides = 4;
         lookDummy.position.copy(entry.mesh.position);
         lookDummy.up.copy(camera.up);
         lookDummy.lookAt(camera.position);
-        lookDummy.rotateX(-Math.PI / 3);
-        lookDummy.rotateZ(Math.PI);
+        lookDummy.rotateX(-Math.PI / 4);
         entry.mesh.quaternion.slerp(lookDummy.quaternion, moveFactor);
-        if (!entry._focusLogged) {
-          entry._focusLogged = true;
-          console.log("FOCUS ACTIVE:", entry.mesh.position.toArray(), entry.mesh.quaternion.toArray());
-        }
 
         const nextScale = THREE.MathUtils.lerp(entry.mesh.scale.x, 1.35, moveFactor);
         entry.mesh.scale.set(nextScale, nextScale, nextScale);
