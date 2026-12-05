@@ -1525,6 +1525,19 @@ let currentSides = 4;
         const focusX = camera.position.x - forwardX * distFromCam + rightX * offsetAlong;
         const focusZ = camera.position.z - forwardZ * distFromCam + rightZ * offsetAlong;
 
+        const lookDir = new THREE.Vector3()
+          .subVectors(cameraCurrentLook, camera.position)
+          .normalize();
+        const distAlongRay = 7.5;
+        const dropBelowRay = 1.65;
+
+        const focusX =
+          camera.position.x + lookDir.x * distAlongRay + rightX * offsetAlong;
+        const focusY =
+          camera.position.y + lookDir.y * distAlongRay - dropBelowRay;
+        const focusZ =
+          camera.position.z + lookDir.z * distAlongRay + rightZ * offsetAlong;
+
         entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, focusX, moveFactor);
         entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, heightY, moveFactor);
         entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, focusZ, moveFactor);
