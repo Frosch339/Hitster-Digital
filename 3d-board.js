@@ -1051,6 +1051,9 @@ rectTableGroup.add(rectFrameMesh);
         if (typeof setPedestalFlapOpen === "function") {
           setPedestalFlapOpen(false);
         }
+        if (typeof window.setBoardCards === "function") {
+          window.setBoardCards(dealtCards, -1, count);
+        }
         if (typeof onComplete === "function") onComplete();
         return;
       }
@@ -1082,11 +1085,9 @@ rectTableGroup.add(rectFrameMesh);
       handFocusEnabled = false;
 
       // Nach dem Flug die Karte in die dauerhafte Spielerreihe übernehmen
+     dealtCards.push(normalizedItem);
+
       setTimeout(() => {
-        dealtCards.push(normalizedItem);
-        if (typeof window.setBoardCards === "function") {
-          window.setBoardCards(dealtCards, -1, count);
-        }
         guessCardMesh.visible = false;
         if (typeof setPedestalFlapOpen === "function") {
           setPedestalFlapOpen(false);
