@@ -704,6 +704,7 @@ window.init3DBoard = function (container) {
         renderTimeline();
       }, 280);
     }, 560);
+  };
 
   window.openHandFocusWithGuessCard = function (cardData = null) {
     if (cardData) {
