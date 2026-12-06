@@ -190,6 +190,7 @@ function showStartseite() {
   currentLobby = null;
   currentView = "home";
 
+  document.body.classList.remove("board-active");
   app.classList.remove("lobby-screen");
   app.classList.remove("game-screen");
 
@@ -667,6 +668,8 @@ async function showTabletGameScreen(code) {
 }
 
 function renderTabletGame() {
+  document.body.classList.add("board-active");
+
   const lobby = currentLobby;
   if (!lobby) return;
 
@@ -1534,6 +1537,7 @@ function showRemovedPage() {
   currentLobby = null;
   currentView = "removed";
 
+ document.body.classList.remove("board-active");
   app.classList.remove("lobby-screen");
   app.classList.remove("game-screen");
 
