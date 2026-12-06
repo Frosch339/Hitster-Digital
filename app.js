@@ -868,12 +868,12 @@ function createTimelineHtml(player, isActive) {
     </main>
   `;
 
-  if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
+if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
     document.querySelector("#three-board").replaceWith(existingThreeBoard);
   }
- 
- // 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
- const threeBoard = document.querySelector("#three-board");
+
+  // 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
+  const threeBoard = document.querySelector("#three-board");
 
   if (threeBoard && typeof window.init3DBoard === "function") {
     if (!threeBoard.querySelector("canvas")) {
@@ -881,6 +881,7 @@ function createTimelineHtml(player, isActive) {
       delete threeBoard.dataset.lastBoardSyncKey;
     }
   }
+
   if (threeBoard && typeof window.setBoardCards === "function" && players.length > 0) {
     const cardsForBoard = [];
 
@@ -919,6 +920,7 @@ function createTimelineHtml(player, isActive) {
       activePlayerIndex: playerIndex
     });
   }
+
   if (threeBoard) {
     const isCurrentCardForActivePlayer =
       currentCard &&
@@ -932,9 +934,43 @@ function createTimelineHtml(player, isActive) {
       } else if (Number.isInteger(currentCard.position)) {
         threeCardPhase = "placing";
       } else {
-        threeCardPhase = "guessing";
+        threeCardPhase = "idle";
       }
     }
+
+    const cardStateKey = JSON.stringify({
+      round: lobby.round_number || 1,
+      playerIndex,
+      phase: threeCardPhase,
+      position: currentCard?.position ?? null,
+      revealed: Boolean(currentCard?.revealed),
+      correct: currentCard?.correct ?? null,
+      songId: currentCard?.song?.id ?? currentCard?.song?.title ?? null
+    });
+
+    if (threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
+      threeBoard.dataset.lastThreeCardStateKey = cardStateKey;
+
+      if (
+        isCurrentCardForActivePlayer &&
+        !currentCard.revealed &&
+        currentCard.position === null &&
+        typeof window.dealCardFromCenter === "function"
+      ) {
+        window.dealCardFromCenter(currentCard.song, playerIndex);
+      }
+
+      if (threeCardPhase === "placing") {
+        if (typeof window.placeGuessCardInSlot === "function") {
+          window.placeGuessCardInSlot(currentCard.position, currentCard.song);
+        }
+      } else if (threeCardPhase === "revealing") {
+        if (typeof window.resolvePlacedCard === "function") {
+          window.resolvePlacedCard(Boolean(currentCard.correct), currentCard.song);
+        }
+      }
+    }
+  }
 
     const cardStateKey = JSON.stringify({
       round: lobby.round_number || 1,
