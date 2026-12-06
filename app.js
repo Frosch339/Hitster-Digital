@@ -960,37 +960,7 @@ if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
         window.dealCardFromCenter(currentCard.song, playerIndex);
       }
 
-      if (threeCardPhase === "placing") {
-        if (typeof window.placeGuessCardInSlot === "function") {
-          window.placeGuessCardInSlot(currentCard.position, currentCard.song);
-        }
-      } else if (threeCardPhase === "revealing") {
-        if (typeof window.resolvePlacedCard === "function") {
-          window.resolvePlacedCard(Boolean(currentCard.correct), currentCard.song);
-        }
-      }
-    }
-  }
-}
-
-    const cardStateKey = JSON.stringify({
-      round: lobby.round_number || 1,
-      playerIndex,
-      phase: threeCardPhase,
-      position: currentCard?.position ?? null,
-      revealed: Boolean(currentCard?.revealed),
-      correct: currentCard?.correct ?? null,
-      songId: currentCard?.song?.id ?? currentCard?.song?.title ?? null
-    });
-
-    if (threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
-      threeBoard.dataset.lastThreeCardStateKey = cardStateKey;
-
-      if (threeCardPhase === "guessing") {
-        if (typeof window.openHandFocusWithGuessCard === "function") {
-          window.openHandFocusWithGuessCard(currentCard.song);
-        }
-      } else if (threeCardPhase === "placing") {
+     if (threeCardPhase === "placing") {
         if (typeof window.placeGuessCardInSlot === "function") {
           window.placeGuessCardInSlot(currentCard.position, currentCard.song);
         }
