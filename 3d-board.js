@@ -1515,7 +1515,10 @@ let currentSides = 4;
         cardSeat === currentActivePlayerIndex;
 
       if (isCurrentTurnCard) {
-        const fanSpread = 0.88;
+       const handCount = Math.max(1, entry.handTotal || 1);
+        const overflow = Math.max(0, handCount - 4);
+        const fanSpread = THREE.MathUtils.lerp(0.88, 0.42, Math.min(overflow / 6, 1));
+        const targetHandScale = THREE.MathUtils.lerp(1.35, 0.88, Math.min(overflow / 6, 1));
         const offsetAlong = (entry.handIdx - (entry.handTotal - 1) / 2) * fanSpread;
         const lookDir = new THREE.Vector3()
           .subVectors(cameraCurrentLook, camera.position)
