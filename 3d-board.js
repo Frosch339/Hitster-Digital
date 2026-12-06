@@ -1465,13 +1465,52 @@ let currentSides = 4;
       handFocusEnabled = true;
     }
   };
+  let guessCardFlyTarget = null;
+  let pedestalTargetY = -0.35;
+
+  window.dealCardFromCenter = function (
+    cardData = {},
+    targetPlayerIndex = 0,
+    openFocusWithTimeline = true
+  ) {
+    const count = Math.max(1, currentPlayerCount);
+    const idx = (((Number(targetPlayerIndex) || 0) % count) + count) % count;
+    const seatGeom = getSeatAngleAndEdge(idx, count, 2.8);
+
+    centerPedestalGroup.rotation.y = seatGeom.rotY;
+
+    currentGuessCard = { ...cardData, playerIndex: idx, sideIndex: idx };
+    guessCardRevealed = false;
+    guessCardMesh.visible = true;
+    guessCardMesh.position.set(0, 0.48, 0);
+    guessCardMesh.rotation.set(0, seatGeom.rotY, 0);
+    guessCardMesh.scale.setScalar(0.95);
+
+    const flyDist = Math.min(seatGeom.edgeDistance || 3.4, 3.8);
+    guessCardFlyTarget = {
+      x: seatGeom.outX * flyDist,
+      y: 0.22,
+      z: seatGeom.outZ * flyDist,
+      rotY: seatGeom.rotY
+    };
+
+    if (guessCardMat.map) guessCardMat.map.dispose();
+    guessCardMat.map = createCardCanvasTexture(cardData, false, null);
+    guessCardMat.opacity = 1;
+    guessCardMat.needsUpdate = true;
+
+    if (openFocusWithTimeline) {
+      currentActivePlayerIndex = idx;
+      handFocusEnabled = true;
+    }
+  };
 
   // Startkarten nacheinander aus der Mitte für jeden Spieler ausgeben
   window.dealStartingCardsFromCenter = function (cardsList = [], playerCount = 1, onComplete = null) {
     const count = Math.max(1, Number(playerCount) || 1);
     const queue = Array.isArray(cardsList) ? [...cardsList] : [];
 
-    centerPedestalGroup.position.y = 0;
+    edestalTargetY = 0.25;
     setPedestalFlapOpen(false);
 
     if (queue.length === 0) {
@@ -1647,7 +1686,14 @@ let currentSides = 4;
     const rightX = Math.cos(currentCameraAngle);
     const rightZ = -Math.sin(currentCameraAngle);
 
-    // Zu ratende Karte: entweder auf dem Tisch (Mitte) oder im Fokus vor/über der Hand
+   // Podest sanft aus dem Boden auf pedestalTargetY fahren
+    centerPedestalGroup.position.y = THREE.MathUtils.lerp(
+      centerPedestalGroup.position.y,
+      pedestalTargetY,
+      moveFactor
+    );
+
+    // Zu ratende Karte: im Fokus, im Flug zum Spieler oder in der Mitte
     if (guessCardMesh.visible) {
       if (handFocusEnabled && (turnPhase === "guessing" || turnPhase === "idle")) {
         const focusGuessX = camera.position.x - forwardX * 6.0;
@@ -1660,6 +1706,14 @@ let currentSides = 4;
         guessCardMesh.rotation.x = THREE.MathUtils.lerp(guessCardMesh.rotation.x, -0.45, moveFactor);
         guessCardMesh.rotation.y = THREE.MathUtils.lerp(guessCardMesh.rotation.y, currentCameraAngle + Math.PI, moveFactor);
         const s = THREE.MathUtils.lerp(guessCardMesh.scale.x, 1.25, moveFactor);
+        guessCardMesh.scale.setScalar(s);
+      } else if (guessCardFlyTarget) {
+        guessCardMesh.position.x = THREE.MathUtils.lerp(guessCardMesh.position.x, guessCardFlyTarget.x, moveFactor);
+        guessCardMesh.position.y = THREE.MathUtils.lerp(guessCardMesh.position.y, guessCardFlyTarget.y, moveFactor);
+        guessCardMesh.position.z = THREE.MathUtils.lerp(guessCardMesh.position.z, guessCardFlyTarget.z, moveFactor);
+        guessCardMesh.rotation.x = THREE.MathUtils.lerp(guessCardMesh.rotation.x, 0, moveFactor);
+        guessCardMesh.rotation.y = THREE.MathUtils.lerp(guessCardMesh.rotation.y, guessCardFlyTarget.rotY ?? currentCameraAngle, moveFactor);
+        const s = THREE.MathUtils.lerp(guessCardMesh.scale.x, 0.95, moveFactor);
         guessCardMesh.scale.setScalar(s);
       } else {
         guessCardMesh.position.x = THREE.MathUtils.lerp(guessCardMesh.position.x, 0, moveFactor);
