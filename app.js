@@ -971,6 +971,7 @@ if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
       }
     }
   }
+}
 
     const cardStateKey = JSON.stringify({
       round: lobby.round_number || 1,
