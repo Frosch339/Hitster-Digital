@@ -1319,7 +1319,7 @@ let currentSides = 4;
   guessCardMesh.scale.setScalar(0.85);
   tableCardsGroup.add(guessCardMesh);
 
-  // Erhöhung (Podest) in der Tischmitte – einmal anlegen
+ // Erhöhung (Podest) in der Tischmitte – einmal anlegen
   const centerPedestalGroup = new THREE.Group();
   centerPedestalGroup.position.set(0, 0, 0);
   tableCardsGroup.add(centerPedestalGroup);
@@ -1345,8 +1345,12 @@ let currentSides = 4;
   pedestalTopMesh.position.y = 0.29;
   centerPedestalGroup.add(pedestalTopMesh);
 
-  // Karte auf der Mittenerhöhung zum Zielspieler drehen und ausgeben
-  window.dealCardFromCenter = function (cardData = {}, targetPlayerIndex = 0) {
+  // Karte auf der Mittenerhöhung zum Zielspieler drehen und ausgeben (Schritt C)
+  window.dealCardFromCenter = function (
+    cardData = {},
+    targetPlayerIndex = 0,
+    openFocusWithTimeline = true
+  ) {
     const count = Math.max(1, currentPlayerCount);
     const idx = (((Number(targetPlayerIndex) || 0) % count) + count) % count;
     const seatGeom = getSeatAngleAndEdge(idx, count, 2.8);
@@ -1364,6 +1368,39 @@ let currentSides = 4;
     guessCardMat.map = createCardCanvasTexture(cardData, false, null);
     guessCardMat.opacity = 1;
     guessCardMat.needsUpdate = true;
+
+    // Gleichzeitig eigenen Zeitstrahl / Fokus des aktiven Spielers öffnen
+    if (openFocusWithTimeline) {
+      currentActivePlayerIndex = idx;
+      handFocusEnabled = true;
+    }
+  };
+
+  // Startkarten nacheinander aus der Mitte für jeden Spieler ausgeben
+  window.dealStartingCardsFromCenter = function (cardsList = [], playerCount = 1, onComplete = null) {
+    const count = Math.max(1, Number(playerCount) || 1);
+    const queue = Array.isArray(cardsList) ? [...cardsList] : [];
+
+    let step = 0;
+
+    function dealNext() {
+      if (step >= queue.length) {
+        if (typeof onComplete === "function") onComplete();
+        return;
+      }
+
+      const item = queue[step];
+      const targetIdx = Number(item?.playerIndex ?? step) % count;
+
+      if (typeof window.dealCardFromCenter === "function") {
+        window.dealCardFromCenter(item, targetIdx, false);
+      }
+
+      step++;
+      setTimeout(dealNext, 650);
+    }
+
+    dealNext();
   };
 
   window.setBoardTurnState = function ({ playerCount = 1, activePlayerIndex = 0 } = {}) {
@@ -1409,22 +1446,23 @@ let currentSides = 4;
       targetCameraAngle = currentCameraAngle + deltaCW;
     }
 
-  const rectSpan = Math.max(boardWidth, boardDepth);
-  const camDistance = count > 4 ? apothem + 8.0 : rectSpan * 0.85;
-  const camHeight = count > 4 ? Math.min(17.5, 13.5 + (count - 4) * 0.6) : rectSpan * 0.87;
+    const rectSpan = Math.max(boardWidth, boardDepth);
+    const camDistance = count > 4 ? apothem + 8.0 : rectSpan * 0.85;
+    const camHeight = count > 4 ? Math.min(17.5, 13.5 + (count - 4) * 0.6) : rectSpan * 0.87;
 
-  cameraTargetPos.set(
-    Math.sin(targetCameraAngle) * camDistance,
-    camHeight,
-    Math.cos(targetCameraAngle) * camDistance
-  );
+    cameraTargetPos.set(
+      Math.sin(targetCameraAngle) * camDistance,
+      camHeight,
+      Math.cos(targetCameraAngle) * camDistance
+    );
     const lookForwardOffset = 1.8;
-  cameraLookTarget.set(
-    Math.sin(desiredAngle) * lookForwardOffset,
-    -0.8,
-    Math.cos(desiredAngle) * lookForwardOffset
-  );
-};
+    cameraLookTarget.set(
+      Math.sin(desiredAngle) * lookForwardOffset,
+      -0.8,
+      Math.cos(desiredAngle) * lookForwardOffset
+    );
+  };
+
   window.setBoardHandFocus = function (enabled = true) {
     handFocusEnabled = Boolean(enabled);
     if (handFocusEnabled && turnPhase === "idle") {
