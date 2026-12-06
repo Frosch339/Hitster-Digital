@@ -315,3 +315,34 @@ input {
 .arena-screen .arena-center-caption {
   display: none !important;
 }
+/* Vollbild-Spielfeld ohne Scrollbalken */
+html,
+body.board-active {
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.game-screen,
+#three-board,
+.ntb-root {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ntb-root,
+.ntb-root > * {
+  min-height: 0;
+  min-width: 0;
+}
