@@ -641,9 +641,9 @@ rectTableGroup.add(rectFrameMesh);
       depth: h,
       bevelEnabled: true,
       bevelThickness: 0.012,
-      bevelSize: 0.01,
+      bevelSize: 0.004,
       bevelSegments: 2,
-      curveSegments: 16
+      curveSegments: 32
     });
     geo.rotateX(Math.PI / 2);
     geo.translate(0, h, 0);
