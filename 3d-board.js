@@ -1605,27 +1605,6 @@ let currentSides = 4;
   }
   animate();
 
-    if (focusCards.length > 0 && (hBlurPass.enabled || vBlurPass.enabled)) {
-      const prevVisibility = focusCards.map((m) => m.visible);
-      focusCards.forEach((m) => {
-        m.visible = false;
-      });
-      composer.render();
-
-      focusCards.forEach((m, idx) => {
-        m.visible = prevVisibility[idx];
-      });
-      const prevAutoClear = renderer.autoClear;
-      renderer.autoClear = false;
-      renderer.clearDepth();
-      renderer.render(scene, camera);
-      renderer.autoClear = prevAutoClear;
-    } else {
-      composer.render();
-    }
-  }
-  animate();
-
   currentResizeHandler = function () {
     const w = container.clientWidth;
     const h = container.clientHeight;
