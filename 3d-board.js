@@ -701,7 +701,7 @@ rectTableGroup.add(rectFrameMesh);
     const accentHex = card.colorHex || cardColors[(card.colorIndex || 0) % cardColors.length];
 
     ctx.save();
-    drawRoundedRectPath(ctx, 18, 18, w - 36, h - 36, 68);
+    drawRoundedRectPath(ctx, 18, 18, w - 36, h - 36, 72);
     ctx.clip();
 
     const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
@@ -712,10 +712,7 @@ rectTableGroup.add(rectFrameMesh);
     ctx.fillRect(0, 0, w, h);
 
     // Kräftiger Farbstreifen oben
-    ctx.fillStyle = accentHex;
-    ctx.fillRect(0, 0, w, 24);
-
-    ctx.textAlign = "center";
+       ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
     // Jahreszahl riesig und extrem kontrastreich oben
@@ -770,8 +767,8 @@ rectTableGroup.add(rectFrameMesh);
     ctx.restore();
 
    ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-    ctx.lineWidth = 14;
-    drawRoundedRectPath(ctx, 6, 6, w - 12, h - 12, 74);
+    ctx.lineWidth = 10;
+    drawRoundedRectPath(ctx, 18, 18, w - 36, h - 36, 72);
     ctx.stroke();
 
     const tex = new THREE.CanvasTexture(canvas);
