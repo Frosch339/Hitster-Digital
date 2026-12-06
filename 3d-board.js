@@ -1425,47 +1425,10 @@ let currentSides = 4;
   function setPedestalFlapOpen(open = true) {
     flapPivot.rotation.x = open ? -Math.PI * 0.42 : 0;
   }
-let guessCardFlyTarget = null;
-  let pedestalTargetY = 0;
 
-  window.dealCardFromCenter = function (
-    cardData = {},
-    targetPlayerIndex = 0,
-    openFocusWithTimeline = true
-  ) {
-    const count = Math.max(1, currentPlayerCount);
-    const idx = (((Number(targetPlayerIndex) || 0) % count) + count) % count;
-    const seatGeom = getSeatAngleAndEdge(idx, count, 2.8);
+  let guessCardFlyTarget = null;
+  let pedestalTargetY = -0.35;
 
-    centerPedestalGroup.rotation.y = seatGeom.rotY;
-
-    currentGuessCard = { ...cardData, playerIndex: idx, sideIndex: idx };
-    guessCardRevealed = false;
-    guessCardMesh.visible = true;
-    guessCardMesh.position.set(0, 0.48, 0);
-    guessCardMesh.rotation.set(-Math.PI / 2, seatGeom.rotY, 0);
-    guessCardMesh.scale.setScalar(0.95);
-
-    // Flugziel in Richtung des Zielspielers setzen (statt nach oben)
-    const dirX = Math.sin(seatGeom.rotY);
-    const dirZ = Math.cos(seatGeom.rotY);
-    guessCardFlyTarget = {
-      x: dirX * 3.4,
-      y: 0.22,
-      z: dirZ * 3.4
-    };
-
-    if (guessCardMat.map) guessCardMat.map.dispose();
-    guessCardMat.map = createCardCanvasTexture(cardData, false, null);
-    guessCardMat.opacity = 1;
-    guessCardMat.needsUpdate = true;
-
-    if (openFocusWithTimeline) {
-      currentActivePlayerIndex = idx;
-      handFocusEnabled = true;
-    }
-  };
-  // Karte auf der Mittenerhöhung zum Zielspieler drehen und ausgeben (Schritt C)
   window.dealCardFromCenter = function (
     cardData = {},
     targetPlayerIndex = 0,
@@ -1483,11 +1446,13 @@ let guessCardFlyTarget = null;
     guessCardMesh.position.set(0, 0.48, 0);
     guessCardMesh.rotation.set(0, seatGeom.rotY, 0);
     guessCardMesh.scale.setScalar(0.95);
+
     const flyDist = Math.min(seatGeom.edgeDistance || 3.4, 3.8);
     guessCardFlyTarget = {
       x: seatGeom.outX * flyDist,
       y: 0.22,
-      z: seatGeom.outZ * flyDist
+      z: seatGeom.outZ * flyDist,
+      rotY: seatGeom.rotY
     };
 
     if (guessCardMat.map) guessCardMat.map.dispose();
@@ -1495,7 +1460,6 @@ let guessCardFlyTarget = null;
     guessCardMat.opacity = 1;
     guessCardMat.needsUpdate = true;
 
-    // Gleichzeitig eigenen Zeitstrahl / Fokus des aktiven Spielers öffnen
     if (openFocusWithTimeline) {
       currentActivePlayerIndex = idx;
       handFocusEnabled = true;
