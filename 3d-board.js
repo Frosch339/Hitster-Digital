@@ -1000,6 +1000,11 @@ rectTableGroup.add(rectFrameMesh);
     const count = Math.max(1, Number(playerCount) || 1);
     const queue = Array.isArray(cardsList) ? [...cardsList] : [];
 
+    // Zu Beginn noch keine fertigen Handkarten anzeigen, bis sie nacheinander verteilt werden
+    if (typeof window.setBoardCards === "function") {
+      window.setBoardCards([], -1, count);
+    }
+
     pedestalTargetY = 0.25;
     if (typeof setPedestalFlapOpen === "function") {
       setPedestalFlapOpen(false);
@@ -1010,10 +1015,30 @@ rectTableGroup.add(rectFrameMesh);
       return;
     }
 
+    const dealtCards = [];
     let step = 0;
+
+    function waitUntilPedestalReady(callback) {
+      const startTime = performance.now();
+      function check() {
+        const currentY =
+          typeof centerPedestalGroup !== "undefined" ? centerPedestalGroup.position.y : pedestalTargetY;
+        const reachedTop = Math.abs(pedestalTargetY - currentY) < 0.03;
+        const timedOut = performance.now() - startTime > 3200;
+        if (reachedTop || timedOut) {
+          callback();
+        } else {
+          requestAnimationFrame(check);
+        }
+      }
+      requestAnimationFrame(check);
+    }
 
     function dealNext() {
       if (step >= queue.length) {
+        guessCardMesh.visible = false;
+        guessCardFlyTarget = null;
+        pedestalTargetY = -0.35;
         if (typeof setPedestalFlapOpen === "function") {
           setPedestalFlapOpen(false);
         }
@@ -1022,7 +1047,9 @@ rectTableGroup.add(rectFrameMesh);
       }
 
       const item = queue[step];
-      const targetIdx = Number(item?.playerIndex ?? step) % count;
+      const rawIdx = Number(item?.playerIndex ?? step);
+      const targetIdx = (((rawIdx % count) + count) % count);
+      const normalizedItem = { ...item, playerIndex: targetIdx, sideIndex: targetIdx };
       const seatGeom = getSeatAngleAndEdge(targetIdx, count, 2.8);
 
       if (typeof centerPedestalGroup !== "undefined") {
@@ -1033,20 +1060,25 @@ rectTableGroup.add(rectFrameMesh);
       }
 
       if (typeof window.dealCardFromCenter === "function") {
-        window.dealCardFromCenter(item, targetIdx, false);
+        window.dealCardFromCenter(normalizedItem, targetIdx, false);
       }
 
-      // Flugziel exakt entlang der seatGeom-Richtung zum Spieler setzen
       const flyDist = Math.min(seatGeom.edgeDistance || 3.4, 3.8);
       guessCardFlyTarget = {
         x: seatGeom.outX * flyDist,
         y: 0.22,
-        z: seatGeom.outZ * flyDist
+        z: seatGeom.outZ * flyDist,
+        rotY: seatGeom.rotY
       };
-      guessCardFlyTarget.rotY = seatGeom.rotY;
       handFocusEnabled = false;
 
+      // Nach dem Flug die Karte in die dauerhafte Spielerreihe übernehmen
       setTimeout(() => {
+        dealtCards.push(normalizedItem);
+        if (typeof window.setBoardCards === "function") {
+          window.setBoardCards(dealtCards, -1, count);
+        }
+        guessCardMesh.visible = false;
         if (typeof setPedestalFlapOpen === "function") {
           setPedestalFlapOpen(false);
         }
@@ -1056,7 +1088,10 @@ rectTableGroup.add(rectFrameMesh);
       setTimeout(dealNext, 1150);
     }
 
-    setTimeout(dealNext, 450);
+    waitUntilPedestalReady(() => {
+      setTimeout(dealNext, 250);
+    });
+  };
   };
   window.setBoardCards = function (cards = [], activeIndex = -1, playerCount = 4) {
     syncCardMeshes(cards, activeIndex, playerCount);
@@ -1652,7 +1687,7 @@ let currentSides = 4;
     const rightZ = -Math.sin(currentCameraAngle);
 
    // Podest sanft aus dem Boden auf pedestalTargetY fahren
-    const pedestalFactor = 1 - Math.exp(-delta * 1.8);
+   const pedestalFactor = 1 - Math.exp(-delta * 0.75);
     centerPedestalGroup.position.y = THREE.MathUtils.lerp(
       centerPedestalGroup.position.y,
       pedestalTargetY,
