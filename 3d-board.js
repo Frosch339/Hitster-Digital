@@ -996,9 +996,17 @@ rectTableGroup.add(rectFrameMesh);
     }
   };
 
+  let isDealingStartCards = false;
+
   window.dealStartingCardsFromCenter = function (cardsList = [], playerCount = 1, onComplete = null) {
+    if (isDealingStartCards) {
+      return;
+    }
+
     const count = Math.max(1, Number(playerCount) || 1);
-    const queue = Array.isArray(cardsList) ? [...cardsList] : [];
+    const rawQueue = Array.isArray(cardsList) ? [...cardsList] : [];
+    const queue = rawQueue;
+    isDealingStartCards = true;
 
     // Zu Beginn noch keine fertigen Handkarten anzeigen, bis sie nacheinander verteilt werden
     if (typeof window.setBoardCards === "function") {
@@ -1034,8 +1042,9 @@ rectTableGroup.add(rectFrameMesh);
       requestAnimationFrame(check);
     }
 
-    function dealNext() {
+   function dealNext() {
       if (step >= queue.length) {
+        isDealingStartCards = false;
         guessCardMesh.visible = false;
         guessCardFlyTarget = null;
         pedestalTargetY = -0.35;
@@ -1512,7 +1521,8 @@ let currentSides = 4;
     pedestalTargetY = 0.25;
     setPedestalFlapOpen(false);
 
-    if (queue.length === 0) {
+   if (queue.length === 0) {
+      isDealingStartCards = false;
       if (typeof onComplete === "function") onComplete();
       return;
     }
