@@ -772,11 +772,21 @@ function renderTabletGame() {
     }
   }
 
-  if (typeof window.setBoardTurnState === "function") {
+ if (typeof window.setBoardTurnState === "function") {
+    const playersWithScore = players.map(player => {
+      const cardCount = (timelines[player.id] || []).length;
+      return {
+        ...player,
+        name: player.name || "Spieler",
+        score: cardCount,
+        cardsCount: cardCount
+      };
+    });
+
     window.setBoardTurnState({
-      playerCount: players.length,
+      playerCount: playersWithScore.length,
       activePlayerIndex: playerIndex,
-      players,
+      players: playersWithScore,
       roundNumber: lobby.round_number || 1,
       gameCode: lobby.code || "",
       targetCards: lobby.game_state?.target_cards || 10
