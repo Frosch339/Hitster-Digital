@@ -52,7 +52,8 @@ camera.position.set(0, 14.5, 20.5);
 camera.lookAt(0, 0.0, 0.0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+ const targetPixelRatio = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5);
+  renderer.setPixelRatio(targetPixelRatio);
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1593,14 +1594,11 @@ let currentSides = 4;
     camera.lookAt(cameraCurrentLook);
     const targetBlurStrength = handFocusEnabled ? 0 : 0;
     const blurFactor = 1 - Math.exp(-delta * 6.0);
-    if (typeof bloomPass !== "undefined") {
-      const targetBloomStrength = handFocusEnabled ? 0.15 : 0.45;
-      bloomPass.strength = THREE.MathUtils.lerp(
-        bloomPass.strength,
-        targetBloomStrength,
-        blurFactor
-      );
-    }
+    const targetBloomStrength = handFocusEnabled ? 0.04 : 0.36;
+    const targetBloomThreshold = handFocusEnabled ? 0.85 : 0.35;
+    bloomPass.strength = THREE.MathUtils.lerp(bloomPass.strength, targetBloomStrength, blurFactor);
+    bloomPass.threshold = THREE.MathUtils.lerp(bloomPass.threshold, targetBloomThreshold, blurFactor);
+    
     const nextH = THREE.MathUtils.lerp(hBlurPass.uniforms.h.value, targetBlurStrength, blurFactor);
     const nextV = THREE.MathUtils.lerp(vBlurPass.uniforms.v.value, targetBlurStrength, blurFactor);
     hBlurPass.uniforms.h.value = nextH;
@@ -1617,8 +1615,11 @@ let currentSides = 4;
     const w = container.clientWidth;
     const h = container.clientHeight;
     if (!w || !h) return;
+    const pr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(pr);
+    composer.setPixelRatio(pr);
     renderer.setSize(w, h);
     composer.setSize(w, h);
     bloomPass.setSize(w, h);
