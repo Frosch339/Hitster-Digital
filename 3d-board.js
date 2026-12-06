@@ -1594,8 +1594,16 @@ let currentSides = 4;
 
     cameraCurrentLook.lerp(cameraLookTarget, camFactor);
     camera.lookAt(cameraCurrentLook);
-    const targetBlurStrength = handFocusEnabled ? 0.00035 : 0;
+    const targetBlurStrength = handFocusEnabled ? 0 : 0;
     const blurFactor = 1 - Math.exp(-delta * 6.0);
+    if (typeof bloomPass !== "undefined") {
+      const targetBloomStrength = handFocusEnabled ? 0.15 : 0.45;
+      bloomPass.strength = THREE.MathUtils.lerp(
+        bloomPass.strength,
+        targetBloomStrength,
+        blurFactor
+      );
+    }
     const nextH = THREE.MathUtils.lerp(hBlurPass.uniforms.h.value, targetBlurStrength, blurFactor);
     const nextV = THREE.MathUtils.lerp(vBlurPass.uniforms.v.value, targetBlurStrength, blurFactor);
     hBlurPass.uniforms.h.value = nextH;
