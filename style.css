@@ -308,3 +308,10 @@ input {
     grid-template-columns: 1fr;
   }
 }
+.arena-screen .arena-header,
+.arena-screen .arena-footer,
+.arena-screen .arena-card-count,
+.arena-screen .arena-active-label,
+.arena-screen .arena-center-caption {
+  display: none !important;
+}
