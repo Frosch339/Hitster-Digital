@@ -1085,10 +1085,8 @@ let currentSides = 4;
     };
 
     // Zu ratende Fokus-Karte ausblenden, da sie jetzt in die Reihe fliegt
-    guessCardMesh.visible = false;
-    handFocusEnabled = false;
+     guessCardMesh.visible = false;
   };
-
   // 4) Spieler klickt am Smartphone auf "Auflösen" (isCorrect = true/false)
   window.resolvePlacedCard = function (isCorrect = true, revealedCardData = null) {
     const finalData = revealedCardData || placedCardEntry?.cardData || currentGuessCard || {};
@@ -1316,10 +1314,58 @@ let currentSides = 4;
     transparent: true,
     opacity: 0
   });
-  const guessCardMesh = new THREE.Mesh(sharedCardGeo, guessCardMat);
+ const guessCardMesh = new THREE.Mesh(sharedCardGeo, guessCardMat);
   guessCardMesh.visible = false;
   guessCardMesh.scale.setScalar(0.85);
   tableCardsGroup.add(guessCardMesh);
+
+  // Erhöhung (Podest) in der Tischmitte – einmal anlegen
+  const centerPedestalGroup = new THREE.Group();
+  centerPedestalGroup.position.set(0, 0, 0);
+  tableCardsGroup.add(centerPedestalGroup);
+
+  const pedestalGeo = new THREE.CylinderGeometry(1.15, 1.35, 0.28, 32);
+  const pedestalMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.35,
+    metalness: 0.65
+  });
+  const pedestalMesh = new THREE.Mesh(pedestalGeo, pedestalMat);
+  pedestalMesh.position.y = 0.14;
+  centerPedestalGroup.add(pedestalMesh);
+
+  const pedestalTopGeo = new THREE.CylinderGeometry(1.12, 1.12, 0.04, 32);
+  const pedestalTopMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.45,
+    roughness: 0.25
+  });
+  const pedestalTopMesh = new THREE.Mesh(pedestalTopGeo, pedestalTopMat);
+  pedestalTopMesh.position.y = 0.29;
+  centerPedestalGroup.add(pedestalTopMesh);
+
+  // Karte auf der Mittenerhöhung zum Zielspieler drehen und ausgeben
+  window.dealCardFromCenter = function (cardData = {}, targetPlayerIndex = 0) {
+    const count = Math.max(1, currentPlayerCount);
+    const idx = (((Number(targetPlayerIndex) || 0) % count) + count) % count;
+    const seatGeom = getSeatAngleAndEdge(idx, count, 2.8);
+
+    centerPedestalGroup.rotation.y = seatGeom.rotY;
+
+    currentGuessCard = { ...cardData, playerIndex: idx, sideIndex: idx };
+    guessCardRevealed = false;
+    guessCardMesh.visible = true;
+    guessCardMesh.position.set(0, 0.48, 0);
+    guessCardMesh.rotation.set(0, seatGeom.rotY, 0);
+    guessCardMesh.scale.setScalar(0.95);
+
+    if (guessCardMat.map) guessCardMat.map.dispose();
+    guessCardMat.map = createCardCanvasTexture(cardData, false, null);
+    guessCardMat.opacity = 1;
+    guessCardMat.needsUpdate = true;
+  };
+
   window.setBoardTurnState = function ({ playerCount = 1, activePlayerIndex = 0 } = {}) {
     const count = Math.max(1, Number(playerCount) || 1);
     const idx = (((Number(activePlayerIndex) || 0) % count) + count) % count;
@@ -1336,7 +1382,7 @@ let currentSides = 4;
 
     // <= 4 Spieler: Start bei 0 (+Z), dann gleichmäßig auf count verteilt im Uhrzeigersinn
     // >= 5 Spieler: Mitte der flachen Wandseite, im Uhrzeigersinn weitergeschaltet
-   let desiredAngle;
+    let desiredAngle;
     if (count > 4) {
       const baseAngle = Math.PI / count;
       const stepAngle = (Math.PI * 2) / count;
