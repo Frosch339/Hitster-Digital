@@ -1,0 +1,808 @@
+// Neues 2D/Neon-Zeitstrahl-Spielfeld (kompatibel zu allen bisherigen Board-Aufrufen)
+let currentAnimFrameId = null;
+let currentResizeHandler = null;
+
+window.init3DBoard = function (container) {
+  if (!container) return;
+
+  if (container._boardInstance && container._boardInstance.isConnected()) {
+    container._boardInstance.resize();
+    return;
+  }
+
+  if (currentAnimFrameId !== null) {
+    cancelAnimationFrame(currentAnimFrameId);
+    currentAnimFrameId = null;
+  }
+  if (currentResizeHandler) {
+    window.removeEventListener("resize", currentResizeHandler);
+    currentResizeHandler = null;
+  }
+
+  container.innerHTML = "";
+
+  // Styles einmalig einfügen
+  if (!document.getElementById("neon-timeline-board-styles")) {
+    const style = document.createElement("style");
+    style.id = "neon-timeline-board-styles";
+    style.textContent = `
+      .ntb-root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 18px 24px 22px;
+        box-sizing: border-box;
+        font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+        color: #f8fafc;
+        background:
+          radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.16) 0%, rgba(6, 11, 24, 0.92) 58%, #040812 100%);
+        user-select: none;
+      }
+      .ntb-bg-wave {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background:
+          radial-gradient(ellipse 75% 28% at 20% 52%, rgba(52, 211, 153, 0.13), transparent 70%),
+          radial-gradient(ellipse 75% 28% at 80% 48%, rgba(34, 211, 238, 0.12), transparent 70%);
+        z-index: 0;
+      }
+      .ntb-top-bar {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        width: 100%;
+      }
+      .ntb-badge-box {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 18px;
+        border-radius: 16px;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        flex-shrink: 0;
+      }
+      .ntb-badge-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        background: rgba(74, 222, 128, 0.16);
+        color: #4ade80;
+      }
+      .ntb-badge-label {
+        font-size: 12px;
+        color: #94a3b8;
+        line-height: 1.1;
+      }
+      .ntb-badge-value {
+        font-size: 20px;
+        font-weight: 800;
+        color: #ffffff;
+        line-height: 1.2;
+      }
+      .ntb-players-strip {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        flex: 1;
+        flex-wrap: wrap;
+      }
+      .ntb-player-pill {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 14px;
+        border-radius: 16px;
+        background: rgba(15, 23, 42, 0.72);
+        border: 1.5px solid rgba(148, 163, 184, 0.22);
+        transition: all 0.28s ease;
+        min-width: 155px;
+      }
+      .ntb-player-pill.active {
+        background: rgba(20, 48, 38, 0.88);
+        border-color: #4ade80;
+        box-shadow: 0 0 22px rgba(74, 222, 128, 0.42);
+        transform: translateY(-2px);
+      }
+      .ntb-avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        background: linear-gradient(135deg, #1e293b, #334155);
+        border: 1.5px solid rgba(255, 255, 255, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 15px;
+        color: #e2e8f0;
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      .ntb-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .ntb-player-info {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .ntb-player-head {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .ntb-player-name {
+        font-size: 14px;
+        font-weight: 700;
+        color: #ffffff;
+      }
+      .ntb-player-pts {
+        font-size: 12px;
+        color: #94a3b8;
+        font-weight: 600;
+      }
+      .ntb-mini-slots {
+        display: flex;
+        gap: 4px;
+      }
+      .ntb-mini-slot {
+        width: 12px;
+        height: 14px;
+        border-radius: 3px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(15, 23, 42, 0.5);
+      }
+      .ntb-mini-slot.filled {
+        background: linear-gradient(135deg, #4ade80, #22d3ee);
+        border-color: #86efac;
+      }
+
+      /* Mitte: Equalizer links + verdeckte Karte + Equalizer rechts */
+      .ntb-center-stage {
+        position: relative;
+        z-index: 2;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 28px;
+        min-height: 0;
+        padding: 8px 0;
+      }
+      .ntb-eq-side {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 170px;
+      }
+      .ntb-eq-bar {
+        width: 6px;
+        height: 18px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #86efac 0%, #4ade80 55%, #10b981 100%);
+        box-shadow: 0 0 10px rgba(74, 222, 128, 0.55);
+        transition: height 0.07s linear;
+      }
+      .ntb-center-card-wrap {
+        perspective: 1100px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .ntb-center-card {
+        width: clamp(190px, 21vh, 240px);
+        height: clamp(190px, 21vh, 240px);
+        border-radius: 22px;
+        position: relative;
+        transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, box-shadow 0.35s ease;
+        box-shadow: 0 0 38px rgba(74, 222, 128, 0.45), 0 16px 36px rgba(0, 0, 0, 0.65);
+        border: 3px solid #4ade80;
+        background: radial-gradient(circle at 30% 25%, #1e293b 0%, #0f172a 65%, #060b18 100%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .ntb-center-card.hidden-state {
+        opacity: 0;
+        transform: scale(0.84) translateY(16px);
+        pointer-events: none;
+      }
+      .ntb-card-back-vinyl {
+        width: 64%;
+        height: 64%;
+        border-radius: 50%;
+        border: 3px solid rgba(74, 222, 128, 0.55);
+        background:
+          repeating-radial-gradient(circle, rgba(255,255,255,0.05) 0 2px, transparent 2px 7px),
+          radial-gradient(circle, #4ade80 0 16%, #0f172a 18% 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: inset 0 0 18px rgba(0,0,0,0.7);
+      }
+      .ntb-card-back-q {
+        font-size: 32px;
+        font-weight: 900;
+        color: #052e16;
+      }
+      .ntb-center-revealed {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px;
+        box-sizing: border-box;
+        text-align: center;
+        background: linear-gradient(180deg, #162238 0%, #090f1d 100%);
+      }
+      .ntb-center-revealed img {
+        width: 96px;
+        height: 96px;
+        border-radius: 12px;
+        object-fit: cover;
+        border: 1.5px solid rgba(255,255,255,0.25);
+      }
+      .ntb-rev-year {
+        font-size: 26px;
+        font-weight: 900;
+        color: #4ade80;
+        line-height: 1;
+      }
+      .ntb-rev-title {
+        font-size: 14px;
+        font-weight: 800;
+        color: #ffffff;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ntb-rev-artist {
+        font-size: 12px;
+        color: #cbd5e1;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* Unten: Zeitstrahl über die volle Breite */
+      .ntb-timeline-dock {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        padding: 14px 18px;
+        border-radius: 24px;
+        background: rgba(10, 18, 32, 0.86);
+        border: 2px solid #4ade80;
+        box-shadow: 0 0 32px rgba(74, 222, 128, 0.32), inset 0 0 24px rgba(74, 222, 128, 0.08);
+        box-sizing: border-box;
+      }
+      .ntb-timeline-row {
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+        gap: 12px;
+        width: 100%;
+        min-height: clamp(175px, 24vh, 225px);
+        overflow-x: auto;
+        padding: 4px 2px;
+      }
+      .ntb-tcard {
+        flex: 1 1 0;
+        max-width: 165px;
+        min-width: 112px;
+        border-radius: 16px;
+        background: linear-gradient(180deg, #1b2842 0%, #0d1526 100%);
+        border: 1.5px solid rgba(255, 255, 255, 0.24);
+        padding: 8px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        text-align: center;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+        transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+      }
+      .ntb-tcard.inserted {
+        border: 2.5px solid #86efac;
+        box-shadow: 0 0 26px rgba(74, 222, 128, 0.72);
+        transform: translateY(-6px) scale(1.03);
+      }
+      .ntb-tcard-cover {
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        max-height: 102px;
+        border-radius: 11px;
+        object-fit: cover;
+        background: linear-gradient(135deg, #1e293b, #0f172a);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+      }
+      .ntb-tcard-cover img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .ntb-tcard-title {
+        font-size: 13px;
+        font-weight: 800;
+        color: #ffffff;
+        width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 6px;
+      }
+      .ntb-tcard-artist {
+        font-size: 11px;
+        color: #cbd5e1;
+        width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ntb-tcard-year {
+        font-size: 15px;
+        font-weight: 900;
+        color: #86efac;
+        margin-top: 2px;
+      }
+      .ntb-tcard.mystery .ntb-tcard-year {
+        color: #fde047;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  // Grundstruktur aufbauen
+  const root = document.createElement("div");
+  root.className = "ntb-root";
+  root.innerHTML = `
+    <div class="ntb-bg-wave"></div>
+
+    <div class="ntb-top-bar">
+      <div class="ntb-badge-box">
+        <div class="ntb-badge-icon">♫</div>
+        <div>
+          <div class="ntb-badge-label">Runde</div>
+          <div class="ntb-badge-value" id="ntb-round-text">1 / 15</div>
+        </div>
+      </div>
+
+      <div class="ntb-players-strip" id="ntb-players-strip"></div>
+
+      <div class="ntb-badge-box">
+        <div class="ntb-badge-icon">★</div>
+        <div>
+          <div class="ntb-badge-label">Ziel</div>
+          <div class="ntb-badge-value" id="ntb-goal-text">Max. 10 Karten</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ntb-center-stage">
+      <div class="ntb-eq-side" id="ntb-eq-left"></div>
+      <div class="ntb-center-card-wrap">
+        <div class="ntb-center-card hidden-state" id="ntb-center-card"></div>
+      </div>
+      <div class="ntb-eq-side" id="ntb-eq-right"></div>
+    </div>
+
+    <div class="ntb-timeline-dock">
+      <div class="ntb-timeline-row" id="ntb-timeline-row"></div>
+    </div>
+  `;
+  container.appendChild(root);
+
+  const playersStripEl = root.querySelector("#ntb-players-strip");
+  const roundTextEl = root.querySelector("#ntb-round-text");
+  const goalTextEl = root.querySelector("#ntb-goal-text");
+  const eqLeftEl = root.querySelector("#ntb-eq-left");
+  const eqRightEl = root.querySelector("#ntb-eq-right");
+  const centerCardEl = root.querySelector("#ntb-center-card");
+  const timelineRowEl = root.querySelector("#ntb-timeline-row");
+
+  // Equalizer-Balken erzeugen
+  const barsPerSide = 18;
+  const leftBars = [];
+  const rightBars = [];
+  for (let i = 0; i < barsPerSide; i++) {
+    const bL = document.createElement("div");
+    bL.className = "ntb-eq-bar";
+    eqLeftEl.appendChild(bL);
+    leftBars.push(bL);
+
+    const bR = document.createElement("div");
+    bR.className = "ntb-eq-bar";
+    eqRightEl.appendChild(bR);
+    rightBars.push(bR);
+  }
+
+  // Spielzustand
+  let allCards = [];
+  let currentPlayerCount = 1;
+  let currentActivePlayerIndex = 0;
+  let playerProfiles = [];
+  let maxGoalCards = 10;
+  let currentRound = 1;
+  let totalRounds = 15;
+
+  let currentGuessCard = null;
+  let guessCardVisible = false;
+  let guessCardRevealed = false;
+  let placedInsertIndex = null;
+  let placedCardData = null;
+  let placedCardRevealed = false;
+
+  // Audio-Anbindung für die Equalizer-Balken
+  let externalAudioLevels = null;
+  let lastExternalUpdate = 0;
+  let audioCtx = null;
+  let analyser = null;
+  let freqData = null;
+
+  window.setBoardAudioLevels = function (levels) {
+    if (Array.isArray(levels) && levels.length > 0) {
+      externalAudioLevels = levels;
+      lastExternalUpdate = performance.now();
+    }
+  };
+
+  window.connectBoardAudioElement = function (audioElement) {
+    if (!audioElement) return;
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!audioCtx) {
+        audioCtx = new AudioContextClass();
+        const source = audioCtx.createMediaElementSource(audioElement);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        source.connect(analyser);
+        analyser.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    } catch (_) {}
+  };
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderTopBar() {
+    roundTextEl.textContent = `${currentRound} / ${totalRounds}`;
+    goalTextEl.textContent = `Max. ${maxGoalCards} Karten`;
+
+    const count = Math.max(1, currentPlayerCount);
+    const htmlParts = [];
+
+    for (let p = 0; p < count; p++) {
+      const profile = playerProfiles[p] || {};
+      const playerCards = allCards.filter(
+        (c) => Number(c?.playerIndex ?? c?.sideIndex ?? 0) === p
+      );
+      const name = profile.name || `Spieler ${p + 1}`;
+      const points = profile.points ?? playerCards.length;
+      const isActive = p === currentActivePlayerIndex;
+      const initial = name.trim().charAt(0).toUpperCase() || "S";
+
+      const slotCount = Math.min(Math.max(maxGoalCards, 5), 10);
+      let miniSlotsHtml = "";
+      for (let s = 0; s < slotCount; s++) {
+        miniSlotsHtml += `<span class="ntb-mini-slot ${s < playerCards.length ? "filled" : ""}"></span>`;
+      }
+
+      htmlParts.push(`
+        <div class="ntb-player-pill ${isActive ? "active" : ""}">
+          <div class="ntb-avatar">
+            ${profile.avatarUrl ? `<img src="${escapeHtml(profile.avatarUrl)}" alt="">` : escapeHtml(initial)}
+          </div>
+          <div class="ntb-player-info">
+            <div class="ntb-player-head">
+              <span class="ntb-player-name">${escapeHtml(name)}</span>
+              <span class="ntb-player-pts">${points} Pkt.</span>
+            </div>
+            <div class="ntb-mini-slots">${miniSlotsHtml}</div>
+          </div>
+        </div>
+      `);
+    }
+
+    playersStripEl.innerHTML = htmlParts.join("");
+  }
+
+  function renderCenterCard() {
+    if (!guessCardVisible || !currentGuessCard) {
+      centerCardEl.classList.add("hidden-state");
+      return;
+    }
+
+    centerCardEl.classList.remove("hidden-state");
+
+    if (guessCardRevealed) {
+      const cover = currentGuessCard.coverUrl
+        ? `<img src="${escapeHtml(currentGuessCard.coverUrl)}" alt="">`
+        : `<div class="ntb-card-back-vinyl"><span class="ntb-card-back-q">♫</span></div>`;
+
+      centerCardEl.innerHTML = `
+        <div class="ntb-center-revealed">
+          <div class="ntb-rev-year">${escapeHtml(currentGuessCard.year || "")}</div>
+          ${cover}
+          <div class="ntb-rev-title">${escapeHtml(currentGuessCard.title || "")}</div>
+          <div class="ntb-rev-artist">${escapeHtml(currentGuessCard.artist || "")}</div>
+        </div>
+      `;
+    } else {
+      // Nur Kartenrückseite (kein Titel, kein Interpret, kein Jahr)
+      centerCardEl.innerHTML = `
+        <div class="ntb-card-back-vinyl">
+          <span class="ntb-card-back-q">?</span>
+        </div>
+      `;
+    }
+  }
+
+  function buildTimelineCardHtml(card, isInserted = false, isMystery = false) {
+    const title = isMystery ? "?" : escapeHtml(card.title || "Unbekannt");
+    const artist = isMystery ? "Einsortiert" : escapeHtml(card.artist || "");
+    const year = isMystery ? "?" : escapeHtml(card.year || "");
+    const coverHtml =
+      !isMystery && card.coverUrl
+        ? `<img src="${escapeHtml(card.coverUrl)}" alt="">`
+        : `<span style="font-size:28px;color:#4ade80;font-weight:900;">${isMystery ? "?" : "♫"}</span>`;
+
+    return `
+      <div class="ntb-tcard ${isInserted ? "inserted" : ""} ${isMystery ? "mystery" : ""}">
+        <div class="ntb-tcard-cover">${coverHtml}</div>
+        <div class="ntb-tcard-title">${title}</div>
+        <div class="ntb-tcard-artist">${artist}</div>
+        <div class="ntb-tcard-year">${year}</div>
+      </div>
+    `;
+  }
+
+  function renderTimeline() {
+    const activeCards = allCards.filter(
+      (c) => Number(c?.playerIndex ?? c?.sideIndex ?? 0) === currentActivePlayerIndex
+    );
+
+    const items = [...activeCards];
+    const hasPlaced = placedInsertIndex !== null && placedCardData !== null;
+    const clampedIdx = hasPlaced
+      ? Math.max(0, Math.min(placedInsertIndex, items.length))
+      : -1;
+
+    const html = [];
+    for (let i = 0; i <= items.length; i++) {
+      if (hasPlaced && i === clampedIdx) {
+        html.push(buildTimelineCardHtml(placedCardData, true, !placedCardRevealed));
+      }
+      if (i < items.length) {
+        html.push(buildTimelineCardHtml(items[i], false, false));
+      }
+    }
+
+    timelineRowEl.innerHTML = html.join("");
+  }
+
+  function renderAll() {
+    renderTopBar();
+    renderCenterCard();
+    renderTimeline();
+  }
+
+  // Öffentliche API (kompatibel zu bestehenden Aufrufen)
+  window.setBoardCards = function (cards = [], _activeIndex = -1, playerCount = currentPlayerCount) {
+    allCards = Array.isArray(cards) ? [...cards] : [];
+    if (playerCount) currentPlayerCount = Math.max(1, Number(playerCount) || 1);
+    renderAll();
+  };
+
+  window.setBoardTurnState = function ({
+    playerCount = currentPlayerCount,
+    activePlayerIndex = 0,
+    players = null,
+    round = null,
+    totalRounds: maxRounds = null,
+    maxCards = null
+  } = {}) {
+    currentPlayerCount = Math.max(1, Number(playerCount) || 1);
+    currentActivePlayerIndex = (((Number(activePlayerIndex) || 0) % currentPlayerCount) + currentPlayerCount) % currentPlayerCount;
+    if (Array.isArray(players)) playerProfiles = players;
+    if (round !== null) currentRound = Number(round) || currentRound;
+    if (maxRounds !== null) totalRounds = Number(maxRounds) || totalRounds;
+    if (maxCards !== null) maxGoalCards = Number(maxCards) || maxGoalCards;
+    renderAll();
+  };
+
+  window.showGuessCardOnTable = function (cardData = {}) {
+    currentGuessCard = cardData;
+    guessCardVisible = true;
+    guessCardRevealed = false;
+    placedInsertIndex = null;
+    placedCardData = null;
+    placedCardRevealed = false;
+    renderAll();
+  };
+
+  window.dealCardFromCenter = function (cardData = {}, targetPlayerIndex = 0) {
+    currentActivePlayerIndex = (((Number(targetPlayerIndex) || 0) % currentPlayerCount) + currentPlayerCount) % currentPlayerCount;
+    window.showGuessCardOnTable(cardData);
+  };
+
+  window.openHandFocusWithGuessCard = function (cardData = null) {
+    if (cardData) {
+      window.showGuessCardOnTable(cardData);
+    } else if (currentGuessCard) {
+      guessCardVisible = true;
+      renderCenterCard();
+    }
+  };
+
+  window.placeGuessCardInSlot = function (insertIndex = 0, cardData = null) {
+    placedCardData = cardData || currentGuessCard || {};
+    placedInsertIndex = Math.max(0, Number(insertIndex) || 0);
+    placedCardRevealed = false;
+    guessCardVisible = false;
+    renderAll();
+  };
+
+  window.resolvePlacedCard = function (isCorrect = true, revealedCardData = null) {
+    const finalCard = revealedCardData || placedCardData || currentGuessCard || {};
+    if (placedCardData && isCorrect) {
+      placedCardData = finalCard;
+      placedCardRevealed = true;
+      renderTimeline();
+
+      setTimeout(() => {
+        placedInsertIndex = null;
+        placedCardData = null;
+        placedCardRevealed = false;
+        currentGuessCard = null;
+        guessCardVisible = false;
+        renderAll();
+      }, 1400);
+    } else {
+      placedInsertIndex = null;
+      placedCardData = null;
+      placedCardRevealed = false;
+      currentGuessCard = null;
+      guessCardVisible = false;
+      renderAll();
+    }
+  };
+
+  window.setBoardHandFocus = function () {};
+
+  // Startkarten ohne Glitches nacheinander verteilen
+  let isDealingStartCards = false;
+  window.dealStartingCardsFromCenter = function (cardsList = [], playerCount = 1, onComplete = null) {
+    if (isDealingStartCards) return;
+    const count = Math.max(1, Number(playerCount) || 1);
+    const queue = Array.isArray(cardsList) ? [...cardsList] : [];
+    isDealingStartCards = true;
+    currentPlayerCount = count;
+    allCards = [];
+    guessCardVisible = false;
+    placedInsertIndex = null;
+    placedCardData = null;
+    renderAll();
+
+    if (queue.length === 0) {
+      isDealingStartCards = false;
+      if (typeof onComplete === "function") onComplete();
+      return;
+    }
+
+    let step = 0;
+    function dealNext() {
+      if (step >= queue.length) {
+        isDealingStartCards = false;
+        guessCardVisible = false;
+        renderAll();
+        if (typeof onComplete === "function") onComplete();
+        return;
+      }
+
+      const item = queue[step];
+      const targetIdx = (((Number(item?.playerIndex ?? step) % count) + count) % count);
+      const normalized = { ...item, playerIndex: targetIdx, sideIndex: targetIdx };
+
+      currentActivePlayerIndex = targetIdx;
+      currentGuessCard = normalized;
+      guessCardVisible = true;
+      guessCardRevealed = false;
+      renderAll();
+
+      setTimeout(() => {
+        allCards.push(normalized);
+        guessCardVisible = false;
+        renderAll();
+        step++;
+        setTimeout(dealNext, 300);
+      }, 500);
+    }
+
+    setTimeout(dealNext, 350);
+  };
+
+  // Equalizer-Animation (reagiert auf Audio oder sanften Leerlauf)
+  let startTime = performance.now();
+  function animateEqualizer(now) {
+    currentAnimFrameId = requestAnimationFrame(animateEqualizer);
+    const t = (now - startTime) * 0.001;
+
+    let hasLiveAudio = false;
+    if (analyser && freqData) {
+      analyser.getByteFrequencyData(freqData);
+      hasLiveAudio = true;
+    }
+    const hasExternal = externalAudioLevels && now - lastExternalUpdate < 1500;
+
+    for (let i = 0; i < barsPerSide; i++) {
+      // Zur Mitte hin höher wie in der Vorlage
+      const centerWeight = Math.sin(((i + 0.5) / barsPerSide) * Math.PI);
+      let level = 0.15;
+
+      if (hasLiveAudio) {
+        const bin = Math.min(Math.floor((i / barsPerSide) * freqData.length * 0.7), freqData.length - 1);
+        level = Math.max(0.12, (freqData[bin] / 255) * (0.45 + 0.65 * centerWeight));
+      } else if (hasExternal) {
+        const idx = Math.floor((i / barsPerSide) * externalAudioLevels.length);
+        level = Math.max(0.12, (Number(externalAudioLevels[idx]) || 0.2) * (0.45 + 0.65 * centerWeight));
+      } else {
+        const wave = 0.5 + 0.5 * Math.sin(t * 3.4 + i * 0.55);
+        level = 0.1 + wave * 0.35 * centerWeight;
+      }
+
+      const heightPx = Math.round(14 + level * 145);
+      leftBars[i].style.height = `${heightPx}px`;
+      rightBars[barsPerSide - 1 - i].style.height = `${heightPx}px`;
+    }
+  }
+  currentAnimFrameId = requestAnimationFrame(animateEqualizer);
+
+  currentResizeHandler = function () {
+    renderAll();
+  };
+  window.addEventListener("resize", currentResizeHandler);
+
+  renderAll();
+
+  container._boardInstance = {
+    isConnected: () => container.isConnected && container.contains(root),
+    resize: () => renderAll()
+  };
+};
