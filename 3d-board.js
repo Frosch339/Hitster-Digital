@@ -1043,6 +1043,8 @@ rectTableGroup.add(rectFrameMesh);
         y: 0.22,
         z: seatGeom.outZ * flyDist
       };
+      guessCardFlyTarget.rotY = seatGeom.rotY;
+      handFocusEnabled = false;
 
       setTimeout(() => {
         if (typeof setPedestalFlapOpen === "function") {
@@ -1650,15 +1652,24 @@ let currentSides = 4;
     const rightZ = -Math.sin(currentCameraAngle);
 
    // Podest sanft aus dem Boden auf pedestalTargetY fahren
+    const pedestalFactor = 1 - Math.exp(-delta * 1.8);
     centerPedestalGroup.position.y = THREE.MathUtils.lerp(
       centerPedestalGroup.position.y,
       pedestalTargetY,
-      moveFactor
+      pedestalFactor
     );
 
     // Zu ratende Karte: im Fokus, im Flug zum Spieler oder in der Mitte
-    if (guessCardMesh.visible) {
-      if (handFocusEnabled && (turnPhase === "guessing" || turnPhase === "idle")) {
+   if (guessCardMesh.visible) {
+      if (guessCardFlyTarget) {
+        guessCardMesh.position.x = THREE.MathUtils.lerp(guessCardMesh.position.x, guessCardFlyTarget.x, moveFactor);
+        guessCardMesh.position.y = THREE.MathUtils.lerp(guessCardMesh.position.y, guessCardFlyTarget.y, moveFactor);
+        guessCardMesh.position.z = THREE.MathUtils.lerp(guessCardMesh.position.z, guessCardFlyTarget.z, moveFactor);
+        guessCardMesh.rotation.x = THREE.MathUtils.lerp(guessCardMesh.rotation.x, 0, moveFactor);
+        guessCardMesh.rotation.y = THREE.MathUtils.lerp(guessCardMesh.rotation.y, guessCardFlyTarget.rotY ?? currentCameraAngle, moveFactor);
+        const s = THREE.MathUtils.lerp(guessCardMesh.scale.x, 0.95, moveFactor);
+        guessCardMesh.scale.setScalar(s);
+      } else if (handFocusEnabled && (turnPhase === "guessing" || turnPhase === "idle")) {
         const focusGuessX = camera.position.x - forwardX * 6.0;
         const focusGuessZ = camera.position.z - forwardZ * 6.0;
         const focusGuessY = camera.position.y - 1.55;
@@ -1669,14 +1680,6 @@ let currentSides = 4;
         guessCardMesh.rotation.x = THREE.MathUtils.lerp(guessCardMesh.rotation.x, -0.45, moveFactor);
         guessCardMesh.rotation.y = THREE.MathUtils.lerp(guessCardMesh.rotation.y, currentCameraAngle + Math.PI, moveFactor);
         const s = THREE.MathUtils.lerp(guessCardMesh.scale.x, 1.25, moveFactor);
-        guessCardMesh.scale.setScalar(s);
-      } else if (guessCardFlyTarget) {
-        guessCardMesh.position.x = THREE.MathUtils.lerp(guessCardMesh.position.x, guessCardFlyTarget.x, moveFactor);
-        guessCardMesh.position.y = THREE.MathUtils.lerp(guessCardMesh.position.y, guessCardFlyTarget.y, moveFactor);
-        guessCardMesh.position.z = THREE.MathUtils.lerp(guessCardMesh.position.z, guessCardFlyTarget.z, moveFactor);
-        guessCardMesh.rotation.x = THREE.MathUtils.lerp(guessCardMesh.rotation.x, 0, moveFactor);
-        guessCardMesh.rotation.y = THREE.MathUtils.lerp(guessCardMesh.rotation.y, guessCardFlyTarget.rotY ?? currentCameraAngle, moveFactor);
-        const s = THREE.MathUtils.lerp(guessCardMesh.scale.x, 0.95, moveFactor);
         guessCardMesh.scale.setScalar(s);
       } else {
         guessCardMesh.position.x = THREE.MathUtils.lerp(guessCardMesh.position.x, 0, moveFactor);
