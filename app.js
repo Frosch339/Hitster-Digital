@@ -934,7 +934,7 @@ if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
       } else if (Number.isInteger(currentCard.position)) {
         threeCardPhase = "placing";
       } else {
-        threeCardPhase = "idle";
+        threeCardPhase = "guessing";
       }
     }
 
