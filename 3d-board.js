@@ -1592,7 +1592,7 @@ let currentSides = 4;
 
     cameraCurrentLook.lerp(cameraLookTarget, camFactor);
     camera.lookAt(cameraCurrentLook);
-   const targetBlurStrength = handFocusEnabled ? 0.0014 : 0;
+   const targetBlurStrength = handFocusEnabled ? 0 : 0;
     const blurFactor = 1 - Math.exp(-delta * 6.0);
     const nextH = THREE.MathUtils.lerp(hBlurPass.uniforms.h.value, targetBlurStrength, blurFactor);
     const nextV = THREE.MathUtils.lerp(vBlurPass.uniforms.v.value, targetBlurStrength, blurFactor);
