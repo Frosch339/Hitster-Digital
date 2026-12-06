@@ -1537,7 +1537,12 @@ let currentSides = 4;
 
     function dealNext() {
       if (step >= queue.length) {
-        setPedestalFlapOpen(false);
+        guessCardFlyTarget = null;
+        guessCardMesh.visible = false;
+        pedestalTargetY = -0.35;
+        if (typeof setPedestalFlapOpen === "function") {
+          setPedestalFlapOpen(false);
+        }
         if (typeof onComplete === "function") onComplete();
         return;
       }
