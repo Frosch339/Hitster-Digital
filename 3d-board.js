@@ -673,20 +673,11 @@ window.init3DBoard = function (container) {
     cardEl.style.bottom = "36px";
     cardEl.style.zIndex = "45";
     cardEl.style.pointerEvents = "none";
-    cardEl.style.width = "112px";
-    cardEl.style.height = "148px";
-    cardEl.style.borderRadius = "14px";
-    cardEl.style.border = "2px solid #4ade80";
-    cardEl.style.background = "linear-gradient(160deg, #162238, #0b1220)";
-    cardEl.style.boxShadow = "0 0 24px rgba(74, 222, 128, 0.35)";
-    cardEl.style.display = "grid";
-    cardEl.style.placeItems = "center";
-    cardEl.style.color = "#f8fafc";
-    cardEl.style.fontSize = "28px";
-    cardEl.style.fontWeight = "800";
-    cardEl.style.transition = "transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease";
+    cardEl.style.width = "145px";
+    cardEl.style.minHeight = "185px";
+    cardEl.style.transition = "transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease";
     cardEl.style.opacity = "1";
-    cardEl.textContent = "?";
+    cardEl.innerHTML = buildTimelineCardHtml(cardData || {}, true, false);
 
     boardEl.appendChild(cardEl);
 
@@ -697,13 +688,13 @@ window.init3DBoard = function (container) {
     });
 
     setTimeout(() => {
+      renderTopBar();
+      renderTimeline();
       cardEl.style.opacity = "0";
       setTimeout(() => {
         cardEl.remove();
-        renderTopBar();
-        renderTimeline();
-      }, 280);
-    }, 560);
+      }, 220);
+    }, 520);
   };
 
   window.openHandFocusWithGuessCard = function (cardData = null) {
