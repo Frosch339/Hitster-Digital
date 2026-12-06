@@ -544,7 +544,7 @@ window.init3DBoard = function (container) {
   }
 
   function renderCenterCard() {
-    if (!guessCardVisible || !currentGuessCard) {
+    if (!guessCardVisible || !currentGuessCard || !guessCardRevealed) {
       centerCardEl.classList.add("hidden-state");
       return;
     }
@@ -785,10 +785,13 @@ window.init3DBoard = function (container) {
       const normalized = { ...item, playerIndex: targetIdx, sideIndex: targetIdx };
 
       currentActivePlayerIndex = targetIdx;
-      currentGuessCard = normalized;
-      guessCardVisible = true;
+      currentGuessCard = null;
+      guessCardVisible = false;
       guessCardRevealed = false;
-      renderAll();
+
+      if (typeof window.slideCardFromLeftToTimeline === "function") {
+        window.slideCardFromLeftToTimeline(normalized, targetIdx, null);
+      }
 
       setTimeout(() => {
         allCards.push(normalized);
