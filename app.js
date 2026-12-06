@@ -833,14 +833,14 @@ function renderTabletGame() {
     if (startDealReady && threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
       threeBoard.dataset.lastThreeCardStateKey = cardStateKey;
 
-      if (
+     if (
         isCurrentCardForActivePlayer &&
         !currentCard.revealed &&
         currentCard.position === null &&
-        typeof window.dealCardFromCenter === "function"
+        typeof window.slideCardFromLeftToTimeline === "function"
       ) {
-        window.dealCardFromCenter(currentCard.song, playerIndex);
-      }
+        window.slideCardFromLeftToTimeline(currentCard.song, playerIndex, currentCard.position);
+        }
 
       if (threeCardPhase === "placing") {
         if (typeof window.placeGuessCardInSlot === "function") {
