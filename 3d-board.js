@@ -682,8 +682,14 @@ window.init3DBoard = function (container) {
     boardEl.appendChild(cardEl);
 
     requestAnimationFrame(() => {
-      const targetX = window.innerWidth * 0.22;
-      const targetY = -12;
+      const rowRect = timelineRowEl ? timelineRowEl.getBoundingClientRect() : null;
+      const startLeft = -180;
+      const cardWidth = 145;
+      const centerTargetLeft = rowRect
+        ? rowRect.left + rowRect.width / 2 - cardWidth / 2
+        : window.innerWidth / 2 - cardWidth / 2;
+      const targetX = Math.max(0, centerTargetLeft - startLeft);
+      const targetY = -8;
       cardEl.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
     });
 
@@ -694,7 +700,7 @@ window.init3DBoard = function (container) {
       setTimeout(() => {
         cardEl.remove();
       }, 220);
-    }, 520);
+    }, 580);
   };
 
   window.openHandFocusWithGuessCard = function (cardData = null) {
