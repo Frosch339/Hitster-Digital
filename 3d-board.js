@@ -701,7 +701,7 @@ rectTableGroup.add(rectFrameMesh);
     const accentHex = card.colorHex || cardColors[(card.colorIndex || 0) % cardColors.length];
 
     ctx.save();
-    drawRoundedRectPath(ctx, 18, 18, w - 36, h - 36, 72);
+    drawRoundedRectPath(ctx, 18, 18, w - 36, h - 36, 68);
     ctx.clip();
 
     const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
@@ -766,9 +766,9 @@ rectTableGroup.add(rectFrameMesh);
 
     ctx.restore();
 
-   ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-    ctx.lineWidth = 10;
-    drawRoundedRectPath(ctx, 18, 18, w - 36, h - 36, 72);
+   ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+    ctx.lineWidth = 14;
+    drawRoundedRectPath(ctx, 8, 8, w - 16, h - 16, 74);
     ctx.stroke();
 
     const tex = new THREE.CanvasTexture(canvas);
