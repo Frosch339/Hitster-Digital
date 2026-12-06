@@ -741,32 +741,39 @@ function renderTabletGame() {
     if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
       threeBoard.dataset.lastBoardSyncKey = boardSyncKey;
 
-      const startCardsKey = `${lobby.id || "game"}_${lobby.round_number || 1}_${players.length}`;
+     const startCardsKey = `${lobby.id || "game"}_${lobby.round_number || 1}_${players.length}`;
       if (threeBoard.dataset.lastStartDealKey !== startCardsKey) {
         threeBoard.dataset.lastStartDealKey = startCardsKey;
         threeBoard.dataset.startDealDone = "0";
       }
 
       const startDealActive = threeBoard.dataset.startDealDone === "0";
-      window.setBoardCards(startDealActive ? [] : cardsForBoard, -1, players.length);
 
-      if (startDealActive && typeof window.dealStartingCardsFromCenter === "function") {
-        const starterQueue = players
-          .map((player, pIdx) => {
-            const firstSong = (timelines[player.id] || [])[0];
-            return firstSong ? { ...firstSong, playerIndex: pIdx } : null;
-          })
-          .filter(Boolean);
+      if (!startDealActive) {
+        window.setBoardCards(cardsForBoard, -1, players.length);
+      } else {
+        window.setBoardCards([], -1, players.length);
 
-        if (starterQueue.length > 0) {
-          window.dealStartingCardsFromCenter(starterQueue, players.length, () => {
+        if (typeof window.dealStartingCardsFromCenter === "function") {
+          const starterQueue = players
+            .map((player, pIdx) => {
+              const firstSong = (timelines[player.id] || [])[0];
+              return firstSong ? { ...firstSong, playerIndex: pIdx } : null;
+            })
+            .filter(Boolean);
+
+          if (starterQueue.length > 0) {
+            window.dealStartingCardsFromCenter(starterQueue, players.length, () => {
+              threeBoard.dataset.startDealDone = "1";
+              window.setBoardCards(cardsForBoard, -1, players.length);
+            });
+          } else {
             threeBoard.dataset.startDealDone = "1";
-            if (typeof renderTabletGame === "function") {
-              renderTabletGame();
-            }
-          });
+            window.setBoardCards(cardsForBoard, -1, players.length);
+          }
         } else {
           threeBoard.dataset.startDealDone = "1";
+          window.setBoardCards(cardsForBoard, -1, players.length);
         }
       }
     }
@@ -799,7 +806,7 @@ function renderTabletGame() {
       currentCard.song &&
       (!currentCard.player_id || currentCard.player_id === activePlayer.id);
 
-    const startDealReady = threeBoard.dataset.startDealDone !== "0";
+   const startDealReady = threeBoard.dataset.startDealDone !== "0";
 
     let threeCardPhase = "idle";
     if (isCurrentCardForActivePlayer && startDealReady) {
@@ -815,6 +822,7 @@ function renderTabletGame() {
     const cardStateKey = JSON.stringify({
       round: lobby.round_number || 1,
       playerIndex,
+      startDealReady,
       phase: threeCardPhase,
       position: currentCard?.position ?? null,
       revealed: Boolean(currentCard?.revealed),
@@ -822,7 +830,7 @@ function renderTabletGame() {
       songId: currentCard?.song?.id ?? currentCard?.song?.title ?? null
     });
 
-    if (threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
+    if (startDealReady && threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
       threeBoard.dataset.lastThreeCardStateKey = cardStateKey;
 
       if (
