@@ -1592,7 +1592,7 @@ let currentSides = 4;
 
     cameraCurrentLook.lerp(cameraLookTarget, camFactor);
     camera.lookAt(cameraCurrentLook);
-    const targetBlurStrength = handFocusEnabled ? 0.0014 : 0;
+   const targetBlurStrength = handFocusEnabled ? 0.0014 : 0;
     const blurFactor = 1 - Math.exp(-delta * 6.0);
     const nextH = THREE.MathUtils.lerp(hBlurPass.uniforms.h.value, targetBlurStrength, blurFactor);
     const nextV = THREE.MathUtils.lerp(vBlurPass.uniforms.v.value, targetBlurStrength, blurFactor);
@@ -1602,8 +1602,8 @@ let currentSides = 4;
     vBlurPass.enabled = nextV > 0.00002;
 
     composer.render();
-
-    }
+  }
+  animate();
 
     if (focusCards.length > 0 && (hBlurPass.enabled || vBlurPass.enabled)) {
       const prevVisibility = focusCards.map((m) => m.visible);
