@@ -1,0 +1,310 @@
+:root {
+  --hintergrund: #0b0f19;
+  --karte: #131b2e;
+  --text: #f8fafc;
+  --akzent: #4ade80;
+  --text-gedimmt: #94a3b8;
+  --rand: rgba(148, 163, 184, 0.25);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 20px;
+  background:
+    radial-gradient(circle at 50% 25%, rgba(74, 222, 128, 0.14), transparent 50%),
+    var(--hintergrund);
+  color: var(--text);
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+/* STARTSEITE UND SMARTPHONE */
+
+.startseite,
+.phone-game {
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: 32px 24px;
+  background: var(--karte);
+  border: 1px solid var(--rand);
+  border-radius: 24px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+
+.startseite {
+  text-align: center;
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  background: var(--akzent);
+  color: #052e16;
+  font-size: 38px;
+}
+
+.untertitel {
+  margin: 0 0 8px;
+  color: var(--text-gedimmt);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(32px, 7vw, 52px);
+}
+
+h1 span {
+  color: var(--akzent);
+}
+
+.beschreibung {
+  max-width: 420px;
+  margin: 18px auto 26px;
+  color: var(--text-gedimmt);
+  line-height: 1.55;
+}
+
+button {
+  width: 100%;
+  max-width: 320px;
+  padding: 15px 22px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--akzent);
+  color: #052e16;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(1.06);
+}
+
+button.secondary {
+  margin-top: 12px;
+  background: #1e293b;
+  color: var(--text);
+}
+
+label {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--text-gedimmt);
+  font-size: 14px;
+}
+
+input {
+  width: 100%;
+  max-width: 320px;
+  margin-bottom: 18px;
+  padding: 14px;
+  border: 1px solid var(--rand);
+  border-radius: 12px;
+  background: #090d16;
+  color: var(--text);
+  font-size: 16px;
+}
+
+/* LOBBY */
+
+.startseite.lobby-screen {
+  width: min(100%, 1080px);
+  padding: 36px;
+}
+
+.lobby-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px;
+  align-items: center;
+}
+
+#qrcode {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: fit-content;
+  min-width: 220px;
+  min-height: 220px;
+  margin: 20px auto;
+  padding: 10px;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.game-code {
+  color: var(--akzent);
+  font-size: clamp(32px, 5vw, 48px);
+  font-weight: 800;
+  letter-spacing: 8px;
+}
+
+.player-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.player-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--rand);
+  border-radius: 14px;
+  background: #1e293b;
+  font-weight: 700;
+}
+
+.host-label {
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--akzent);
+  color: #052e16;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.waiting-box {
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid var(--rand);
+  border-radius: 16px;
+  background: #1e293b;
+}
+
+/* SPIELBEREICH & HANDY */
+
+.game-screen {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+}
+
+.phone-game-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.round-label {
+  padding: 8px 14px;
+  border: 1px solid var(--rand);
+  border-radius: 12px;
+  color: var(--akzent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.phone-turn-status {
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid var(--rand);
+  border-radius: 12px;
+  background: #1e293b;
+  text-align: center;
+  font-weight: 700;
+}
+
+.phone-turn-status.my-turn {
+  border-color: var(--akzent);
+  color: var(--akzent);
+}
+
+.new-game-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  margin: 16px auto;
+  padding: 18px;
+  border: 2px dashed var(--akzent);
+  border-radius: 16px;
+  background: #0b0f19;
+  cursor: pointer;
+}
+
+.timeline-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--rand);
+  border-radius: 16px;
+  background: #0b0f19;
+}
+
+.phone-timeline-card {
+  padding: 14px;
+  border: 1px solid var(--rand);
+  border-radius: 12px;
+  background: #1e293b;
+  text-align: center;
+}
+
+.card-year {
+  color: var(--akzent);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.card-artist {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.card-title {
+  color: var(--text-gedimmt);
+  font-size: 13px;
+}
+
+.timeline-slot {
+  width: 100%;
+  max-width: none;
+  padding: 8px;
+  border: 1px dashed #64748b;
+  border-radius: 10px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 13px;
+}
+
+.timeline-slot.slot-ready,
+.timeline-slot.placed {
+  border-color: var(--akzent);
+  color: var(--akzent);
+}
+
+/* Verhindert, dass alte Haupt-HTML-Elemente unter dem Neon-Board hervorrutschen */
+.ntb-root ~ div,
+.ntb-root ~ section,
+.ntb-root ~ header,
+.ntb-root ~ footer {
+  display: none !important;
+}
+
+@media (max-width: 700px) {
+  body {
+    padding: 10px;
+  }
+
+  .lobby-layout {
+    grid-template-columns: 1fr;
+  }
+}
