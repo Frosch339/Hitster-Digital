@@ -769,9 +769,9 @@ rectTableGroup.add(rectFrameMesh);
 
     ctx.restore();
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
-    ctx.lineWidth = 10;
-    drawRoundedRectPath(ctx, 18, 18, w - 36, h - 36, 68);
+   ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.lineWidth = 14;
+    drawRoundedRectPath(ctx, 6, 6, w - 12, h - 12, 74);
     ctx.stroke();
 
     const tex = new THREE.CanvasTexture(canvas);
