@@ -1636,7 +1636,7 @@ let currentSides = 4;
     } else {
       composer.render();
     }
-
+  }
   animate();
 
   currentResizeHandler = function () {
