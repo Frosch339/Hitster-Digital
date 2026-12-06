@@ -1321,7 +1321,7 @@ let currentSides = 4;
 
  // Erhöhung (Podest) in der Tischmitte – einmal anlegen
   const centerPedestalGroup = new THREE.Group();
-  centerPedestalGroup.position.set(0, 0, 0);
+  centerPedestalGroup.position.set(0, -0.35, 0);
   tableCardsGroup.add(centerPedestalGroup);
 
   const pedestalGeo = new THREE.CylinderGeometry(1.15, 1.35, 0.28, 32);
@@ -1344,6 +1344,25 @@ let currentSides = 4;
   const pedestalTopMesh = new THREE.Mesh(pedestalTopGeo, pedestalTopMat);
   pedestalTopMesh.position.y = 0.29;
   centerPedestalGroup.add(pedestalTopMesh);
+
+  const flapPivot = new THREE.Group();
+  flapPivot.position.set(0, 0.14, 1.24);
+  centerPedestalGroup.add(flapPivot);
+
+  const flapGeo = new THREE.BoxGeometry(0.95, 0.2, 0.06);
+  const flapMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.35,
+    roughness: 0.3
+  });
+  const flapMesh = new THREE.Mesh(flapGeo, flapMat);
+  flapMesh.position.set(0, -0.06, 0.03);
+  flapPivot.add(flapMesh);
+
+  function setPedestalFlapOpen(open = true) {
+    flapPivot.rotation.x = open ? -Math.PI * 0.42 : 0;
+  }
 
   // Karte auf der Mittenerhöhung zum Zielspieler drehen und ausgeben (Schritt C)
   window.dealCardFromCenter = function (
@@ -1381,27 +1400,45 @@ let currentSides = 4;
     const count = Math.max(1, Number(playerCount) || 1);
     const queue = Array.isArray(cardsList) ? [...cardsList] : [];
 
+    centerPedestalGroup.position.y = 0;
+    setPedestalFlapOpen(false);
+
+    if (queue.length === 0) {
+      if (typeof onComplete === "function") onComplete();
+      return;
+    }
+
     let step = 0;
 
     function dealNext() {
       if (step >= queue.length) {
+        setPedestalFlapOpen(false);
         if (typeof onComplete === "function") onComplete();
         return;
       }
 
       const item = queue[step];
       const targetIdx = Number(item?.playerIndex ?? step) % count;
+      const seatGeom = getSeatAngleAndEdge(targetIdx, count, 2.8);
+
+      centerPedestalGroup.rotation.y = seatGeom.rotY;
+      setPedestalFlapOpen(true);
 
       if (typeof window.dealCardFromCenter === "function") {
         window.dealCardFromCenter(item, targetIdx, false);
       }
 
+      setTimeout(() => {
+        setPedestalFlapOpen(false);
+      }, 750);
+
       step++;
-      setTimeout(dealNext, 650);
+      setTimeout(dealNext, 1150);
     }
 
-    dealNext();
+    setTimeout(dealNext, 450);
   };
+  
 
   window.setBoardTurnState = function ({ playerCount = 1, activePlayerIndex = 0 } = {}) {
     const count = Math.max(1, Number(playerCount) || 1);
