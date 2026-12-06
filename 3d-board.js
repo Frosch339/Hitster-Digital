@@ -514,7 +514,7 @@ window.init3DBoard = function (container) {
         (c) => Number(c?.playerIndex ?? c?.sideIndex ?? 0) === p
       );
       const name = profile.name || `Spieler ${p + 1}`;
-      const points = profile.points ?? playerCards.length;
+      const points = profile.score ?? profile.cardsCount ?? profile.points ?? playerCards.length;
       const isActive = p === currentActivePlayerIndex;
       const initial = name.trim().charAt(0).toUpperCase() || "S";
 
@@ -630,26 +630,6 @@ window.init3DBoard = function (container) {
     renderAll();
   };
 
-  if (typeof window.setBoardTurnState === "function") {
-    const playersWithScore = players.map(player => {
-      const cardCount = (timelines[player.id] || []).length;
-      return {
-        ...player,
-        name: player.name || "Spieler",
-        score: cardCount,
-        cardsCount: cardCount
-      };
-    });
-
-    window.setBoardTurnState({
-      playerCount: playersWithScore.length,
-      activePlayerIndex: playerIndex,
-      players: playersWithScore,
-      round: lobby.round_number || 1,
-      maxCards: lobby.game_state?.target_cards || 10
-    });
-  }
-
   window.showGuessCardOnTable = function (cardData = {}) {
     currentGuessCard = cardData;
     guessCardVisible = true;
@@ -660,12 +640,17 @@ window.init3DBoard = function (container) {
     renderAll();
   };
 
-  window.dealCardFromCenter = function (cardData = {}, targetPlayerIndex = 0) {
+ window.dealCardFromCenter = function (cardData = {}, targetPlayerIndex = 0) {
     currentActivePlayerIndex = (((Number(targetPlayerIndex) || 0) % currentPlayerCount) + currentPlayerCount) % currentPlayerCount;
+    currentGuessCard = cardData || {};
+    guessCardVisible = false;
+    guessCardRevealed = false;
+    renderTopBar();
+
     if (typeof window.slideCardFromLeftToTimeline === "function") {
       window.slideCardFromLeftToTimeline(cardData, currentActivePlayerIndex, null);
-    } else if (typeof window.showGuessCardOnTable === "function") {
-      window.showGuessCardOnTable(cardData);
+    } else {
+      renderTimeline();
     }
   };
 
@@ -715,14 +700,10 @@ window.init3DBoard = function (container) {
       cardEl.style.opacity = "0";
       setTimeout(() => {
         cardEl.remove();
-        if (typeof renderTimeline === "function") {
-          renderTimeline();
-        } else if (typeof renderAll === "function") {
-          renderAll();
-        }
+        renderTopBar();
+        renderTimeline();
       }, 280);
     }, 560);
-  };
 
   window.openHandFocusWithGuessCard = function (cardData = null) {
     if (cardData) {
