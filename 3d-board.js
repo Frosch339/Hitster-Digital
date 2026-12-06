@@ -997,28 +997,39 @@ rectTableGroup.add(rectFrameMesh);
   };
 
   let isDealingStartCards = false;
+  let startDealTimerId = null;
+  let startDealSubTimerId = null;
+  let startDealRunId = 0;
 
   window.dealStartingCardsFromCenter = function (cardsList = [], playerCount = 1, onComplete = null) {
     if (isDealingStartCards) {
       return;
     }
 
+    startDealRunId++;
+    const runId = startDealRunId;
+    clearTimeout(startDealTimerId);
+    clearTimeout(startDealSubTimerId);
+
     const count = Math.max(1, Number(playerCount) || 1);
-    const rawQueue = Array.isArray(cardsList) ? [...cardsList] : [];
-    const queue = rawQueue;
+    const queue = Array.isArray(cardsList) ? [...cardsList] : [];
     isDealingStartCards = true;
 
-    // Zu Beginn noch keine fertigen Handkarten anzeigen, bis sie nacheinander verteilt werden
     if (typeof window.setBoardCards === "function") {
       window.setBoardCards([], -1, count);
     }
 
+    guessCardMesh.visible = false;
+    guessCardFlyTarget = null;
+    handFocusEnabled = false;
     pedestalTargetY = 0.25;
+
     if (typeof setPedestalFlapOpen === "function") {
       setPedestalFlapOpen(false);
     }
 
     if (queue.length === 0) {
+      isDealingStartCards = false;
       if (typeof onComplete === "function") onComplete();
       return;
     }
@@ -1026,35 +1037,27 @@ rectTableGroup.add(rectFrameMesh);
     const dealtCards = [];
     let step = 0;
 
-    function waitUntilPedestalReady(callback) {
-      const startTime = performance.now();
-      function check() {
-        const currentY =
-          typeof centerPedestalGroup !== "undefined" ? centerPedestalGroup.position.y : pedestalTargetY;
-        const reachedTop = Math.abs(pedestalTargetY - currentY) < 0.03;
-        const timedOut = performance.now() - startTime > 3200;
-        if (reachedTop || timedOut) {
-          callback();
-        } else {
-          requestAnimationFrame(check);
-        }
+    function finishDealing() {
+      if (runId !== startDealRunId) return;
+      isDealingStartCards = false;
+      guessCardMesh.visible = false;
+      guessCardFlyTarget = null;
+      pedestalTargetY = -0.35;
+
+      if (typeof setPedestalFlapOpen === "function") {
+        setPedestalFlapOpen(false);
       }
-      requestAnimationFrame(check);
+      if (typeof window.setBoardCards === "function") {
+        window.setBoardCards(dealtCards, -1, count);
+      }
+      if (typeof onComplete === "function") onComplete();
     }
 
-   function dealNext() {
+    function dealNext() {
+      if (runId !== startDealRunId) return;
+
       if (step >= queue.length) {
-        isDealingStartCards = false;
-        guessCardMesh.visible = false;
-        guessCardFlyTarget = null;
-        pedestalTargetY = -0.35;
-        if (typeof setPedestalFlapOpen === "function") {
-          setPedestalFlapOpen(false);
-        }
-        if (typeof window.setBoardCards === "function") {
-          window.setBoardCards(dealtCards, -1, count);
-        }
-        if (typeof onComplete === "function") onComplete();
+        finishDealing();
         return;
       }
 
@@ -1071,37 +1074,32 @@ rectTableGroup.add(rectFrameMesh);
         setPedestalFlapOpen(true);
       }
 
+      // dealCardFromCenter setzt bereits Startposition, Textur und guessCardFlyTarget
       if (typeof window.dealCardFromCenter === "function") {
         window.dealCardFromCenter(normalizedItem, targetIdx, false);
       }
-
-      const flyDist = Math.min(seatGeom.edgeDistance || 3.4, 3.8);
-      guessCardFlyTarget = {
-        x: seatGeom.outX * flyDist,
-        y: 0.22,
-        z: seatGeom.outZ * flyDist,
-        rotY: seatGeom.rotY
-      };
       handFocusEnabled = false;
 
-      // Nach dem Flug die Karte in die dauerhafte Spielerreihe übernehmen
-     dealtCards.push(normalizedItem);
-
-      setTimeout(() => {
+      startDealSubTimerId = setTimeout(() => {
+        if (runId !== startDealRunId) return;
+        dealtCards.push(normalizedItem);
+        if (typeof window.setBoardCards === "function") {
+          window.setBoardCards(dealtCards, -1, count);
+        }
         guessCardMesh.visible = false;
+        guessCardFlyTarget = null;
         if (typeof setPedestalFlapOpen === "function") {
           setPedestalFlapOpen(false);
         }
-      }, 750);
 
-      step++;
-      setTimeout(dealNext, 1150);
+        step++;
+        startDealTimerId = setTimeout(dealNext, 400);
+      }, 750);
     }
 
-    waitUntilPedestalReady(() => {
-      setTimeout(dealNext, 250);
-    });
-    };
+    // Podest in ~3 Sekunden hochfahren lassen, bevor die erste Karte losfliegt
+    startDealTimerId = setTimeout(dealNext, 3000);
+  };
   window.setBoardCards = function (cards = [], activeIndex = -1, playerCount = 4) {
     syncCardMeshes(cards, activeIndex, playerCount);
   };
@@ -1514,61 +1512,6 @@ let currentSides = 4;
 
  
 
-  // Startkarten nacheinander aus der Mitte für jeden Spieler ausgeben
- window.dealStartingCardsFromCenter = function (cardsList = [], playerCount = 1, onComplete = null) {
-    const count = Math.max(1, Number(playerCount) || 1);
-    const queue = Array.isArray(cardsList) ? [...cardsList] : [];
-    console.log("dealStartingCardsFromCenter aufgerufen:", {
-      playerCount: count,
-      cardsLength: queue.length,
-      playerIndices: queue.map((c) => c?.playerIndex)
-    });
-
-    pedestalTargetY = 0.25;
-    setPedestalFlapOpen(false);
-
-   if (queue.length === 0) {
-      isDealingStartCards = false;
-      if (typeof onComplete === "function") onComplete();
-      return;
-    }
-
-    let step = 0;
-
-    function dealNext() {
-      if (step >= queue.length) {
-        guessCardFlyTarget = null;
-        guessCardMesh.visible = false;
-        pedestalTargetY = -0.35;
-        if (typeof setPedestalFlapOpen === "function") {
-          setPedestalFlapOpen(false);
-        }
-        if (typeof onComplete === "function") onComplete();
-        return;
-      }
-
-      const item = queue[step];
-      const targetIdx = Number(item?.playerIndex ?? step) % count;
-      const seatGeom = getSeatAngleAndEdge(targetIdx, count, 2.8);
-
-      centerPedestalGroup.rotation.y = seatGeom.rotY;
-      setPedestalFlapOpen(true);
-
-      if (typeof window.dealCardFromCenter === "function") {
-        window.dealCardFromCenter(item, targetIdx, false);
-      }
-
-      setTimeout(() => {
-        setPedestalFlapOpen(false);
-      }, 750);
-
-      step++;
-      setTimeout(dealNext, 1150);
-    }
-
-    setTimeout(dealNext, 450);
-  };
-  
 
   window.setBoardTurnState = function ({ playerCount = 1, activePlayerIndex = 0 } = {}) {
     const count = Math.max(1, Number(playerCount) || 1);
@@ -1707,7 +1650,7 @@ let currentSides = 4;
     const rightZ = -Math.sin(currentCameraAngle);
 
    // Podest sanft aus dem Boden auf pedestalTargetY fahren
-   const pedestalFactor = 1 - Math.exp(-delta * 0.75);
+   const pedestalFactor = 1 - Math.exp(-delta * 1.1);
     centerPedestalGroup.position.y = THREE.MathUtils.lerp(
       centerPedestalGroup.position.y,
       pedestalTargetY,
