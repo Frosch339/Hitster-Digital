@@ -1074,7 +1074,6 @@ rectTableGroup.add(rectFrameMesh);
         setPedestalFlapOpen(true);
       }
 
-      // dealCardFromCenter setzt bereits Startposition, Textur und guessCardFlyTarget
       if (typeof window.dealCardFromCenter === "function") {
         window.dealCardFromCenter(normalizedItem, targetIdx, false);
       }
@@ -1097,9 +1096,9 @@ rectTableGroup.add(rectFrameMesh);
       }, 750);
     }
 
-    // Podest in ~3 Sekunden hochfahren lassen, bevor die erste Karte losfliegt
     startDealTimerId = setTimeout(dealNext, 3000);
   };
+  
   window.setBoardCards = function (cards = [], activeIndex = -1, playerCount = 4) {
     syncCardMeshes(cards, activeIndex, playerCount);
   };
