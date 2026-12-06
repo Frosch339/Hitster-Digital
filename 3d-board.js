@@ -1515,9 +1515,11 @@ let currentSides = 4;
  
 
   // Startkarten nacheinander aus der Mitte für jeden Spieler ausgeben
-  window.dealStartingCardsFromCenter = function (cardsList = [], playerCount = 1, onComplete = null) {
+  window.dealStartingCardsFromCenter = function (cardsList = [], playerCount = 1, onComplete = null, cardsPerPlayer = 1) {
     const count = Math.max(1, Number(playerCount) || 1);
-    const queue = Array.isArray(cardsList) ? [...cardsList] : [];
+    const perPlayer = Math.max(1, Number(cardsPerPlayer) || 1);
+    const maxTotal = count * perPlayer;
+    const queue = Array.isArray(cardsList) ? cardsList.slice(0, maxTotal) : [];
 
     pedestalTargetY = 0.25;
     setPedestalFlapOpen(false);
