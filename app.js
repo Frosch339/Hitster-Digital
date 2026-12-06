@@ -940,6 +940,7 @@ if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
         }
       }
     }
+  }
 
   if (typeof window.setBoardTurnState === "function") {
     window.setBoardTurnState({
