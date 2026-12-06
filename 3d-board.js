@@ -630,22 +630,25 @@ window.init3DBoard = function (container) {
     renderAll();
   };
 
-  window.setBoardTurnState = function ({
-    playerCount = currentPlayerCount,
-    activePlayerIndex = 0,
-    players = null,
-    round = null,
-    totalRounds: maxRounds = null,
-    maxCards = null
-  } = {}) {
-    currentPlayerCount = Math.max(1, Number(playerCount) || 1);
-    currentActivePlayerIndex = (((Number(activePlayerIndex) || 0) % currentPlayerCount) + currentPlayerCount) % currentPlayerCount;
-    if (Array.isArray(players)) playerProfiles = players;
-    if (round !== null) currentRound = Number(round) || currentRound;
-    if (maxRounds !== null) totalRounds = Number(maxRounds) || totalRounds;
-    if (maxCards !== null) maxGoalCards = Number(maxCards) || maxGoalCards;
-    renderAll();
-  };
+  if (typeof window.setBoardTurnState === "function") {
+    const playersWithScore = players.map(player => {
+      const cardCount = (timelines[player.id] || []).length;
+      return {
+        ...player,
+        name: player.name || "Spieler",
+        score: cardCount,
+        cardsCount: cardCount
+      };
+    });
+
+    window.setBoardTurnState({
+      playerCount: playersWithScore.length,
+      activePlayerIndex: playerIndex,
+      players: playersWithScore,
+      round: lobby.round_number || 1,
+      maxCards: lobby.game_state?.target_cards || 10
+    });
+  }
 
   window.showGuessCardOnTable = function (cardData = {}) {
     currentGuessCard = cardData;
