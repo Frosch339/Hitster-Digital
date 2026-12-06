@@ -908,11 +908,38 @@ if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
       cards: cardsForBoard.map(c => `${c.id}|${c.playerIndex}|${c.hidden}|${c.artist}|${c.year}|${c.title}`)
     });
 
-    if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
+   if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
       threeBoard.dataset.lastBoardSyncKey = boardSyncKey;
-      window.setBoardCards(cardsForBoard, -1, players.length);
+
+      const startCardsKey = `${lobby.id || "game"}_${lobby.round_number || 1}_${players.length}`;
+      if (threeBoard.dataset.lastStartDealKey !== startCardsKey) {
+        threeBoard.dataset.lastStartDealKey = startCardsKey;
+        threeBoard.dataset.startDealDone = "0";
+      }
+
+      const startDealActive = threeBoard.dataset.startDealDone === "0";
+      window.setBoardCards(startDealActive ? [] : cardsForBoard, -1, players.length);
+
+      if (startDealActive && typeof window.dealStartingCardsFromCenter === "function") {
+        const starterQueue = players
+          .map((player, pIdx) => {
+            const firstSong = (timelines[player.id] || [])[0];
+            return firstSong ? { ...firstSong, playerIndex: pIdx } : null;
+          })
+          .filter(Boolean);
+
+        if (starterQueue.length > 0) {
+          window.dealStartingCardsFromCenter(starterQueue, players.length, () => {
+            threeBoard.dataset.startDealDone = "1";
+            if (typeof renderTabletGame === "function") {
+              renderTabletGame();
+            }
+          });
+        } else {
+          threeBoard.dataset.startDealDone = "1";
+        }
+      }
     }
-  }
 
   if (typeof window.setBoardTurnState === "function") {
     window.setBoardTurnState({
@@ -927,8 +954,10 @@ if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
       currentCard.song &&
       (!currentCard.player_id || currentCard.player_id === activePlayer.id);
 
+   const startDealReady = threeBoard.dataset.startDealDone !== "0";
+
     let threeCardPhase = "idle";
-    if (isCurrentCardForActivePlayer) {
+    if (isCurrentCardForActivePlayer && startDealReady) {
       if (currentCard.revealed) {
         threeCardPhase = "revealing";
       } else if (Number.isInteger(currentCard.position)) {
