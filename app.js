@@ -666,9 +666,6 @@ async function showTabletGameScreen(code) {
   }
 }
 
-
-
-
 function renderTabletGame() {
   const lobby = currentLobby;
   if (!lobby) return;
@@ -678,7 +675,6 @@ function renderTabletGame() {
   const playerIndex = lobby.current_player_index || 0;
   const activePlayer = players[playerIndex];
   const currentCard = lobby.current_card;
-  const remainingCards = (lobby.game_deck || []).length;
 
   if (lobby.status === "finished") {
     app.innerHTML = `
@@ -689,190 +685,21 @@ function renderTabletGame() {
         </div>
       </div>
     `;
-      return;
+    return;
   }
-  
-  
+
   if (!activePlayer || players.length === 0) return;
 
-  // Aktiven Spieler an den unteren Bildschirmrand setzen.
-  const orderedPlayers = [
-    ...players.slice(playerIndex),
-    ...players.slice(0, playerIndex)
-  ];
-
-  const seatCount = orderedPlayers.length;
-
-  // Karten einer Zeitleiste erzeugen.
-  
-function createTimelineHtml(player, isActive) {
-  const timeline = timelines[player.id] || [];
-
-  // Gegnerkarten bleiben verdeckt.
- if (!isActive) {
-  return timeline.map(song => `
-    <div class="hitster-card hitster-card--back">
-      ${renderCardBackDesign()}
-    </div>
-  `).join("");
-}
-
-  const showSlot = currentCard && !currentCard.revealed;
-  const rawPosition = Number.isInteger(currentCard?.position)
-    ? currentCard.position
-    : timeline.length;
-
-  const slotPosition = Math.max(
-    0,
-    Math.min(rawPosition, timeline.length)
-  );
-
-  let html = "";
-
-  timeline.forEach((song, index) => {
-    if (showSlot && slotPosition === index) {
-      html += `
-  <div class="hitster-card hitster-card--back arena-card-slot">
-    ${renderCardBackDesign(currentCard.song)}
-  </div>
-`;
-    }
-
-    const colorNumber = Math.abs(Number(song.id) || index) % 5;
-
-    html += `
-  <div class="hitster-card hitster-card--front card-color-${colorNumber}">
-    <span class="hitster-card-artist">${escapeHtml(song.artist || "")}</span>
-    <strong class="hitster-card-year">${song.year || ""}</strong>
-    <span class="hitster-card-title">${escapeHtml(song.title || "")}</span>
-  </div>
-`;
-  });
-
-  if (showSlot && slotPosition === timeline.length) {
-    html += `
-  <div class="hitster-card hitster-card--back arena-card-slot">
-    ${renderCardBackDesign(currentCard.song)}
-  </div>
-`;
-  }
-
-  return html;
-}
-
-  // Alle Spieler gleichmäßig um die Mitte verteilen.
-  const playerHtml = orderedPlayers.map((player, index) => {
-    const isActive = player.id === activePlayer.id;
-
-    // 90 Grad = unten. Der aktive Spieler bleibt immer dort.
-    const angle = 90 + (index * 360 / seatCount);
-    const radians = angle * Math.PI / 180;
-
-    const radiusX = seatCount <= 4 ? 35 : 37;
-    const radiusY = seatCount <= 4 ? 32 : 34;
-
-    const x = 50 + Math.cos(radians) * radiusX;
-    const y = 50 + Math.sin(radians) * radiusY;
-
-    // Karten zur jeweiligen Spielerposition ausrichten.
-    const rotation = angle - 90;
-
-    const timeline = timelines[player.id] || [];
-
-    return `
-      <section
-        class="arena-player ${isActive ? "arena-player--active" : ""}"
-        style="
-          left: ${x}%;
-          top: ${y}%;
-          --seat-rotation: ${rotation}deg;
-          --name-rotation: ${-rotation}deg;
-        "
-      >
-        <div class="arena-player-content">
-          <div class="arena-player-name">
-            ${escapeHtml(player.name || "Spieler")}
-            ${isActive ? `<span class="arena-active-label">AM ZUG</span>` : ""}
-          </div>
-
-          <div class="arena-player-cards">
-            ${createTimelineHtml(player, isActive)}
-          </div>
-
-          <div class="arena-card-count">
-            ${timeline.length} Karten
-          </div>
-        </div>
-      </section>
-    `;
-  }).join("");
-
- 
-  // Anzeige des Kartenstapels in der Mitte.
-  let centerContent = `
-    <div class="arena-deck">
-      ${Array.from({ length: 8 }, (_, i) => `
-        <div class="arena-deck-layer" style="--layer: ${i}"></div>
-      `).join("")}
-
-      <div class="arena-deck-card arena-deck-card--back">
-        ${renderCardBackDesign()}
-      </div>
-
-      <div class="arena-deck-count">${remainingCards}</div>
-    </div>
-
-    <div class="arena-center-caption">Nächste Karte</div>
-  `;
-
-  if (currentCard && currentCard.revealed && currentCard.song) {
-    const song = currentCard.song;
-
-    centerContent = `
-      <div class="arena-revealed-card">
-        <span class="arena-revealed-label">AUFGELÖST</span>
-        <strong>${escapeHtml(song.title || "")}</strong>
-        <span>${escapeHtml(song.artist || "")}</span>
-        <b>${song.year || ""}</b>
-      </div>
-    `;
-  }
   const existingThreeBoard = document.querySelector("#three-board");
 
   app.innerHTML = `
-    <main class="arena-screen">
-      <header class="arena-header">
-        <div class="arena-logo">HITSTER DIGITAL</div>
-        <div class="arena-round">
-          RUNDE ${lobby.round_number || 1}
-        </div>
-        <div class="arena-game-code">
-          SPIELCODE ${escapeHtml(lobby.code || "")}
-        </div>
-      </header>
-
-      <div class="arena-board">
-        <div id="three-board" class="three-board"></div>
-
-        ${playerHtml}
-
-        <div class="arena-center">
-          ${centerContent}
-        </div>
-      </div>
-
-      <footer class="arena-footer">
-        <span>Am Zug: <strong>${escapeHtml(activePlayer.name || "")}</strong></span>
-        <span>${players.length} Spieler</span>
-      </footer>
-    </main>
+    <div id="three-board" class="three-board"></div>
   `;
 
-if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
+  if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
     document.querySelector("#three-board").replaceWith(existingThreeBoard);
   }
 
-  // 3D-Spielwelt nur initialisieren, wenn noch kein Canvas vorhanden ist
   const threeBoard = document.querySelector("#three-board");
 
   if (threeBoard && typeof window.init3DBoard === "function") {
@@ -908,7 +735,7 @@ if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
       cards: cardsForBoard.map(c => `${c.id}|${c.playerIndex}|${c.hidden}|${c.artist}|${c.year}|${c.title}`)
     });
 
-   if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
+    if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
       threeBoard.dataset.lastBoardSyncKey = boardSyncKey;
 
       const startCardsKey = `${lobby.id || "game"}_${lobby.round_number || 1}_${players.length}`;
@@ -945,7 +772,11 @@ if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
   if (typeof window.setBoardTurnState === "function") {
     window.setBoardTurnState({
       playerCount: players.length,
-      activePlayerIndex: playerIndex
+      activePlayerIndex: playerIndex,
+      players,
+      roundNumber: lobby.round_number || 1,
+      gameCode: lobby.code || "",
+      targetCards: lobby.game_state?.target_cards || 10
     });
   }
 
@@ -955,7 +786,7 @@ if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
       currentCard.song &&
       (!currentCard.player_id || currentCard.player_id === activePlayer.id);
 
-   const startDealReady = threeBoard.dataset.startDealDone !== "0";
+    const startDealReady = threeBoard.dataset.startDealDone !== "0";
 
     let threeCardPhase = "idle";
     if (isCurrentCardForActivePlayer && startDealReady) {
@@ -990,7 +821,7 @@ if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
         window.dealCardFromCenter(currentCard.song, playerIndex);
       }
 
-     if (threeCardPhase === "placing") {
+      if (threeCardPhase === "placing") {
         if (typeof window.placeGuessCardInSlot === "function") {
           window.placeGuessCardInSlot(currentCard.position, currentCard.song);
         }
@@ -1001,30 +832,9 @@ if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
       }
     }
   }
-
-  // QR-Codes für alle verdeckten Karten erzeugen
-  document.querySelectorAll(".hitster-card-qr").forEach(element => {
-    const url = element.dataset.qrUrl;
-
-    if (!url) return;
-
-    if (typeof QRCode === "undefined") {
-      console.error("QRCode-Bibliothek wurde nicht geladen!");
-      return;
-    }
-
-    element.innerHTML = "";
-
-    new QRCode(element, {
-      text: url,
-      width: 128,
-      height: 128,
-      colorDark: "#10131c",
-      colorLight: "#ffffff",
-      correctLevel: QRCode.CorrectLevel.M
-    });
-  });
 }
+
+
 
 // ==========================================
 // SMARTPHONE – SPIELANSICHT
