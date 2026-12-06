@@ -1091,8 +1091,7 @@ rectTableGroup.add(rectFrameMesh);
     waitUntilPedestalReady(() => {
       setTimeout(dealNext, 250);
     });
-  };
-  };
+    };
   window.setBoardCards = function (cards = [], activeIndex = -1, playerCount = 4) {
     syncCardMeshes(cards, activeIndex, playerCount);
   };
