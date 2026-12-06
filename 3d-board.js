@@ -953,7 +953,69 @@ rectTableGroup.add(rectFrameMesh);
 
     activeCardEntries = orderedEntries.filter(Boolean);
   }
+let guessCardFlyTarget = null;
+  let pedestalTargetY = 0;
 
+  window.dealStartingCardsFromCenter = function (cardsList = [], playerCount = 1, onComplete = null) {
+    const count = Math.max(1, Number(playerCount) || 1);
+    const queue = Array.isArray(cardsList) ? [...cardsList] : [];
+
+    pedestalTargetY = 0.25;
+    if (typeof setPedestalFlapOpen === "function") {
+      setPedestalFlapOpen(false);
+    }
+
+    if (queue.length === 0) {
+      if (typeof onComplete === "function") onComplete();
+      return;
+    }
+
+    let step = 0;
+
+    function dealNext() {
+      if (step >= queue.length) {
+        if (typeof setPedestalFlapOpen === "function") {
+          setPedestalFlapOpen(false);
+        }
+        if (typeof onComplete === "function") onComplete();
+        return;
+      }
+
+      const item = queue[step];
+      const targetIdx = Number(item?.playerIndex ?? step) % count;
+      const seatGeom = getSeatAngleAndEdge(targetIdx, count, 2.8);
+
+      if (typeof centerPedestalGroup !== "undefined") {
+        centerPedestalGroup.rotation.y = seatGeom.rotY;
+      }
+      if (typeof setPedestalFlapOpen === "function") {
+        setPedestalFlapOpen(true);
+      }
+
+      if (typeof window.dealCardFromCenter === "function") {
+        window.dealCardFromCenter(item, targetIdx, false);
+      }
+
+      // Flugziel exakt entlang der seatGeom-Richtung zum Spieler setzen
+      const flyDist = Math.min(seatGeom.edgeDistance || 3.4, 3.8);
+      guessCardFlyTarget = {
+        x: seatGeom.outX * flyDist,
+        y: 0.22,
+        z: seatGeom.outZ * flyDist
+      };
+
+      setTimeout(() => {
+        if (typeof setPedestalFlapOpen === "function") {
+          setPedestalFlapOpen(false);
+        }
+      }, 750);
+
+      step++;
+      setTimeout(dealNext, 1150);
+    }
+
+    setTimeout(dealNext, 450);
+  };
   window.setBoardCards = function (cards = [], activeIndex = -1, playerCount = 4) {
     syncCardMeshes(cards, activeIndex, playerCount);
   };
@@ -1363,7 +1425,46 @@ let currentSides = 4;
   function setPedestalFlapOpen(open = true) {
     flapPivot.rotation.x = open ? -Math.PI * 0.42 : 0;
   }
+let guessCardFlyTarget = null;
+  let pedestalTargetY = 0;
 
+  window.dealCardFromCenter = function (
+    cardData = {},
+    targetPlayerIndex = 0,
+    openFocusWithTimeline = true
+  ) {
+    const count = Math.max(1, currentPlayerCount);
+    const idx = (((Number(targetPlayerIndex) || 0) % count) + count) % count;
+    const seatGeom = getSeatAngleAndEdge(idx, count, 2.8);
+
+    centerPedestalGroup.rotation.y = seatGeom.rotY;
+
+    currentGuessCard = { ...cardData, playerIndex: idx, sideIndex: idx };
+    guessCardRevealed = false;
+    guessCardMesh.visible = true;
+    guessCardMesh.position.set(0, 0.48, 0);
+    guessCardMesh.rotation.set(-Math.PI / 2, seatGeom.rotY, 0);
+    guessCardMesh.scale.setScalar(0.95);
+
+    // Flugziel in Richtung des Zielspielers setzen (statt nach oben)
+    const dirX = Math.sin(seatGeom.rotY);
+    const dirZ = Math.cos(seatGeom.rotY);
+    guessCardFlyTarget = {
+      x: dirX * 3.4,
+      y: 0.22,
+      z: dirZ * 3.4
+    };
+
+    if (guessCardMat.map) guessCardMat.map.dispose();
+    guessCardMat.map = createCardCanvasTexture(cardData, false, null);
+    guessCardMat.opacity = 1;
+    guessCardMat.needsUpdate = true;
+
+    if (openFocusWithTimeline) {
+      currentActivePlayerIndex = idx;
+      handFocusEnabled = true;
+    }
+  };
   // Karte auf der Mittenerhöhung zum Zielspieler drehen und ausgeben (Schritt C)
   window.dealCardFromCenter = function (
     cardData = {},
@@ -1382,6 +1483,12 @@ let currentSides = 4;
     guessCardMesh.position.set(0, 0.48, 0);
     guessCardMesh.rotation.set(0, seatGeom.rotY, 0);
     guessCardMesh.scale.setScalar(0.95);
+    const flyDist = Math.min(seatGeom.edgeDistance || 3.4, 3.8);
+    guessCardFlyTarget = {
+      x: seatGeom.outX * flyDist,
+      y: 0.22,
+      z: seatGeom.outZ * flyDist
+    };
 
     if (guessCardMat.map) guessCardMat.map.dispose();
     guessCardMat.map = createCardCanvasTexture(cardData, false, null);
