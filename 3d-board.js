@@ -1594,11 +1594,6 @@ let currentSides = 4;
     camera.lookAt(cameraCurrentLook);
     const targetBlurStrength = handFocusEnabled ? 0.0014 : 0;
     const blurFactor = 1 - Math.exp(-delta * 6.0);
-    const targetBloomStrength = handFocusEnabled ? 0.04 : 0.36;
-    const targetBloomThreshold = handFocusEnabled ? 0.85 : 0.35;
-    bloomPass.strength = THREE.MathUtils.lerp(bloomPass.strength, targetBloomStrength, blurFactor);
-    bloomPass.threshold = THREE.MathUtils.lerp(bloomPass.threshold, targetBloomThreshold, blurFactor);
-
     const nextH = THREE.MathUtils.lerp(hBlurPass.uniforms.h.value, targetBlurStrength, blurFactor);
     const nextV = THREE.MathUtils.lerp(vBlurPass.uniforms.v.value, targetBlurStrength, blurFactor);
     hBlurPass.uniforms.h.value = nextH;
@@ -1606,16 +1601,8 @@ let currentSides = 4;
     hBlurPass.enabled = nextH > 0.00002;
     vBlurPass.enabled = nextV > 0.00002;
 
-    const focusCards = [];
-    if (handFocusEnabled && (turnPhase === "guessing" || turnPhase === "idle")) {
-      if (guessCardMesh.visible) focusCards.push(guessCardMesh);
-      for (let i = 0; i < activeCardEntries.length; i++) {
-        const entry = activeCardEntries[i];
-        const cardSeat = Number(entry.cardData?.playerIndex ?? entry.cardData?.sideIndex ?? -1);
-        if (!entry.isInspecting && cardSeat === currentActivePlayerIndex) {
-          focusCards.push(entry.mesh);
-        }
-      }
+    composer.render();
+
     }
 
     if (focusCards.length > 0 && (hBlurPass.enabled || vBlurPass.enabled)) {
