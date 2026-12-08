@@ -830,7 +830,7 @@ function renderTabletGame() {
       songId: currentCard?.song?.id ?? currentCard?.song?.title ?? null
     });
 
-  if (startDealReady && threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
+ if (startDealReady && threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
       threeBoard.dataset.lastThreeCardStateKey = cardStateKey;
 
       if (threeCardPhase === "guessing") {
@@ -847,6 +847,8 @@ function renderTabletGame() {
         }
       }
     }
+  }
+}
 
 
 
