@@ -646,13 +646,11 @@ window.init3DBoard = function (container) {
   };
 
   window.showGuessCardOnTable = function (cardData = {}) {
-    currentGuessCard = cardData;
+    currentGuessCard = cardData || {};
     guessCardVisible = true;
     guessCardRevealed = false;
-    placedInsertIndex = null;
-    placedCardData = null;
-    placedCardRevealed = false;
-    renderAll();
+    renderTopBar();
+    renderCenterCard();
   };
 
  window.dealCardFromCenter = function (cardData = {}, targetPlayerIndex = 0) {
