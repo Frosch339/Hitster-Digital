@@ -402,14 +402,19 @@ window.init3DBoard = function (container) {
         margin-top: 4px;
       }
 
-      .ntb-tcard-artist {
+     .ntb-tcard-artist {
         font-size: 14px;
+        font-weight: 600;
         color: #cbd5e1;
         width: 100%;
+        min-height: 37px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         line-height: 1.3;
         white-space: normal;
         overflow-wrap: anywhere;
-        margin-top: 6px;
+        margin-bottom: 4px;
       }
 
       .ntb-tcard.mystery .ntb-tcard-year {
@@ -629,10 +634,10 @@ window.init3DBoard = function (container) {
 
      return `
       <div class="ntb-tcard ${isInserted ? "inserted" : ""} ${isMystery ? "mystery" : ""}">
-        <div class="ntb-tcard-year">${year}</div>
+         <div class="ntb-tcard-year">${year}</div>
+        <div class="ntb-tcard-artist">${artist}</div>
         <div class="ntb-tcard-cover">${coverHtml}</div>
         <div class="ntb-tcard-title">${title}</div>
-        <div class="ntb-tcard-artist">${artist}</div>
       </div>
     `;
   }
