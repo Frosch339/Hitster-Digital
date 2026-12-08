@@ -766,7 +766,6 @@ function renderTabletGame() {
             window.dealStartingCardsFromCenter(starterQueue, players.length, () => {
               threeBoard.dataset.startDealDone = "1";
               window.setBoardCards(cardsForBoard, -1, players.length);
-              renderTabletGame();
             });
           } else {
             threeBoard.dataset.startDealDone = "1";
