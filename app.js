@@ -830,19 +830,14 @@ function renderTabletGame() {
       songId: currentCard?.song?.id ?? currentCard?.song?.title ?? null
     });
 
-    if (startDealReady && threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
+   if (startDealReady && threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
       threeBoard.dataset.lastThreeCardStateKey = cardStateKey;
 
-     if (
-        isCurrentCardForActivePlayer &&
-        !currentCard.revealed &&
-        currentCard.position === null &&
-        typeof window.slideCardFromLeftToTimeline === "function"
-      ) {
-        window.slideCardFromLeftToTimeline(currentCard.song, playerIndex, currentCard.position);
+      if (threeCardPhase === "guessing") {
+        if (typeof window.showGuessCardOnTable === "function") {
+          window.showGuessCardOnTable(currentCard.song);
         }
-
-      if (threeCardPhase === "placing") {
+      } else if (threeCardPhase === "placing") {
         if (typeof window.placeGuessCardInSlot === "function") {
           window.placeGuessCardInSlot(currentCard.position, currentCard.song);
         }
@@ -852,8 +847,6 @@ function renderTabletGame() {
         }
       }
     }
-  }
-}
 
 
 
