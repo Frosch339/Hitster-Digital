@@ -367,10 +367,10 @@ window.init3DBoard = function (container) {
           0 0 22px rgba(184, 243, 107, 0.2);
       }
 
-      .ntb-tcard-cover {
+     .ntb-tcard-cover {
         width: 100%;
-        height: 72px;
-        flex: 0 0 72px;
+        aspect-ratio: 1 / 1;
+        flex-shrink: 0;
         border-radius: 11px;
         background: linear-gradient(135deg, #1e293b, #0f172a);
         display: flex;
@@ -387,7 +387,7 @@ window.init3DBoard = function (container) {
       }
 
       .ntb-tcard-title {
-        font-size: 14px;
+        font-size: 16px;
         font-weight: 800;
         color: #ffffff;
         width: 100%;
@@ -398,7 +398,7 @@ window.init3DBoard = function (container) {
       }
 
       .ntb-tcard-artist {
-        font-size: 12px;
+        font-size: 14px;
         color: #cbd5e1;
         width: 100%;
         line-height: 1.25;
