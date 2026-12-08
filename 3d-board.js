@@ -175,7 +175,7 @@ window.init3DBoard = function (container) {
       }
 
       /* Mitte: Equalizer links + verdeckte Karte + Equalizer rechts */
-      .ntb-center-stage {
+      ..ntb-center-stage {
         position: relative;
         z-index: 5;
         flex: 1 1 auto;
