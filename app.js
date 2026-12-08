@@ -764,9 +764,22 @@ function renderTabletGame() {
 
          if (starterQueue.length > 0) {
             window.dealStartingCardsFromCenter(starterQueue, players.length, () => {
-              threeBoard.dataset.startDealDone = "1";
-              window.setBoardCards(cardsForBoard, -1, players.length);
-            });
+  threeBoard.dataset.startDealDone = "1";
+
+  // Startkarten auf dem Spielbrett anzeigen
+  window.setBoardCards(cardsForBoard, -1, players.length);
+
+  // Erste Songkarte nach der Verteilanimation einblenden
+  if (
+    currentCard &&
+    currentCard.song &&
+    !currentCard.revealed &&
+    currentCard.position === null &&
+    typeof window.showGuessCardOnTable === "function"
+  ) {
+    window.showGuessCardOnTable(currentCard.song);
+  }
+});
           } else {
             threeBoard.dataset.startDealDone = "1";
             window.setBoardCards(cardsForBoard, -1, players.length);
