@@ -718,6 +718,7 @@ window.init3DBoard = function (container) {
         cardEl.remove();
       }, 140);
     }, 530);
+  };
 
   window.openHandFocusWithGuessCard = function (cardData = null) {
     if (cardData) {
