@@ -326,9 +326,9 @@ window.init3DBoard = function (container) {
         justify-content: center;
         gap: 10px;
         width: 100%;
-        height: 320px;
-        min-height: 320px;
-        max-height: 320px;
+        height: 360px;
+        min-height: 360px;
+        max-height: 360px;
         flex-shrink: 0;
         overflow-x: auto;
         padding: 4px 2px;
@@ -357,7 +357,7 @@ window.init3DBoard = function (container) {
       .ntb-tcard.inserted {
         border: 2.5px solid #86efac;
         box-shadow: 0 0 26px rgba(74, 222, 128, 0.72);
-        transform: translateY(-6px) scale(1.03);
+        transform: none;
       }
 
       .ntb-tcard-year {
@@ -421,9 +421,49 @@ window.init3DBoard = function (container) {
         margin-bottom: 4px;
       }
 
-      .ntb-tcard.mystery .ntb-tcard-year {
-        color: #fde047;
-        text-shadow: 0 0 10px rgba(253, 224, 71, 0.45);
+      /* Holografische Vorschau der ausgewählten Position */
+      .ntb-tcard.mystery {
+        position: relative;
+        overflow: hidden;
+        justify-content: center;
+        gap: 12px;
+        border: 1.5px solid #86efac;
+        color: #86efac;
+        background:
+          repeating-linear-gradient(0deg, rgba(74, 222, 128, 0.08) 0 1px, transparent 1px 5px),
+          linear-gradient(145deg, rgba(74, 222, 128, 0.15), rgba(74, 222, 128, 0.025));
+        box-shadow: inset 0 0 25px rgba(74, 222, 128, 0.2), 0 0 16px rgba(74, 222, 128, 0.25);
+      }
+
+      .ntb-preview-icon {
+        font-size: clamp(32px, 4vw, 58px);
+        line-height: 1;
+        font-weight: 900;
+        text-shadow: 0 0 18px rgba(74, 222, 128, 0.8);
+      }
+
+      .ntb-preview-label {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 1.2px;
+      }
+
+      .ntb-tcard.mystery::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 2px;
+        background: #86efac;
+        box-shadow: 0 0 14px #4ade80;
+        pointer-events: none;
+        animation: ntbPreviewScan 2.4s linear infinite;
+      }
+
+      @keyframes ntbPreviewScan {
+        from { top: 0; }
+        to { top: 100%; }
       }
        `;
     document.head.appendChild(style);
@@ -626,6 +666,15 @@ window.init3DBoard = function (container) {
    
 
   function buildTimelineCardHtml(card, isInserted = false, isMystery = false) {
+    if (isMystery) {
+      return `
+        <div class="ntb-tcard mystery">
+          <div class="ntb-preview-icon">♫</div>
+          <div class="ntb-preview-label">VORSCHAU</div>
+        </div>
+      `;
+    }
+
     const title = isMystery ? "?" : escapeHtml(card.title || "Unbekannt");
     const artist = isMystery ? "Einsortiert" : escapeHtml(card.artist || "");
     const year = isMystery ? "?" : escapeHtml(card.year || "");
@@ -651,23 +700,107 @@ window.init3DBoard = function (container) {
       (c) => Number(c?.playerIndex ?? c?.sideIndex ?? 0) === currentActivePlayerIndex
     );
 
-    const items = [...activeCards];
     const hasPlaced = placedInsertIndex !== null && placedCardData !== null;
     const clampedIdx = hasPlaced
-      ? Math.max(0, Math.min(placedInsertIndex, items.length))
+      ? Math.max(0, Math.min(placedInsertIndex, activeCards.length))
       : -1;
 
-    const html = [];
-    for (let i = 0; i <= items.length; i++) {
+    const entries = [];
+    for (let i = 0; i <= activeCards.length; i++) {
       if (hasPlaced && i === clampedIdx) {
-        html.push(buildTimelineCardHtml(placedCardData, true, !placedCardRevealed));
+        entries.push({
+          key: `preview-${currentActivePlayerIndex}`,
+          html: buildTimelineCardHtml(placedCardData, true, !placedCardRevealed),
+          preview: !placedCardRevealed
+        });
       }
-      if (i < items.length) {
-        html.push(buildTimelineCardHtml(items[i], false, false));
+
+      if (i < activeCards.length) {
+        const card = activeCards[i];
+        entries.push({
+          key: `card-${currentActivePlayerIndex}-${card.id ?? card.spotifyId ?? i}-${i}`,
+          html: buildTimelineCardHtml(card, false, false),
+          preview: false
+        });
       }
     }
 
-    timelineRowEl.innerHTML = html.join("");
+    // Vorhandene Karten und ihre aktuelle Bildschirmposition merken.
+    const previous = new Map();
+    for (const node of Array.from(timelineRowEl.children)) {
+      if (!node.dataset.cardKey) continue;
+      previous.set(node.dataset.cardKey, {
+        node,
+        rect: node.getBoundingClientRect()
+      });
+    }
+
+    // Wenn sich nichts geändert hat, laufende Animationen nicht unterbrechen.
+    const currentNodes = Array.from(timelineRowEl.children);
+    if (
+      currentNodes.length === entries.length &&
+      entries.every((entry, i) =>
+        currentNodes[i].dataset.cardKey === entry.key &&
+        currentNodes[i]._ntbHtml === entry.html
+      )
+    ) return;
+
+    // Bestehende Kartenelemente wiederverwenden statt neu aufzubauen.
+    const nextNodes = entries.map((entry) => {
+      const old = previous.get(entry.key)?.node;
+      if (old && old._ntbHtml === entry.html) return old;
+
+      const template = document.createElement("template");
+      template.innerHTML = entry.html.trim();
+      const node = template.content.firstElementChild;
+      node.dataset.cardKey = entry.key;
+      node._ntbHtml = entry.html;
+      return node;
+    });
+
+    for (const { node } of previous.values()) {
+      if (node._ntbMove) node._ntbMove.cancel();
+    }
+
+    const wanted = new Set(nextNodes);
+    for (const node of Array.from(timelineRowEl.children)) {
+      if (!wanted.has(node)) node.remove();
+    }
+
+    nextNodes.forEach((node, i) => {
+      if (timelineRowEl.children[i] !== node) {
+        timelineRowEl.insertBefore(node, timelineRowEl.children[i] || null);
+      }
+    });
+
+    // Karten sanft von der bisherigen zur neuen Position bewegen.
+    nextNodes.forEach((node, i) => {
+      if (typeof node.animate !== "function") return;
+      const old = previous.get(entries[i].key);
+      const rect = node.getBoundingClientRect();
+
+      if (old) {
+        const dx = old.rect.left - rect.left;
+        const dy = old.rect.top - rect.top;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+          node._ntbMove = node.animate(
+            [
+              { transform: `translate(${dx}px, ${dy}px)` },
+              { transform: "translate(0, 0)" }
+            ],
+            { duration: 450, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+          );
+        }
+      } else if (entries[i].preview) {
+        node._ntbMove = node.animate(
+          [
+            { opacity: 0, transform: "scale(0.96)" },
+            { opacity: 1, transform: "scale(1)" }
+          ],
+          { duration: 400, easing: "ease-out" }
+        );
+      }
+    });
   }
 
   function renderAll() {
@@ -823,7 +956,11 @@ window.init3DBoard = function (container) {
     placedCardData = cardData || currentGuessCard || {};
     placedInsertIndex = Math.max(0, Number(insertIndex) || 0);
     placedCardRevealed = false;
-    guessCardVisible = false;
+
+    // Die verdeckte Karte bleibt bis zur Auflösung in der Mitte.
+    currentGuessCard = placedCardData;
+    guessCardVisible = true;
+    guessCardRevealed = false;
     renderAll();
   };
 
