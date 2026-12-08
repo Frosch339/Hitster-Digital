@@ -738,8 +738,9 @@ function renderTabletGame() {
 
     if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
       threeBoard.dataset.lastBoardSyncKey = boardSyncKey;
+      
     const startCardsKey = `${lobby.id || lobby.code || "game"}`;
-      const startCardsKey = `${lobby.id || "game"}_${lobby.round_number || 1}_${players.length}`;
+      
       if (threeBoard.dataset.lastStartDealKey !== startCardsKey) {
         threeBoard.dataset.lastStartDealKey = startCardsKey;
         threeBoard.dataset.startDealDone = "0";
