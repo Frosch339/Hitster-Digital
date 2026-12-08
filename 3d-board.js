@@ -307,10 +307,11 @@ window.init3DBoard = function (container) {
       }
 
       /* Unten: Zeitstrahl über die volle Breite */
-      .ntb-timeline-dock {
+     .ntb-timeline-dock {
         position: relative;
         z-index: 2;
         width: 100%;
+        overflow: hidden;
         padding: 14px 18px;
         border-radius: 24px;
         background: rgba(10, 18, 32, 0.86);
@@ -701,54 +702,109 @@ window.init3DBoard = function (container) {
     }
   };
 
-  window.slideCardFromLeftToTimeline = function (cardData = {}, targetPlayerIndex = 0, slotPosition = null) {
-    currentActivePlayerIndex = (((Number(targetPlayerIndex) || 0) % currentPlayerCount) + currentPlayerCount) % currentPlayerCount;
+    window.slideCardFromLeftToTimeline = function (
+    cardData = {},
+    targetPlayerIndex = 0,
+    slotPosition = null,
+    onComplete = null
+  ) {
+    currentActivePlayerIndex =
+      (((Number(targetPlayerIndex) || 0) % currentPlayerCount)
+      + currentPlayerCount) % currentPlayerCount;
 
-    const boardEl = document.querySelector("#three-board .ntb-root") || document.querySelector("#three-board");
-    if (!boardEl) {
-      if (typeof renderAll === "function") renderAll();
+    const dockEl = timelineRowEl.closest(".ntb-timeline-dock");
+
+    if (!dockEl) {
+      if (typeof onComplete === "function") onComplete();
+      else renderAll();
       return;
     }
 
-    const oldCard = boardEl.querySelector(".ntb-slide-from-left");
+    const oldCard = dockEl.querySelector(".ntb-slide-from-left");
     if (oldCard) oldCard.remove();
+
+    const rowRect = timelineRowEl.getBoundingClientRect();
+    const dockRect = dockEl.getBoundingClientRect();
+    const dockStyle = getComputedStyle(dockEl);
 
     const cardEl = document.createElement("div");
     cardEl.className = "ntb-slide-from-left";
-    cardEl.style.position = "fixed";
-    cardEl.style.left = "-180px";
-    cardEl.style.top = `${timelineRowEl.getBoundingClientRect().top + 4}px`;
+    cardEl.style.position = "absolute";
     cardEl.style.zIndex = "45";
     cardEl.style.pointerEvents = "none";
-    cardEl.style.width = "175px";
-    cardEl.style.height = `${timelineRowEl.clientHeight - 8}px`;
-    cardEl.style.transition = "transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease";
-    cardEl.style.opacity = "1";
-    cardEl.innerHTML = buildTimelineCardHtml(cardData || {}, false, false);
-    cardEl.firstElementChild.style.height = "100%";
 
-    boardEl.appendChild(cardEl);
+    cardEl.innerHTML = buildTimelineCardHtml(
+      cardData || {}, false, false
+    );
+
+    const innerCard = cardEl.firstElementChild;
+
+    // Tatsächliche Kartengröße im Zeitstrahl ermitteln
+    const testCard = innerCard.cloneNode(true);
+    testCard.style.visibility = "hidden";
+
+    timelineRowEl.appendChild(testCard);
+
+    const cardRect = testCard.getBoundingClientRect();
+    const cardWidth = cardRect.width;
+    const cardHeight = cardRect.height;
+
+    testCard.remove();
+
+    const borderLeft = parseFloat(dockStyle.borderLeftWidth) || 0;
+    const borderTop = parseFloat(dockStyle.borderTopWidth) || 0;
+
+    const startLeft = -cardWidth - 30;
+
+    const targetLeft =
+      rowRect.left - dockRect.left - borderLeft
+      + rowRect.width / 2 - cardWidth / 2;
+
+    cardEl.style.left = `${startLeft}px`;
+    cardEl.style.top = `${cardRect.top - dockRect.top - borderTop}px`;
+    cardEl.style.width = `${cardWidth}px`;
+    cardEl.style.height = `${cardHeight}px`;
+
+    innerCard.style.width = "100%";
+    innerCard.style.height = "100%";
+    innerCard.style.maxWidth = "none";
+    innerCard.style.transform = "none";
+
+    cardEl.style.transition =
+      "transform 650ms cubic-bezier(0.22, 1, 0.36, 1)";
+
+    dockEl.appendChild(cardEl);
+
+    cardEl.getBoundingClientRect();
+
+    let finished = false;
+
+    function finishAnimation() {
+      if (finished) return;
+      finished = true;
+
+      cardEl.remove();
+
+      if (typeof onComplete === "function") {
+        onComplete();
+      } else {
+        renderTopBar();
+        renderTimeline();
+      }
+    }
+
+    cardEl.addEventListener(
+      "transitionend",
+      finishAnimation,
+      { once: true }
+    );
 
     requestAnimationFrame(() => {
-      const rowRect = timelineRowEl ? timelineRowEl.getBoundingClientRect() : null;
-      const startLeft = -180;
-      const cardWidth = 175;
-      const centerTargetLeft = rowRect
-        ? rowRect.left + rowRect.width / 2 - cardWidth / 2
-        : window.innerWidth / 2 - cardWidth / 2;
-      const targetX = Math.max(0, centerTargetLeft - startLeft);
-      const targetY = 0;
-      cardEl.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+      cardEl.style.transform =
+        `translate3d(${targetLeft - startLeft}px, 0, 0)`;
     });
 
-    setTimeout(() => {
-      renderTopBar();
-      renderTimeline();
-      cardEl.style.opacity = "0";
-      setTimeout(() => {
-        cardEl.remove();
-      }, 220);
-    }, 580);
+    setTimeout(finishAnimation, 750);
   };
 
   window.openHandFocusWithGuessCard = function (cardData = null) {
@@ -797,16 +853,23 @@ window.init3DBoard = function (container) {
 
   // Startkarten ohne Glitches nacheinander verteilen
   let isDealingStartCards = false;
-  window.dealStartingCardsFromCenter = function (cardsList = [], playerCount = 1, onComplete = null) {
+    window.dealStartingCardsFromCenter = function (
+    cardsList = [],
+    playerCount = 1,
+    onComplete = null
+  ) {
     if (isDealingStartCards) return;
+
     const count = Math.max(1, Number(playerCount) || 1);
     const queue = Array.isArray(cardsList) ? [...cardsList] : [];
+
     isDealingStartCards = true;
     currentPlayerCount = count;
     allCards = [];
     guessCardVisible = false;
     placedInsertIndex = null;
     placedCardData = null;
+
     renderAll();
 
     if (queue.length === 0) {
@@ -816,35 +879,56 @@ window.init3DBoard = function (container) {
     }
 
     let step = 0;
+
     function dealNext() {
       if (step >= queue.length) {
         isDealingStartCards = false;
         guessCardVisible = false;
         renderAll();
+
         if (typeof onComplete === "function") onComplete();
         return;
       }
 
       const item = queue[step];
-      const targetIdx = (((Number(item?.playerIndex ?? step) % count) + count) % count);
-      const normalized = { ...item, playerIndex: targetIdx, sideIndex: targetIdx };
+
+      const targetIdx =
+        (((Number(item?.playerIndex ?? step) % count)
+        + count) % count);
+
+      const normalized = {
+        ...item,
+        playerIndex: targetIdx,
+        sideIndex: targetIdx
+      };
 
       currentActivePlayerIndex = targetIdx;
       currentGuessCard = null;
       guessCardVisible = false;
       guessCardRevealed = false;
 
-      if (typeof window.slideCardFromLeftToTimeline === "function") {
-        window.slideCardFromLeftToTimeline(normalized, targetIdx, null);
-      }
+      renderAll();
 
-      setTimeout(() => {
+      function finishDeal() {
         allCards.push(normalized);
         guessCardVisible = false;
+
         renderAll();
+
         step++;
         setTimeout(dealNext, 300);
-      }, 500);
+      }
+
+      if (typeof window.slideCardFromLeftToTimeline === "function") {
+        window.slideCardFromLeftToTimeline(
+          normalized,
+          targetIdx,
+          null,
+          finishDeal
+        );
+      } else {
+        finishDeal();
+      }
     }
 
     setTimeout(dealNext, 350);
