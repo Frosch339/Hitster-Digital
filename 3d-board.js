@@ -206,13 +206,22 @@ window.init3DBoard = function (container) {
         align-items: center;
         justify-content: center;
       }
+      @keyframes ntbCenterPulse {
+        0%, 100% {
+          box-shadow: 0 0 28px rgba(74, 222, 128, 0.42), 0 16px 36px rgba(0, 0, 0, 0.65);
+        }
+        50% {
+          box-shadow: 0 0 46px rgba(74, 222, 128, 0.72), 0 18px 40px rgba(0, 0, 0, 0.72);
+        }
+      }
       .ntb-center-card {
         width: clamp(190px, 21vh, 240px);
         height: clamp(190px, 21vh, 240px);
         border-radius: 22px;
         position: relative;
-        transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, box-shadow 0.35s ease;
-        box-shadow: 0 0 38px rgba(74, 222, 128, 0.45), 0 16px 36px rgba(0, 0, 0, 0.65);
+        transform-style: preserve-3d;
+        transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+        animation: ntbCenterPulse 2.2s ease-in-out infinite;
         border: 3px solid #4ade80;
         background: radial-gradient(circle at 30% 25%, #1e293b 0%, #0f172a 65%, #060b18 100%);
         display: flex;
@@ -223,9 +232,13 @@ window.init3DBoard = function (container) {
       }
       .ntb-center-card.hidden-state {
         opacity: 0;
-        transform: scale(0.84) translateY(16px);
+        transform: scale(0.76) translateY(14px);
         pointer-events: none;
+        animation: none;
       }
+      .ntb-center-card.flipping {
+        transform: rotateY(90deg) scale(1.04);
+        }
       .ntb-card-back-vinyl {
         width: 64%;
         height: 64%;
@@ -552,6 +565,8 @@ window.init3DBoard = function (container) {
     centerCardEl.classList.remove("hidden-state");
 
     if (guessCardRevealed) {
+      centerCardEl.classList.add("flipping");
+      setTimeout(() => centerCardEl.classList.remove("flipping"), 220);
       const cover = currentGuessCard.coverUrl
         ? `<img src="${escapeHtml(currentGuessCard.coverUrl)}" alt="">`
         : `<div class="ntb-card-back-vinyl"><span class="ntb-card-back-q">♫</span></div>`;
