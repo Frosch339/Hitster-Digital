@@ -324,7 +324,8 @@ window.init3DBoard = function (container) {
         justify-content: center;
         gap: 12px;
         width: 100%;
-        min-height: clamp(200px, 27vh, 245px);
+        min-height: 320px;
+        flex-shrink: 0;
         overflow-x: auto;
         padding: 4px 2px;
       }
@@ -711,26 +712,27 @@ window.init3DBoard = function (container) {
     cardEl.className = "ntb-slide-from-left";
     cardEl.style.position = "fixed";
     cardEl.style.left = "-180px";
-    cardEl.style.bottom = "36px";
+    cardEl.style.top = `${timelineRowEl.getBoundingClientRect().top + 4}px`;
     cardEl.style.zIndex = "45";
     cardEl.style.pointerEvents = "none";
-    cardEl.style.width = "145px";
-    cardEl.style.minHeight = "185px";
+    cardEl.style.width = "165px";
+    cardEl.style.height = `${timelineRowEl.clientHeight - 8}px`;
     cardEl.style.transition = "transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease";
     cardEl.style.opacity = "1";
-    cardEl.innerHTML = buildTimelineCardHtml(cardData || {}, true, false);
+    cardEl.innerHTML = buildTimelineCardHtml(cardData || {}, false, false);
+    cardEl.firstElementChild.style.height = "100%";
 
     boardEl.appendChild(cardEl);
 
     requestAnimationFrame(() => {
       const rowRect = timelineRowEl ? timelineRowEl.getBoundingClientRect() : null;
       const startLeft = -180;
-      const cardWidth = 145;
+      const cardWidth = 165;
       const centerTargetLeft = rowRect
         ? rowRect.left + rowRect.width / 2 - cardWidth / 2
         : window.innerWidth / 2 - cardWidth / 2;
       const targetX = Math.max(0, centerTargetLeft - startLeft);
-      const targetY = -8;
+      const targetY = 0;
       cardEl.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
     });
 
