@@ -830,7 +830,7 @@ function renderTabletGame() {
       songId: currentCard?.song?.id ?? currentCard?.song?.title ?? null
     });
 
-   if (startDealReady && threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
+  if (startDealReady && threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
       threeBoard.dataset.lastThreeCardStateKey = cardStateKey;
 
       if (threeCardPhase === "guessing") {
@@ -1038,7 +1038,6 @@ function renderTimelineSlot(position, selectedPosition) {
 // ==========================================
 
 function attachPhoneGameEvents(lobby) {
-
   // Gewünschte Lücke direkt auswählen
   document.querySelectorAll(".timeline-slot").forEach(slot => {
     slot.addEventListener("click", () => {
@@ -1059,7 +1058,8 @@ function attachPhoneGameEvents(lobby) {
   if (nextButton) {
     nextButton.addEventListener("click", nextTurn);
   }
-  
+}
+
 async function placeCardAt(position) {
   if (!currentLobby || !currentPlayer) return;
 
@@ -1093,8 +1093,6 @@ async function placeCardAt(position) {
   // Lokale Anzeige aktualisieren
   currentLobby.current_card = updatedCard;
   renderPhoneGame();
-}
-
 }
 
 // ==========================================
