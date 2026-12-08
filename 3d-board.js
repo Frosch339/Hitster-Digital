@@ -681,43 +681,26 @@ window.init3DBoard = function (container) {
 
     boardEl.appendChild(cardEl);
 
-    const rowRect = timelineRowEl ? timelineRowEl.getBoundingClientRect() : null;
-    const startLeft = -180;
-    const cardWidth = 145;
-    const targetCardIndex = Number.isInteger(slotPosition)
-      ? Math.max(0, slotPosition)
-      : Math.floor((timelineRowEl ? timelineRowEl.children.length : 0) / 2);
-    const targetSlotEl = timelineRowEl ? timelineRowEl.children[targetCardIndex] : null;
-    const targetRect = targetSlotEl ? targetSlotEl.getBoundingClientRect() : null;
-
-    const targetCenterX = targetRect
-      ? targetRect.left + targetRect.width / 2 - cardWidth / 2
-      : rowRect
+    requestAnimationFrame(() => {
+      const rowRect = timelineRowEl ? timelineRowEl.getBoundingClientRect() : null;
+      const startLeft = -180;
+      const cardWidth = 145;
+      const centerTargetLeft = rowRect
         ? rowRect.left + rowRect.width / 2 - cardWidth / 2
         : window.innerWidth / 2 - cardWidth / 2;
-
-    const targetX = Math.max(0, targetCenterX - startLeft);
-    const targetY = targetRect ? targetRect.top - (window.innerHeight - 36 - 185) : -8;
-
-    requestAnimationFrame(() => {
-      cardEl.style.transform = `translate3d(${targetX}px, ${targetY}px, 0) scale(1)`;
+      const targetX = Math.max(0, centerTargetLeft - startLeft);
+      const targetY = -8;
+      cardEl.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
     });
 
     setTimeout(() => {
       renderTopBar();
       renderTimeline();
-
-      const insertedEl = timelineRowEl ? timelineRowEl.children[targetCardIndex] : null;
-      if (insertedEl) {
-        insertedEl.classList.add("inserted");
-        setTimeout(() => insertedEl.classList.remove("inserted"), 650);
-      }
-
       cardEl.style.opacity = "0";
       setTimeout(() => {
         cardEl.remove();
-      }, 140);
-    }, 530);
+      }, 220);
+    }, 580);
   };
 
   window.openHandFocusWithGuessCard = function (cardData = null) {
