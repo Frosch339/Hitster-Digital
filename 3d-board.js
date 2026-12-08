@@ -177,14 +177,20 @@ window.init3DBoard = function (container) {
       /* Mitte: Equalizer links + verdeckte Karte + Equalizer rechts */
       .ntb-center-stage {
         position: relative;
-        z-index: 2;
-        flex: 1;
+        z-index: 5;
+        flex: 1 1 auto;
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 28px;
-        min-height: 0;
+        min-height: 190px;
         padding: 8px 0;
+      }
+      .ntb-center-card {
+        width: clamp(170px, 21vh, 240px);
+        height: clamp(170px, 21vh, 240px);
+        z-index: 6;
+        ...
       }
       .ntb-eq-side {
         display: flex;
@@ -580,6 +586,13 @@ window.init3DBoard = function (container) {
         </div>
       `;
     } else {
+      centerCardEl.innerHTML = `
+        <div class="ntb-card-back-vinyl">
+          <span class="ntb-card-back-q">?</span>
+        </div>
+      `;
+    }
+  }
       // Nur Kartenrückseite (kein Titel, kein Interpret, kein Jahr)
       centerCardEl.innerHTML = `
         <div class="ntb-card-back-vinyl">
