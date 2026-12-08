@@ -318,44 +318,60 @@ window.init3DBoard = function (container) {
         box-shadow: 0 0 32px rgba(74, 222, 128, 0.32), inset 0 0 24px rgba(74, 222, 128, 0.08);
         box-sizing: border-box;
       }
-      .ntb-timeline-row {
+     .ntb-timeline-row {
         display: flex;
         align-items: stretch;
         justify-content: center;
         gap: 12px;
         width: 100%;
-        min-height: clamp(175px, 24vh, 225px);
+        min-height: clamp(200px, 27vh, 245px);
         overflow-x: auto;
         padding: 4px 2px;
       }
+
       .ntb-tcard {
         flex: 1 1 0;
         max-width: 165px;
         min-width: 112px;
+        min-height: 195px;
         border-radius: 16px;
         background: linear-gradient(180deg, #1b2842 0%, #0d1526 100%);
         border: 1.5px solid rgba(255, 255, 255, 0.24);
-        padding: 8px;
+        padding: 9px;
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: space-between;
+        justify-content: flex-start;
+        gap: 6px;
         text-align: center;
         box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
         transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
       }
+
       .ntb-tcard.inserted {
         border: 2.5px solid #86efac;
         box-shadow: 0 0 26px rgba(74, 222, 128, 0.72);
         transform: translateY(-6px) scale(1.03);
       }
+
+      .ntb-tcard-year {
+        font-size: clamp(25px, 2.2vw, 32px);
+        font-weight: 900;
+        color: #b8f36b;
+        line-height: 1.1;
+        margin-bottom: 2px;
+        text-shadow:
+          0 0 5px rgba(184, 243, 107, 0.65),
+          0 0 12px rgba(184, 243, 107, 0.4),
+          0 0 22px rgba(184, 243, 107, 0.2);
+      }
+
       .ntb-tcard-cover {
         width: 100%;
-        aspect-ratio: 1 / 1;
-        max-height: 102px;
+        height: 72px;
+        flex: 0 0 72px;
         border-radius: 11px;
-        object-fit: cover;
         background: linear-gradient(135deg, #1e293b, #0f172a);
         display: flex;
         align-items: center;
@@ -363,39 +379,38 @@ window.init3DBoard = function (container) {
         overflow: hidden;
         border: 1px solid rgba(255, 255, 255, 0.16);
       }
+
       .ntb-tcard-cover img {
         width: 100%;
         height: 100%;
         object-fit: cover;
       }
+
       .ntb-tcard-title {
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 800;
         color: #ffffff;
         width: 100%;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        margin-top: 6px;
-      }
-      .ntb-tcard-artist {
-        font-size: 11px;
-        color: #cbd5e1;
-        width: 100%;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .ntb-tcard-year {
-        font-size: 15px;
-        font-weight: 900;
-        color: #86efac;
+        line-height: 1.25;
+        white-space: normal;
+        overflow-wrap: anywhere;
         margin-top: 2px;
       }
+
+      .ntb-tcard-artist {
+        font-size: 12px;
+        color: #cbd5e1;
+        width: 100%;
+        line-height: 1.25;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
       .ntb-tcard.mystery .ntb-tcard-year {
         color: #fde047;
+        text-shadow: 0 0 10px rgba(253, 224, 71, 0.45);
       }
-    `;
+       `;
     document.head.appendChild(style);
   }
 
@@ -604,12 +619,12 @@ window.init3DBoard = function (container) {
         ? `<img src="${escapeHtml(card.coverUrl)}" alt="">`
         : `<span style="font-size:28px;color:#4ade80;font-weight:900;">${isMystery ? "?" : "♫"}</span>`;
 
-    return `
+     return `
       <div class="ntb-tcard ${isInserted ? "inserted" : ""} ${isMystery ? "mystery" : ""}">
+        <div class="ntb-tcard-year">${year}</div>
         <div class="ntb-tcard-cover">${coverHtml}</div>
         <div class="ntb-tcard-title">${title}</div>
         <div class="ntb-tcard-artist">${artist}</div>
-        <div class="ntb-tcard-year">${year}</div>
       </div>
     `;
   }
