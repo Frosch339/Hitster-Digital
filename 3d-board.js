@@ -322,7 +322,7 @@ window.init3DBoard = function (container) {
         display: flex;
         align-items: stretch;
         justify-content: center;
-        gap: 12px;
+        gap: 10px;
         width: 100%;
         min-height: 320px;
         flex-shrink: 0;
@@ -332,7 +332,7 @@ window.init3DBoard = function (container) {
 
       .ntb-tcard {
         flex: 1 1 0;
-        max-width: 165px;
+        max-width: 175px;
         min-width: 112px;
         min-height: 195px;
         border-radius: 16px;
@@ -720,7 +720,7 @@ window.init3DBoard = function (container) {
     cardEl.style.top = `${timelineRowEl.getBoundingClientRect().top + 4}px`;
     cardEl.style.zIndex = "45";
     cardEl.style.pointerEvents = "none";
-    cardEl.style.width = "165px";
+    cardEl.style.width = "175px";
     cardEl.style.height = `${timelineRowEl.clientHeight - 8}px`;
     cardEl.style.transition = "transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease";
     cardEl.style.opacity = "1";
@@ -732,7 +732,7 @@ window.init3DBoard = function (container) {
     requestAnimationFrame(() => {
       const rowRect = timelineRowEl ? timelineRowEl.getBoundingClientRect() : null;
       const startLeft = -180;
-      const cardWidth = 165;
+      const cardWidth = 175;
       const centerTargetLeft = rowRect
         ? rowRect.left + rowRect.width / 2 - cardWidth / 2
         : window.innerWidth / 2 - cardWidth / 2;
