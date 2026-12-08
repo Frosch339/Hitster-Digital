@@ -762,11 +762,16 @@ function renderTabletGame() {
             })
             .filter(Boolean);
 
-          if (starterQueue.length > 0) {
+         if (starterQueue.length > 0) {
             window.dealStartingCardsFromCenter(starterQueue, players.length, () => {
               threeBoard.dataset.startDealDone = "1";
               window.setBoardCards(cardsForBoard, -1, players.length);
+              renderTabletGame();
             });
+          } else {
+            threeBoard.dataset.startDealDone = "1";
+            window.setBoardCards(cardsForBoard, -1, players.length);
+          }
           } else {
             threeBoard.dataset.startDealDone = "1";
             window.setBoardCards(cardsForBoard, -1, players.length);
@@ -826,24 +831,22 @@ function renderTabletGame() {
       songId: currentCard?.song?.id ?? currentCard?.song?.title ?? null
     });
 
-    const stateChanged =
-      startDealReady && threeBoard.dataset.lastThreeCardStateKey !== cardStateKey;
-
-    if (stateChanged) {
-      threeBoard.dataset.lastThreeCardStateKey = cardStateKey;
-    }
-
     if (startDealReady && threeCardPhase === "guessing") {
+      threeBoard.dataset.lastThreeCardStateKey = cardStateKey;
       if (typeof window.showGuessCardOnTable === "function") {
         window.showGuessCardOnTable(currentCard.song);
       }
-    } else if (stateChanged && threeCardPhase === "placing") {
-      if (typeof window.placeGuessCardInSlot === "function") {
-        window.placeGuessCardInSlot(currentCard.position, currentCard.song);
-      }
-    } else if (stateChanged && threeCardPhase === "revealing") {
-      if (typeof window.resolvePlacedCard === "function") {
-        window.resolvePlacedCard(Boolean(currentCard.correct), currentCard.song);
+    } else if (startDealReady && threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
+      threeBoard.dataset.lastThreeCardStateKey = cardStateKey;
+
+      if (threeCardPhase === "placing") {
+        if (typeof window.placeGuessCardInSlot === "function") {
+          window.placeGuessCardInSlot(currentCard.position, currentCard.song);
+        }
+      } else if (threeCardPhase === "revealing") {
+        if (typeof window.resolvePlacedCard === "function") {
+          window.resolvePlacedCard(Boolean(currentCard.correct), currentCard.song);
+        }
       }
     }
   }
