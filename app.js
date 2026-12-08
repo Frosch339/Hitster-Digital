@@ -772,13 +772,6 @@ function renderTabletGame() {
             threeBoard.dataset.startDealDone = "1";
             window.setBoardCards(cardsForBoard, -1, players.length);
           }
-          } else {
-            threeBoard.dataset.startDealDone = "1";
-            window.setBoardCards(cardsForBoard, -1, players.length);
-          }
-        } else {
-          threeBoard.dataset.startDealDone = "1";
-          window.setBoardCards(cardsForBoard, -1, players.length);
         }
       }
     }
