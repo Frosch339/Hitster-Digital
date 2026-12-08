@@ -311,6 +311,7 @@ window.init3DBoard = function (container) {
         position: relative;
         z-index: 2;
         width: 100%;
+        flex-shrink: 0;
         overflow: hidden;
         padding: 14px 18px;
         border-radius: 24px;
@@ -325,7 +326,9 @@ window.init3DBoard = function (container) {
         justify-content: center;
         gap: 10px;
         width: 100%;
+        height: 320px;
         min-height: 320px;
+        max-height: 320px;
         flex-shrink: 0;
         overflow-x: auto;
         padding: 4px 2px;
