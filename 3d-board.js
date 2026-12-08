@@ -557,7 +557,7 @@ window.init3DBoard = function (container) {
   }
 
   function renderCenterCard() {
-    if (!guessCardVisible || !currentGuessCard || !guessCardRevealed) {
+    if (!guessCardVisible || !currentGuessCard) {
       centerCardEl.classList.add("hidden-state");
       return;
     }
