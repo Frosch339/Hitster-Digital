@@ -614,10 +614,12 @@ window.init3DBoard = function (container) {
     const title = isMystery ? "?" : escapeHtml(card.title || "Unbekannt");
     const artist = isMystery ? "Einsortiert" : escapeHtml(card.artist || "");
     const year = isMystery ? "?" : escapeHtml(card.year || "");
+     const testCover = "https://upload.wikimedia.org/wikipedia/en/5/55/Michael_Jackson_-_Thriller.png";
+
     const coverHtml =
-      !isMystery && card.coverUrl
-        ? `<img src="${escapeHtml(card.coverUrl)}" alt="">`
-        : `<span style="font-size:28px;color:#4ade80;font-weight:900;">${isMystery ? "?" : "♫"}</span>`;
+      !isMystery
+        ? `<img src="${escapeHtml(card.coverUrl || testCover)}" alt="">`
+        : `<span style="font-size:28px;color:#4ade80;font-weight:900;">?</span>`;
 
      return `
       <div class="ntb-tcard ${isInserted ? "inserted" : ""} ${isMystery ? "mystery" : ""}">
