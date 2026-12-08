@@ -693,20 +693,18 @@ function renderTabletGame() {
 
   if (!activePlayer || players.length === 0) return;
 
-  const existingThreeBoard = document.querySelector("#three-board");
+   let threeBoard = document.querySelector("#three-board");
 
-  app.innerHTML = `
-    <div id="three-board" class="three-board"></div>
-  `;
+  if (!threeBoard) {
+    app.innerHTML = `
+      <div id="three-board" class="three-board"></div>
+    `;
 
-  if (existingThreeBoard && existingThreeBoard.querySelector("canvas")) {
-    document.querySelector("#three-board").replaceWith(existingThreeBoard);
+    threeBoard = document.querySelector("#three-board");
   }
 
-  const threeBoard = document.querySelector("#three-board");
-
   if (threeBoard && typeof window.init3DBoard === "function") {
-    if (!threeBoard.querySelector("canvas")) {
+    if (!threeBoard.querySelector(".ntb-root")) {
       window.init3DBoard(threeBoard);
       delete threeBoard.dataset.lastBoardSyncKey;
     }
@@ -740,8 +738,8 @@ function renderTabletGame() {
 
     if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
       threeBoard.dataset.lastBoardSyncKey = boardSyncKey;
-
-     const startCardsKey = `${lobby.id || "game"}_${lobby.round_number || 1}_${players.length}`;
+    const startCardsKey = `${lobby.id || lobby.code || "game"}`;
+      const startCardsKey = `${lobby.id || "game"}_${lobby.round_number || 1}_${players.length}`;
       if (threeBoard.dataset.lastStartDealKey !== startCardsKey) {
         threeBoard.dataset.lastStartDealKey = startCardsKey;
         threeBoard.dataset.startDealDone = "0";
