@@ -593,14 +593,7 @@ window.init3DBoard = function (container) {
       `;
     }
   }
-      // Nur Kartenrückseite (kein Titel, kein Interpret, kein Jahr)
-      centerCardEl.innerHTML = `
-        <div class="ntb-card-back-vinyl">
-          <span class="ntb-card-back-q">?</span>
-        </div>
-      `;
-    }
-  }
+   
 
   function buildTimelineCardHtml(card, isInserted = false, isMystery = false) {
     const title = isMystery ? "?" : escapeHtml(card.title || "Unbekannt");
