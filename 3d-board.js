@@ -386,24 +386,29 @@ window.init3DBoard = function (container) {
         object-fit: cover;
       }
 
-      .ntb-tcard-title {
+     .ntb-tcard-title {
         font-size: 16px;
         font-weight: 800;
         color: #ffffff;
         width: 100%;
+        min-height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         line-height: 1.25;
         white-space: normal;
         overflow-wrap: anywhere;
-        margin-top: 2px;
+        margin-top: 4px;
       }
 
       .ntb-tcard-artist {
         font-size: 14px;
         color: #cbd5e1;
         width: 100%;
-        line-height: 1.25;
+        line-height: 1.3;
         white-space: normal;
         overflow-wrap: anywhere;
+        margin-top: 6px;
       }
 
       .ntb-tcard.mystery .ntb-tcard-year {
