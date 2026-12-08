@@ -175,15 +175,15 @@ window.init3DBoard = function (container) {
       }
 
       /* Mitte: Equalizer links + verdeckte Karte + Equalizer rechts */
-      ..ntb-center-stage {
+      .ntb-center-stage {
         position: relative;
-        z-index: 5;
-        flex: 1 1 auto;
+        z-index: 2;
+        flex: 1;
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 28px;
-        min-height: 190px;
+        min-height: 0;
         padding: 8px 0;
       }
       .ntb-center-card {
