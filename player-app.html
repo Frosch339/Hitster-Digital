@@ -1,0 +1,322 @@
+
+Ältere Nachrichten werden geladen…
+Braucht man dann noch die URLs in songs.js? Du hattest mir mal gesagt, dass mit diesen URLs wenigere Abrufe in der APi vorgenommen werden müssen um denrichtigen Song zu finden. Ich hatte damals eine Sperre für paar tage gehabt, da ich zu viele Abrufe hatte. Würde das dann über die App gnau das gleiche Problem werden oder können wir das wie mit den URLs eingrenzen?
+Die Spotify-IDs in unserer songs.js sollten wir unbedingt behalten. Damit können wir die Anzahl der API-Abfragen auch bei der Wiedergabe über die normale Spotify-App deutlich reduzieren.
+
+Ob Spotify die Musik im Browser oder in der installierten App abspielt, macht hinsichtlich des API-Limits zunächst keinen großen Unterschied. Entscheidend ist, wie häufig unser Spiel Anfragen an Spotify sendet.
+
+Damals hatten wir das Problem, dass wir sehr viele Songs unserer Liste innerhalb kurzer Zeit über die Spotify-Suche abgefragt haben. Das wäre im eigentlichen Spiel nicht mehr notwendig.
+
+1. Spotify-ID statt Songsuche
+Wir benötigen nicht einmal die vollständige URL. Die Spotify-ID allein reicht aus.
+
+Beispielsweise bei Billie Jean:
+
+{
+    id: 1,
+    artist: "Michael Jackson",
+    title: "Billie Jean",
+    year: 1982,
+    spotifyId: "7J1uxw"
+}
+
+Die ID ist hier nur verkürzt dargestellt. Im Spiel verwenden wir natürlich die vollständige ID.
+
+Spotify kann anhand dieser ID direkt den gewünschten Song abspielen, ohne vorher eine Suche nach Interpret und Titel durchführen zu müssen. 
+
+Spotify for Developers
+
+2. Wie viele API-Abfragen benötigen wir?
+Nehmen wir beispielsweise einen Spieleabend mit 100 gespielten Songs:
+
+Geschätzte API-Abfragen für 100 Spielzüge
+Mit Songsuche und Albumabfrage
+
+300
+
+Mit gespeicherter Spotify-ID
+
+100
+
+67 % weniger Abfragen
+Beispielrechnung ohne zusätzliche Geräteabfragen, Token-Erneuerung und Wiedergabestopps. Albumcover werden bei der zweiten Variante separat bereitgestellt.
+Außerdem verteilen sich diese Abfragen über mehrere Stunden, anstatt wie damals innerhalb weniger Minuten zu erfolgen.
+
+3. So vermeiden wir eine erneute Sperre
+Für unsere geplante Musikanbindung würde ich folgende Vorkehrungen treffen:
+
+Spotify-IDs dauerhaft in der songs.js hinterlegen.
+
+Keine automatische Suche nach allen 1.000 Songs.
+
+Nur das Handy des Spielleiters kommuniziert mit Spotify.
+
+Keine erneute Spotify-Abfrage bei der Auswahl einer Lücke.
+
+Keine mehrfachen Wiedergabebefehle für dieselbe Karte.
+
+Albumcover separat vorbereiten, soweit die Nutzungsrechte dies erlauben.
+
+Bei einem Fehler 429 Too Many Requests die von Spotify vorgegebene Wartezeit einhalten.
+
+Spotify unterscheidet inzwischen auch zwischen kurzfristigen Abruflimits und längerfristigen Kontingentüberschreitungen. Bei Letzteren sollen automatische Wiederholungsversuche eingestellt werden. 
+
+Spotify for Developers
++1
+
+Welche Art von Limit du damals erreicht hattest, lässt sich rückwirkend ohne die damalige vollständige Fehlermeldung nicht sicher feststellen.
+
+4. Browserplayer oder Spotify-App
+Browserplayer
+
+Spotify-App
+
+Gespeicherte Spotify-ID nutzbar
+
+Ja
+
+Ja
+
+Songsuche erforderlich
+
+Nein
+
+Nein
+
+API-Limit vorhanden
+
+Ja
+
+Ja
+
+Musikwiedergabe im Hintergrund
+
+Eingeschränkt
+
+Ja
+
+Risiko durch Browser-Autoplay
+
+Höher
+
+Geringer
+
+Unsere damalige Arbeit mit den Spotify-IDs war also keineswegs umsonst. Sie ist sogar eine der wichtigsten Grundlagen für eine abfragesparsame Musikanbindung.
+
+Bei einer normalen Spielrunde dürfte das Risiko einer erneuten Abrufsperre erheblich geringer sein. Eine Garantie gibt es allerdings nicht.
+
+Die erforderliche Spotify-Genehmigung für die automatische Quiz-Integration ist davon unabhängig.
+
+Ok gut. Dann probieren wir es trotzdem erstaml über die Handy app aus und zur not erweitern wir es ob es eine möglichkeit gibt auszuwählen, ob die musik direkt im Browser auf dem Gerät oder weiterhin auf dem Handy abgespielt werden soll
+
+1m 14s nachgedacht
+Dann machen wir es so. Wir testen zunächst die Wiedergabe über die installierte Spotify-App auf deinem Handy. Die bisherige Browser-Wiedergabe behalten wir als Alternative.
+
+Später könnte der Spielleiter bei der Spielvorbereitung zwischen diesen beiden Wiedergabearten wählen:
+
+Hitster Digital
+MUSIKEINSTELLUNGEN
+Spotify verbunden
+
+Spotify-App auf dem Handy
+
+Musik läuft im Hintergrund, beispielsweise über Bluetooth.
+Wiedergabe im Browser
+
+Musik läuft direkt auf dem ausgewählten Gerät.
+Spiel starten
+
+Entwurf für die spätere Auswahl der Wiedergabeart.
+Schritt 1 – Spotify-Berechtigung ergänzen
+Damit wir dein Smartphone als Wiedergabegerät erkennen können, benötigen wir eine zusätzliche Spotify-Berechtigung. 
+
+Spotify for Developers
++1
+
+Öffne deine spotify.html und suche:
+
+    const scopes = [
+        "streaming",
+        "user-read-email",
+        "user-read-private",
+        "user-modify-playback-state"
+    ].join(" ");
+
+Ersetze diesen Abschnitt durch:
+
+    const scopes = [
+        "streaming",
+        "user-read-email",
+        "user-read-private",
+        "user-modify-playback-state",
+        "user-read-playback-state"
+    ].join(" ");
+
+Die callback.html muss dafür nicht verändert werden.
+
+Schritt 2 – Neue Testdatei erstellen
+Ich habe eine separate Testseite vorbereitet, die ohne den Spotify-Browserplayer auskommt.
+
+Spotify-App-Wiedergabetest.txt herunterladen⁠
+
+Erstelle in deinem GitHub-Projekt Hitster-Digital eine neue Datei namens:
+
+player-app.html
+Kopiere den vollständigen Inhalt der heruntergeladenen Textdatei hinein und speichere sie.
+
+Deine bisherige player.html behalten wir für die Browser-Wiedergabe.
+
+Schritt 3 – Am Smartphone testen
+Öffne die normale Spotify-App und starte ein beliebiges Lied.
+
+Melde dich über unsere Spotify-Anmeldeseite erneut an, damit die zusätzliche Berechtigung erteilt wird.
+
+Öffne anschließend den neuen Spotify-App-Testplayer.
+
+Klicke auf „Wiedergabegeräte suchen“.
+
+Wähle dein Smartphone aus.
+
+Füge einen beliebigen Spotify-Songlink ein und klicke auf „Song abspielen“.
+
+Die Musik sollte jetzt in der normalen Spotify-App im Hintergrund abgespielt werden, während du im Browser bleibst.
+
+Schutz vor erneuten API-Sperren
+In der Testdatei habe ich bereits berücksichtigt:
+
+Keine API-Abfrage zur Songsuche.
+
+Direkte Verwendung der Spotify-ID.
+
+Geräteabfrage nur auf Knopfdruck.
+
+Keine automatischen Wiederholungsversuche.
+
+Berücksichtigung der Wartezeit bei einem Fehler 429.
+
+Die JavaScript-Syntaxprüfung war erfolgreich. Die tatsächliche Wiedergabe über dein Smartphone konnte ich noch nicht testen.
+
+Unsere app.js, 3d-board.js, songs.js und style.css bleiben vollständig unverändert. Zunächst testen wir nur die eigenständige Musikfernsteuerung. Für die spätere automatische Quiz-Anbindung bleibt die Genehmigung von Spotify erforderlich. 
+
+Spotify for Developers
+
+
+Spotify-App-Wiedergabetest.txt
+Dokument
+
+
+
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Musik-Fernbedienung – Wiedergabetest</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #10131c; color: #f7f7fb; font: 16px Arial, sans-serif; }
+main { width: min(94%, 480px); padding: 24px; background: #1b2030; border: 1px solid #343b50; border-radius: 20px; }
+h1 { font-size: 24px; } p { line-height: 1.5; }
+label { display: block; margin-top: 20px; }
+button, input, select { width: 100%; padding: 13px; margin-top: 9px; border-radius: 8px; border: 1px solid #596078; font: inherit; }
+button { background: #b8f36b; color: #10131c; font-weight: bold; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+input, select { color: white; background: #10131c; }
+#status { white-space: pre-wrap; overflow-wrap: anywhere; color: #d3dded; min-height: 3em; }
+a { color: #b8f36b; }
+</style>
+</head>
+<body>
+<main>
+<h1>Musik-Fernbedienung</h1>
+<p>Eigenständiger Test für die installierte Spotify-App. Starte dort zunächst ein beliebiges Lied.</p>
+<button id="devices">Wiedergabegeräte suchen</button>
+<label for="device">Wiedergabegerät</label>
+<select id="device"><option value="">Bitte Geräte suchen</option></select>
+<label for="track">Spotify-Songlink oder vollständige Track-ID</label>
+<input id="track" placeholder="https://open.spotify.com/track/..." autocomplete="off">
+<button id="play" disabled>Song abspielen</button>
+<button id="pause" disabled>Pause</button>
+<p id="status" role="status" aria-live="polite">Bereit für den Verbindungstest.</p>
+<p><a href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer">Spotify öffnen</a> · <a href="spotify.html">Erneut anmelden</a></p>
+</main>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+let busy = false;
+let blockedUntil = 0;
+function status(message) { el('status').textContent = message; }
+function updateButtons() {
+  el('devices').disabled = busy;
+  el('play').disabled = busy || !el('device').value;
+  el('pause').disabled = busy || !el('device').value;
+}
+function accessToken() {
+  const token = localStorage.getItem('spotify_access_token');
+  const expires = Number(localStorage.getItem('spotify_token_expires_at'));
+  if (!token || !expires || Date.now() >= expires) throw new Error('Bitte zuerst erneut bei Spotify anmelden.');
+  return token;
+}
+async function request(path, method = 'GET', body) {
+  if (Date.now() < blockedUntil) throw new Error('Spotify-Abruflimit erreicht. Bitte die vorgegebene Wartezeit einhalten.');
+  const headers = { Authorization: 'Bearer ' + accessToken() };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const response = await fetch('https://api.spotify.com/v1/me/player' + path, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  if (response.status === 429) {
+    const retry = response.headers.get('Retry-After');
+    const seconds = Number(retry);
+    blockedUntil = retry !== null && Number.isFinite(seconds) && seconds >= 0 ? Date.now() + seconds * 1000 : Infinity;
+    throw new Error('429: Spotify-Abruflimit. ' + (Number.isFinite(blockedUntil) ? 'Mindestens ' + seconds + ' Sekunden warten.' : 'Keine Wartezeit angegeben. Keine weiteren automatischen Anfragen.'));
+  }
+  if (response.status === 401) throw new Error('401: Bitte erneut anmelden.');
+  if (response.status === 403) throw new Error('403: Zugriff verweigert. Premium, neue Berechtigungen und Spotify-App-Zugriff prüfen.');
+  if (response.status === 404) throw new Error('404: Gerät nicht erreichbar. Spotify-App öffnen, Musik starten und Geräte erneut suchen.');
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(response.status + ': ' + (data.error?.message || response.statusText));
+  }
+  return response.status === 204 ? null : response.json();
+}
+async function run(action) {
+  if (busy) return;
+  busy = true; updateButtons();
+  try { await action(); } catch (error) { status('Fehler: ' + error.message); }
+  finally { busy = false; updateButtons(); }
+}
+function trackUri(value) {
+  let id = value.trim();
+  if (id.startsWith('spotify:track:')) id = id.slice(14);
+  else if (/^https?:\/\//i.test(id)) {
+    const url = new URL(id);
+    if (url.hostname !== 'open.spotify.com') throw new Error('Bitte einen Spotify-Tracklink eingeben.');
+    const match = url.pathname.match(/\/track\/([A-Za-z0-9]{22})\/?$/);
+    id = match ? match[1] : '';
+  }
+  if (!/^[A-Za-z0-9]{22}$/.test(id)) throw new Error('Bitte eine vollständige Spotify-Track-ID oder einen Songlink eingeben.');
+  return 'spotify:track:' + id;
+}
+el('devices').onclick = () => run(async () => {
+  status('Suche verfügbare Wiedergabegeräte…');
+  el('device').replaceChildren(new Option('Gerät auswählen', ''));
+  const data = await request('/devices');
+  const devices = (data?.devices || []).filter(device => device.id && !device.is_restricted);
+  for (const device of devices) {
+    el('device').add(new Option(device.name + ' (' + device.type + ')' + (device.is_active ? ' – aktiv' : ''), device.id));
+  }
+  status(devices.length ? devices.length + ' steuerbare Geräte gefunden. Bitte dein Smartphone auswählen.' : 'Kein steuerbares Gerät gefunden. Öffne die Spotify-App, starte einen Song und suche erneut.');
+});
+el('device').onchange = updateButtons;
+el('play').onclick = () => run(async () => {
+  const uri = trackUri(el('track').value);
+  await request('/play?device_id=' + encodeURIComponent(el('device').value), 'PUT', { uris: [uri] });
+  status('Wiedergabebefehl akzeptiert. Bitte prüfe, ob die Musik in der ausgewählten Spotify-App läuft.');
+});
+el('pause').onclick = () => run(async () => {
+  await request('/pause?device_id=' + encodeURIComponent(el('device').value), 'PUT');
+  status('Pausenbefehl akzeptiert.');
+});
+</script>
+</body>
+</html>
+Antwort abgeschlossen
