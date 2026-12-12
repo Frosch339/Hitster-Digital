@@ -520,6 +520,8 @@ function showJoinedPage(code) {
             <option value="20">20 Karten</option>
           </select>
 
+          <div id="music-settings"></div>
+
           <button id="start-game">Spiel starten</button>
         `
         : `
@@ -535,7 +537,11 @@ function showJoinedPage(code) {
     </button>
   `;
 
-  if (isHost) {
+   if (isHost) {
+    window.HitsterMusicSettings?.mount(
+      document.querySelector("#music-settings")
+    );
+
     document.querySelector("#start-game")
       .addEventListener("click", () => {
         const target = Number(
