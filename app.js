@@ -13,7 +13,7 @@ let currentLobby = null;
 let currentPlayer = null;
 let currentView = "home";
 let selectedCard = false;
-const AUTO_NEXT_TURN_DELAY = 2000;
+const AUTO_NEXT_TURN_DELAY = 250;
 
 
 // ==========================================
