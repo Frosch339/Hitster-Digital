@@ -727,9 +727,11 @@ function renderTabletGame() {
     if (freshGame && typeof window.dealStartingCardsFromCenter === "function") {
       threeBoard.dataset.startDealDone = "0";
       window.setBoardCards([], -1, players.length);
-      const starterQueue = players.map((player, pIdx) => ({
-        ...timelines[player.id][0], playerIndex: pIdx, sideIndex: pIdx
-      }));
+      const starterQueue = [{
+        ...timelines[activePlayer.id][0],
+        playerIndex: playerIndex,
+        sideIndex: playerIndex
+      }];
       window.dealStartingCardsFromCenter(starterQueue, players.length, () => {
         threeBoard.dataset.startDealDone = "1";
         renderTabletGame();
