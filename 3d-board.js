@@ -744,6 +744,81 @@ window.init3DBoard = function (container) {
     `;
   }
 
+  // Spielerwechsel: alten Zeitstrahl als visuelle Kopie nach rechts schieben,
+  // waehrend der echte Zeitstrahl gleichzeitig von links einfaehrt.
+  let lastTimelinePlayerIndex = null;
+  let timelinePlayerSlide = null;
+  let outgoingTimeline = null;
+
+  function captureOutgoingTimeline() {
+    if (timelinePlayerSlide) timelinePlayerSlide.cancel();
+    timelinePlayerSlide = null;
+    if (outgoingTimeline) outgoingTimeline.remove();
+    outgoingTimeline = null;
+
+    const dock = timelineRowEl.closest(".ntb-timeline-dock");
+    if (!dock || !timelineRowEl.children.length ||
+        typeof timelineRowEl.animate !== "function") return null;
+
+    const dockRect = dock.getBoundingClientRect();
+    const rowRect = timelineRowEl.getBoundingClientRect();
+    const firstRect = timelineRowEl.firstElementChild.getBoundingClientRect();
+    const copy = timelineRowEl.cloneNode(true);
+    copy.removeAttribute("id");
+    copy.setAttribute("aria-hidden", "true");
+    copy.classList.add("ntb-outgoing-timeline");
+    Object.assign(copy.style, {
+      position: "absolute",
+      left: `${rowRect.left - dockRect.left - dock.clientLeft}px`,
+      top: `${rowRect.top - dockRect.top - dock.clientTop}px`,
+      width: `${timelineRowEl.offsetWidth}px`,
+      height: `${timelineRowEl.offsetHeight}px`,
+      minHeight: `${timelineRowEl.offsetHeight}px`,
+      maxHeight: `${timelineRowEl.offsetHeight}px`,
+      boxSizing: "border-box",
+      margin: "0",
+      pointerEvents: "none",
+      zIndex: "3"
+    });
+    dock.appendChild(copy);
+    copy.scrollLeft = timelineRowEl.scrollLeft;
+    outgoingTimeline = copy;
+    return {
+      copy,
+      dock,
+      distance: dockRect.right - Math.max(rowRect.left, firstRect.left)
+    };
+  }
+
+  function playTimelinePlayerChange(outgoing) {
+    const { copy, dock } = outgoing;
+    timelineRowEl.scrollLeft = 0;
+    const rowRect = timelineRowEl.getBoundingClientRect();
+    const dockRect = dock.getBoundingClientRect();
+    const lastRect = timelineRowEl.lastElementChild.getBoundingClientRect();
+    const incomingDistance = Math.min(rowRect.right, lastRect.right) - dockRect.left;
+    const distance = Math.ceil(Math.max(outgoing.distance, incomingDistance)) + 24;
+    const timing = { duration: 750, easing: "cubic-bezier(0.45, 0, 0.25, 1)" };
+
+    const outAnimation = copy.animate([
+      { transform: "translateX(0px)" },
+      { transform: `translateX(${distance}px)` }
+    ], { ...timing, fill: "forwards" });
+    const inAnimation = timelineRowEl.animate([
+      { transform: `translateX(-${distance}px)` },
+      { transform: "translateX(0px)" }
+    ], timing);
+    timelinePlayerSlide = inAnimation;
+
+    outAnimation.onfinish = () => {
+      copy.remove();
+      if (outgoingTimeline === copy) outgoingTimeline = null;
+    };
+    inAnimation.onfinish = () => {
+      if (timelinePlayerSlide === inAnimation) timelinePlayerSlide = null;
+    };
+  }
+
   function renderTimeline() {
     const activeCards = allCards.filter(
       (c) => Number(c?.playerIndex ?? c?.sideIndex ?? 0) === currentActivePlayerIndex
@@ -773,6 +848,14 @@ window.init3DBoard = function (container) {
         });
       }
     }
+
+    // Nur ein echter Wechsel des aktiven Spielers loest den Uebergang aus.
+    const playerChanged = lastTimelinePlayerIndex !== null &&
+      lastTimelinePlayerIndex !== currentActivePlayerIndex;
+    lastTimelinePlayerIndex = currentActivePlayerIndex;
+    const outgoing = playerChanged && !isDealingStartCards && entries.length
+      ? captureOutgoingTimeline()
+      : null;
 
     // Vorhandene Karten und ihre aktuelle Bildschirmposition merken.
     const previous = new Map();
@@ -821,6 +904,11 @@ window.init3DBoard = function (container) {
         timelineRowEl.insertBefore(node, timelineRowEl.children[i] || null);
       }
     });
+
+    if (outgoing) {
+      playTimelinePlayerChange(outgoing);
+      return;
+    }
 
     // Karten sanft von der bisherigen zur neuen Position bewegen.
     nextNodes.forEach((node, i) => {
