@@ -13,9 +13,7 @@ let currentLobby = null;
 let currentPlayer = null;
 let currentView = "home";
 let selectedCard = false;
-let phoneRevealKey = null;
-let phoneRevealReadyAt = 0;
-let phoneRevealTimer = null;
+const AUTO_NEXT_TURN_DELAY = 2000;
 
 
 // ==========================================
@@ -678,8 +676,7 @@ function renderTabletGame() {
   const playerIndex = lobby.current_player_index || 0;
   const activePlayer = players[playerIndex];
   const currentCard = lobby.current_card;
-  const turnKey = JSON.stringify([lobby.id || lobby.code, lobby.round_number || 1,
-    playerIndex, currentCard?.song?.id ?? currentCard?.song?.spotifyId ?? currentCard?.song?.title ?? null]);
+  const turnKey = getBoardTurnKey(lobby);
   let threeBoard = document.querySelector("#three-board");
 
   // Während einer Animation den neuesten Zustand in currentLobby behalten.
@@ -783,7 +780,10 @@ function renderTabletGame() {
     }, cardsForBoard);
     return;
   }
-  if (currentCard.revealed) return;
+  if (currentCard.revealed) {
+    scheduleAutomaticNextTurn(threeBoard, turnKey);
+    return;
+  }
   const stateKey = JSON.stringify([turnKey, currentCard.position]);
   if (threeBoard.dataset.lastThreeCardStateKey === stateKey) return;
   threeBoard.dataset.lastThreeCardStateKey = stateKey;
@@ -847,19 +847,6 @@ function renderPhoneGame() {
   if (!activePlayer) return;
 
   let turnContent = "";
-  clearTimeout(phoneRevealTimer);
-  if (currentCard?.revealed) {
-    const revealKey = JSON.stringify([lobby.id || lobby.code, lobby.round_number, playerIndex,
-      currentCard.song?.id ?? currentCard.song?.spotifyId ?? currentCard.song?.title]);
-    if (phoneRevealKey !== revealKey) {
-      phoneRevealKey = revealKey;
-      phoneRevealReadyAt = Date.now() + 4500;
-    }
-  } else {
-    phoneRevealKey = null;
-    phoneRevealReadyAt = 0;
-  }
-  const revealWaiting = Date.now() < phoneRevealReadyAt;
 
   if (currentCard && currentCard.revealed) {
     turnContent = `
@@ -873,11 +860,7 @@ function renderPhoneGame() {
         </strong>
       </div>
 
-      ${
-        currentPlayer.isHost
-          ? `<button id="next-turn" ${revealWaiting ? "disabled" : ""}>${revealWaiting ? "Auflösung läuft ..." : "Nächster Spieler"}</button>`
-          : '<p class="waiting-note">Warte, bis der Spielleiter den nächsten Zug startet.</p>'
-      }
+      <p class="waiting-note">Der nächste Spielzug startet automatisch.</p>
     `;
   } else if (isMyTurn) {
     turnContent = `
@@ -959,16 +942,6 @@ function renderPhoneGame() {
   `;
 
   attachPhoneGameEvents(lobby);
-  if (currentCard?.revealed && revealWaiting && currentPlayer.isHost) {
-    phoneRevealTimer = setTimeout(() => {
-      if (currentView !== "phone-game" || !currentLobby?.current_card?.revealed) return;
-      const button = document.querySelector("#next-turn");
-      if (button && Date.now() >= phoneRevealReadyAt) {
-        button.disabled = false;
-        button.textContent = "Nächster Spieler";
-      }
-    }, Math.max(0, phoneRevealReadyAt - Date.now()) + 20);
-  }
 }
 
 
@@ -1020,12 +993,6 @@ function attachPhoneGameEvents(lobby) {
     resolveButton.addEventListener("click", resolveCard);
   }
 
-  // Nächsten Spieler starten
-  const nextButton = document.querySelector("#next-turn");
-
-  if (nextButton) {
-    nextButton.addEventListener("click", nextTurn);
-  }
 }
 
 async function placeCardAt(position) {
@@ -1234,19 +1201,53 @@ async function resolveCard() {
 // ==========================================
 
 
-async function nextTurn() {
-  if (!currentPlayer || !currentPlayer.isHost || !currentLobby) return;
-  if (Date.now() < phoneRevealReadyAt) return;
+function getBoardTurnKey(lobby) {
+  const song = lobby?.current_card?.song;
+  return JSON.stringify([lobby?.id || lobby?.code, lobby?.round_number || 1,
+    lobby?.current_player_index || 0, song?.id ?? song?.spotifyId ?? song?.title ?? null]);
+}
 
-  const button = document.querySelector("#next-turn");
+// Nur die Spielzentrale startet den nächsten Zug – nach vollständiger Animation.
+function scheduleAutomaticNextTurn(board, turnKey) {
+  if (currentLobby?.status !== "started" || !currentLobby?.current_card?.revealed ||
+      board.dataset.lastRevealKey !== turnKey || board.dataset.autoNextTurnKey === turnKey) return;
+  board.dataset.autoNextTurnKey = turnKey;
 
-  if (button) {
-    button.disabled = true;
-    button.textContent = "Nächster Zug ...";
+  function isStillCurrent() {
+    return currentView === "tablet-game" && !currentPlayer &&
+      document.querySelector("#three-board") === board &&
+      currentLobby?.status === "started" && currentLobby?.current_card?.revealed &&
+      getBoardTurnKey(currentLobby) === turnKey;
   }
 
+  async function advance(attempt = 1) {
+    if (!isStillCurrent()) return;
+    const ok = await nextTurn(turnKey);
+    if (ok === false && isStillCurrent()) {
+      if (attempt < 3) {
+        setTimeout(() => advance(attempt + 1), 3000);
+      } else {
+        alert("Der automatische Spielerwechsel ist fehlgeschlagen. Bitte lade die Spielzentrale neu.");
+      }
+    }
+  }
+
+  setTimeout(advance, AUTO_NEXT_TURN_DELAY);
+}
+
+async function nextTurn(expectedTurnKey) {
+  if (currentView !== "tablet-game" || currentPlayer || !currentLobby ||
+      currentLobby.status !== "started" || !currentLobby.current_card?.revealed ||
+      getBoardTurnKey(currentLobby) !== expectedTurnKey) return;
+
   try {
-    const lobby = await loadLobby(currentLobby.code);
+    const code = currentLobby.code;
+    const { data: lobby, error: loadError } = await db.from("game_lobbies")
+      .select("*").eq("code", code).single();
+    if (loadError) throw loadError;
+    if (!lobby || lobby.status !== "started" || !lobby.current_card?.revealed ||
+        getBoardTurnKey(lobby) !== expectedTurnKey || currentView !== "tablet-game" ||
+        currentPlayer || getBoardTurnKey(currentLobby) !== expectedTurnKey) return;
     const players = lobby.players || [];
     const deck = [...(lobby.game_deck || [])];
     const timelines = lobby.timelines || {};
@@ -1292,7 +1293,9 @@ async function nextTurn() {
           current_card: null,
           game_state: gameState
         })
-        .eq("code", lobby.code);
+        .eq("code", lobby.code)
+        .eq("status", "started")
+        .eq("current_card", JSON.stringify(lobby.current_card));
 
       if (error) throw error;
     }
@@ -1446,18 +1449,15 @@ async function nextTurn() {
         current_card: currentCard,
         game_state: gameState
       })
-      .eq("code", lobby.code);
+      .eq("code", lobby.code)
+        .eq("status", "started")
+        .eq("current_card", JSON.stringify(lobby.current_card));
 
     if (error) throw error;
 
   } catch (error) {
     console.error(error);
-    alert("Der nächste Spielzug konnte nicht gestartet werden: " + error.message);
-
-    if (button) {
-      button.disabled = false;
-      button.textContent = "Nächster Spieler";
-    }
+    return false;
   }
 }
 
