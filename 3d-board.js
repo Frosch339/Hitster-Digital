@@ -1,4 +1,4 @@
-/ Neues 2D/Neon-Zeitstrahl-Spielfeld (kompatibel zu allen bisherigen Board-Aufrufen)
+// Neues 2D/Neon-Zeitstrahl-Spielfeld (kompatibel zu allen bisherigen Board-Aufrufen)
 let currentAnimFrameId = null;
 let currentResizeHandler = null;
 
