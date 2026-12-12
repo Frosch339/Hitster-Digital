@@ -97,7 +97,20 @@ el('devices').onclick = () => run(async () => {
   }
   status(devices.length ? devices.length + ' steuerbare Geräte gefunden. Bitte dein Smartphone auswählen.' : 'Kein steuerbares Gerät gefunden. Öffne die Spotify-App, starte einen Song und suche erneut.');
 });
-el('device').onchange = updateButtons;
+el('device').onchange = () => {
+  const option = el('device').selectedOptions[0];
+  try {
+    if (el('device').value && option) {
+      localStorage.setItem('hitster_music_device', JSON.stringify({
+        id: el('device').value,
+        name: option.textContent
+      }));
+    } else {
+      localStorage.removeItem('hitster_music_device');
+    }
+  } catch (_) {}
+  updateButtons();
+};
 el('play').onclick = () => run(async () => {
   const uri = trackUri(el('track').value);
   await request('/play?device_id=' + encodeURIComponent(el('device').value), 'PUT', { uris: [uri] });
