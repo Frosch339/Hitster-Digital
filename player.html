@@ -212,6 +212,30 @@ window.onSpotifyWebPlaybackSDKReady = () => {
     );
 
 
+  player.addListener("autoplay_failed", () => {
+        setStatus(
+            "❌ Der Browser blockiert die Musikwiedergabe."
+        );
+    });
+
+    player.addListener("playback_error", ({ message }) => {
+        setStatus(
+            "❌ Wiedergabefehler: " + message
+        );
+    });
+
+    player.addListener("player_state_changed", state => {
+
+        if (!state) return;
+
+        if (!state.paused) {
+            setStatus("🎵 Song läuft!");
+        } else {
+            setStatus("⏸️ Wiedergabe pausiert.");
+        }
+
+    });
+
     player.connect();
 
 };
@@ -252,6 +276,8 @@ async () => {
 
 
     try {
+
+        await player.activateElement();
 
         /*
          * Song #001:
@@ -351,10 +377,14 @@ async () => {
         }
 
 
-        setStatus(
-            "🎵 Song läuft!"
-        );
-
+        if (
+            document.getElementById("status").textContent ===
+            "▶️ Starte Song..."
+        ) {
+            setStatus(
+                "⏳ Wiedergabebefehl wurde gesendet."
+            );
+        }
     }
 
     catch (error) {
