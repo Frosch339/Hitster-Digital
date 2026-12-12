@@ -1,4 +1,4 @@
-/* Hitster Digital – lokale Musikeinstellungen und manueller Wiedergabetest */
+/* Hitster Digital – Musikeinstellungen und optionaler automatischer Wiedergabetest */
 (() => {
   'use strict';
   const MODE_KEY = 'hitster_music_mode';
@@ -51,7 +51,7 @@
     if (!/^[A-Za-z0-9]{22}$/.test(id)) throw new Error('Bitte einen vollständigen Spotify-Songlink oder eine Track-ID eingeben.');
     return 'spotify:track:' + id;
   }
-  function mount(container) {
+  function mount(container, lobbyCode) {
     if (!container) return;
     if (mount.cleanup) mount.cleanup();
     if (!document.getElementById('hitster-music-style')) {
@@ -91,7 +91,7 @@
           <label class="hm-label" for="hm-device-select">Wiedergabegerät</label>
           <select class="hm-field" id="hm-device-select" data-hm="device"></select>
           <button type="button" class="hm-link" data-hm="search">Wiedergabegeräte suchen</button>
-          <p class="hm-note">Spotify-App öffnen, kurz Musik starten und anschließend zur Lobby zurückkehren.</p>
+          <p class="hm-note">Spotify-App öffnen und anschließend zur Lobby zurückkehren. Falls das Gerät nicht gefunden wird, kurz einen Song starten.</p>
           <label class="hm-label" for="hm-track-input">Manueller Wiedergabetest</label>
           <input class="hm-field" id="hm-track-input" data-hm="track" type="text" placeholder="Spotify-Songlink oder Track-ID" autocomplete="off" autocapitalize="off" spellcheck="false">
           <div class="hm-actions">
@@ -104,10 +104,21 @@
           <p class="hm-note">Der Browserplayer bleibt separat verfügbar.</p>
           <a class="hm-link" href="player.html" target="_blank" rel="noopener">Browser-Wiedergabe testen</a>
         </div>
-        <p class="hm-note">Die Einstellungen werden lokal gespeichert. Die automatische Wiedergabe im Spiel ist noch nicht angebunden.</p>
+        <div data-hm="auto-panel">
+          <label class="hm-label" for="hm-auto-test">Automatische Musikwiedergabe – Test</label>
+          <select class="hm-field" id="hm-auto-test" data-hm="auto">
+            <option value="off">Aus</option>
+            <option value="simulation">Simulation ohne Spotify-Abfragen</option>
+            <option value="spotify">Spotify-App (nur mit Spotify-Genehmigung)</option>
+          </select>
+          <p class="hm-note">Gilt nur für diese Lobby. Spotify untersagt Quiz-Integrationen ohne entsprechende Erlaubnis.</p>
+        </div>
+        <p class="hm-note">Die Geräteauswahl wird lokal gespeichert.</p>
       </section>`;
     const el = key => container.querySelector(`[data-hm="${key}"]`);
     const radios = [...container.querySelectorAll('input[name="hitster-music-mode"]')];
+    const code = String(lobbyCode || '');
+    el('auto').value = armedCode === code ? testMode : 'off';
     let devices = [];
     let searched = false;
     let busy = false;
@@ -127,6 +138,8 @@
       radios.forEach(radio => { radio.checked = radio.value === mode(); radio.disabled = busy; });
       el('app').hidden = mode() !== 'app';
       el('browser').hidden = mode() !== 'browser';
+      el('auto-panel').hidden = mode() !== 'app';
+      el('auto').disabled = busy;
       el('search').disabled = busy || !connected;
       el('search').textContent = busy ? 'Bitte kurz warten …' : 'Wiedergabegeräte suchen';
       el('device').disabled = busy || !connected || !searched || !devices.length;
@@ -156,11 +169,11 @@
       devices = (data?.devices || []).filter(device => device.id && !device.is_restricted);
       searched = true;
       const saved = selectedDevice();
-      const match = devices.find(device => device.id === saved?.id);
+      const match = devices.find(device => device.id === saved?.id) || (devices.length === 1 ? devices[0] : devices.find(device => device.is_active));
       if (match) write(DEVICE_KEY, JSON.stringify({ id:match.id, name:match.name }));
       else remove(DEVICE_KEY);
       renderDevices();
-      feedback(devices.length ? devices.length + ' steuerbare Geräte gefunden. Bitte dein Smartphone auswählen.' : 'Kein steuerbares Gerät gefunden. Öffne Spotify, starte kurz einen Song und suche anschließend erneut.');
+      feedback(match ? '✓ Wiedergabegerät ausgewählt: ' + match.name : devices.length ? devices.length + ' steuerbare Geräte gefunden. Bitte dein Smartphone auswählen.' : 'Kein steuerbares Gerät gefunden. Öffne Spotify und suche erneut. Falls nötig, starte kurz einen Song.');
     });
     el('device').onchange = () => {
       const device = devices.find(item => item.id === el('device').value);
@@ -186,6 +199,19 @@
       await request('/pause?device_id=' + encodeURIComponent(device.id), 'PUT');
       feedback('Pausenbefehl akzeptiert.');
     });
+    el('auto').onchange = () => {
+      if (armedCode !== code) {
+        if (timer !== null) clearTimeout(timer);
+        timer = null; lastTurnKey = null; latest = null; finishScheduled = false; playingDevice = null;
+        gameMessage = ''; gameError = false;
+      }
+      armedCode = code;
+      testMode = el('auto').value;
+      if (testMode === 'spotify' && (!hasValidLogin() || !selectedDevice()?.id)) {
+        testMode = 'off'; el('auto').value = 'off';
+        feedback('Bitte zuerst Spotify verbinden und ein Gerät auswählen.', true);
+      }
+    };
     radios.forEach(radio => radio.addEventListener('change', () => { if (radio.checked) { write(MODE_KEY, radio.value); update(); } }));
     function refresh() { if (alive()) renderDevices(); else cleanup(); }
     function cleanup() {
@@ -201,8 +227,90 @@
     mount.cleanup = cleanup;
     renderDevices();
   }
-  window.HitsterMusicSettings = { mount };
+  // Testmodus nur für die ausdrücklich gewählte Lobby und diesen Browser-Tab.
+  let armedCode = '';
+  let testMode = 'off';
+  let lastTurnKey = null;
+  let latest = null;
+  let timer = null;
+  let queue = Promise.resolve();
+  let playingDevice = null;
+  let finishScheduled = false;
+  let gameMessage = '';
+  let gameError = false;
+
+  function paintGameStatus() {
+    const panel = document.querySelector('.phone-game');
+    if (!panel) return;
+    let status = panel.querySelector('#hm-game-status');
+    if (!status) {
+      status = document.createElement('p');
+      status.id = 'hm-game-status';
+      status.setAttribute('role', 'status');
+      status.style.cssText = 'font-size:13px;line-height:1.4;margin:12px 0;overflow-wrap:anywhere;';
+      const target = panel.querySelector('.phone-turn-status');
+      if (target) target.after(status); else panel.appendChild(status);
+    }
+    status.textContent = gameMessage;
+    status.style.color = gameError ? '#fca5a5' : '#86efac';
+  }
+  function report(message, error = false) {
+    gameMessage = message; gameError = error; paintGameStatus();
+  }
+  function enqueue(action) {
+    queue = queue.then(action).catch(error => report('♫ ' + (error.message || String(error)), true));
+  }
+  function syncGame(lobby, player) {
+    if (!lobby || !player || !lobby.players?.some(p => p.id === player.id && p.isHost)) return;
+    if (!armedCode || String(lobby.code) !== armedCode || testMode === 'off' || mode() !== 'app') return;
+    const card = lobby.current_card;
+    const song = card?.song;
+    const key = JSON.stringify([lobby.id || lobby.code, lobby.round_number || 1,
+      lobby.current_player_index || 0, song?.id ?? song?.spotifyId ?? null]);
+    latest = { key, status: lobby.status, revealed: Boolean(card?.revealed) };
+    if (gameMessage) paintGameStatus();
+
+    if (lobby.status === 'finished') {
+      if (timer !== null) { clearTimeout(timer); timer = null; }
+      if (finishScheduled) return;
+      finishScheduled = true;
+      const finishedCode = armedCode;
+      setTimeout(() => enqueue(async () => {
+        if (armedCode !== finishedCode || latest?.status !== 'finished') return;
+        if (testMode === 'spotify' && playingDevice) {
+          await request('/pause?device_id=' + encodeURIComponent(playingDevice), 'PUT');
+          playingDevice = null;
+        }
+        report(testMode === 'simulation' ? '♫ Simulation: Spielende.' : '♫ Musiktest beendet.');
+      }), card?.revealed ? 4250 : 0);
+      return;
+    }
+    if (lobby.status !== 'started' || !song) return;
+    if (card.revealed) {
+      if (timer !== null) { clearTimeout(timer); timer = null; }
+      return; // Musik während der Auflösung weiterlaufen lassen.
+    }
+    if (key === lastTurnKey) return; // Lückenauswahl und doppelte Realtime-Ereignisse ignorieren.
+    const first = lastTurnKey === null;
+    lastTurnKey = key;
+    if (timer !== null) clearTimeout(timer);
+    report('♫ Neuer Song wird vorbereitet …');
+    const expectedCode = armedCode;
+    const spotifyId = song.spotifyId;
+    timer = setTimeout(() => {
+      timer = null;
+      enqueue(async () => {
+        if (armedCode !== expectedCode || latest?.key !== key || latest?.status !== 'started' || latest.revealed) return;
+        const uri = trackUri(String(spotifyId || '')); // Keine Suche und kein Fallback auf die Spotify-Such-API.
+        if (testMode === 'simulation') { report('♫ Simulation: neuer Song erkannt. Keine Spotify-Abfrage.'); return; }
+        if (testMode !== 'spotify') return;
+        const device = selectedDevice();
+        if (!device?.id) throw new Error('Kein Wiedergabegerät ausgewählt.');
+        await request('/play?device_id=' + encodeURIComponent(device.id), 'PUT', { uris: [uri] });
+        playingDevice = device.id;
+        if (latest?.key === key && latest.status === 'started') report('♫ Wiedergabebefehl angenommen.');
+      });
+    }, first ? 1500 : 750);
+  }
+  window.HitsterMusicSettings = { mount, syncGame };
 })();
-
-
-
