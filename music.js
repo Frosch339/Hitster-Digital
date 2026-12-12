@@ -1,6 +1,8 @@
 /* Hitster Digital – Musikeinstellungen und optionaler automatischer Wiedergabetest */
 (() => {
   'use strict';
+  const CLIENT_ID = 'fc0ca59e363f454ca125c7dcdf6b723c';
+  const TOKEN_MARGIN_MS = 60_000;
   const MODE_KEY = 'hitster_music_mode';
   const DEVICE_KEY = 'hitster_music_device';
   const LIMIT_KEY = 'hitster_music_rate_limit';
@@ -8,20 +10,22 @@
   function write(key, value) { try { localStorage.setItem(key, value); } catch (_) {} }
   function remove(key) { try { localStorage.removeItem(key); } catch (_) {} }
   function selectedDevice() { try { return JSON.parse(read(DEVICE_KEY) || 'null'); } catch (_) { return null; } }
-  function hasValidLogin() { return Boolean(read('spotify_access_token') && Number(read('spotify_token_expires_at')) > Date.now()); }
-  function mode() { return read(MODE_KEY) === 'browser' ? 'browser' : 'app'; }
+  function validAccessToken(margin = 0) {
+    const token = read('spotify_access_token');
+    return token && Number(read('spotify_token_expires_at')) > Date.now() + margin ? token : null;
+  }
+  function hasValidLogin() { return Boolean(validAccessToken() || read('spotify_refresh_token')); }
+  function mode() { const saved = read(MODE_KEY); return ['app', 'browser', 'window'].includes(saved) ? saved : 'app'; }
   let blockedUntil = 0;
   function limitUntil() {
     const stored = read(LIMIT_KEY);
     return Math.max(blockedUntil, stored === 'manual' ? Infinity : Number(stored) || 0);
   }
-  async function request(path, method = 'GET', body) {
+  function checkRateLimit() {
     const limit = limitUntil();
     if (Date.now() < limit) throw new Error(Number.isFinite(limit) ? 'Spotify-Abruflimit. Bitte noch mindestens ' + Math.ceil((limit - Date.now()) / 1000) + ' Sekunden warten.' : 'Spotify-Abruflimit ohne Wartezeit. Bitte Kontingent im Developer Dashboard prüfen. Keine weiteren Anfragen aus dieser Lobby.');
-    if (!hasValidLogin()) throw new Error('Bitte Spotify erneut verbinden.');
-    const headers = { Authorization: 'Bearer ' + read('spotify_access_token') };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const response = await fetch('https://api.spotify.com/v1/me/player' + path, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  }
+  async function handleRateLimit(response) {
     if (response.status === 429) {
       const retry = response.headers.get('Retry-After');
       const data = await response.json().catch(() => ({}));
@@ -31,7 +35,93 @@
       write(LIMIT_KEY, Number.isFinite(blockedUntil) ? String(blockedUntil) : 'manual');
       throw new Error(Number.isFinite(blockedUntil) ? '429: Spotify-Abruflimit. Mindestens ' + Math.max(1, seconds) + ' Sekunden warten.' : '429: Kontingent überschritten oder keine Wartezeit verfügbar. Bitte Developer Dashboard prüfen.');
     }
-    if (response.status === 401) throw new Error('401: Bitte Spotify erneut verbinden.');
+  }
+
+  // Nur eine Token-Erneuerung gleichzeitig in diesem Browser-Tab.
+  let refreshInFlight = null;
+  async function refreshAccessToken() {
+    if (refreshInFlight) return refreshInFlight;
+    checkRateLimit();
+    const refreshToken = read('spotify_refresh_token');
+    const previousAccessToken = read('spotify_access_token');
+    if (!refreshToken) throw new Error('Bitte Spotify erneut verbinden.');
+
+    refreshInFlight = (async () => {
+      const response = await fetch('https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: refreshToken,
+          client_id: CLIENT_ID
+        })
+      });
+      await handleRateLimit(response);
+      const data = await response.json().catch(() => ({}));
+      // Eine zwischenzeitliche Neuanmeldung nicht mit alten Tokens überschreiben.
+      if (read('spotify_refresh_token') !== refreshToken ||
+          read('spotify_access_token') !== previousAccessToken) {
+        const current = validAccessToken();
+        if (current) return current;
+        throw new Error('Spotify-Anmeldung wurde geändert. Bitte erneut versuchen.');
+      }
+      if (!response.ok) {
+        if (data.error === 'invalid_grant') {
+          remove('spotify_refresh_token');
+          remove('spotify_access_token');
+          remove('spotify_token_expires_at');
+          throw new Error('Spotify-Anmeldung nicht mehr gültig. Bitte Spotify erneut verbinden.');
+        }
+        throw new Error('Spotify-Token konnte nicht erneuert werden (' + response.status + '). ' + (data.error_description || data.error || 'Bitte später erneut versuchen.'));
+      }
+      const expiresIn = Number(data.expires_in);
+      if (!data.access_token || !Number.isFinite(expiresIn) || expiresIn <= 0) {
+        throw new Error('Spotify hat keinen gültigen neuen Token geliefert.');
+      }
+      write('spotify_access_token', data.access_token);
+      write('spotify_token_expires_at', String(Date.now() + expiresIn * 1000));
+      if (data.refresh_token) write('spotify_refresh_token', data.refresh_token);
+      return data.access_token;
+    })();
+    try { return await refreshInFlight; }
+    finally { refreshInFlight = null; }
+  }
+
+  async function getAccessToken() {
+    if (refreshInFlight) return refreshInFlight;
+    const token = validAccessToken(TOKEN_MARGIN_MS);
+    if (token) return token;
+    if (read('spotify_refresh_token')) return refreshAccessToken();
+    const stillValid = validAccessToken();
+    if (stillValid) return stillValid;
+    throw new Error('Bitte Spotify erneut verbinden.');
+  }
+
+  async function request(path, method = 'GET', body) {
+    checkRateLimit();
+    const send = async token => {
+      checkRateLimit();
+      const headers = { Authorization: 'Bearer ' + token };
+      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      return fetch('https://api.spotify.com/v1/me/player' + path, { method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    };
+    let token = await getAccessToken();
+    let response = await send(token);
+    if (response.status === 401) {
+      // Höchstens ein erneuter API-Aufruf, niemals eine Endlosschleife.
+      const current = validAccessToken();
+      token = current && current !== token ? current : await refreshAccessToken();
+      response = await send(token);
+      if (response.status === 401) {
+        if (read('spotify_access_token') === token) {
+          remove('spotify_access_token');
+          remove('spotify_token_expires_at');
+          remove('spotify_refresh_token');
+        }
+        throw new Error('401: Bitte Spotify erneut verbinden.');
+      }
+    }
+    await handleRateLimit(response);
     if (response.status === 403) throw new Error('403: Spotify Premium, Berechtigungen und Gerätezugriff prüfen. Gegebenenfalls erneut verbinden.');
     if (response.status === 404) throw new Error('404: Gerät nicht erreichbar. Spotify-App öffnen, Musik starten und Geräte erneut suchen.');
     if (!response.ok) {
@@ -51,9 +141,7 @@
     if (!/^[A-Za-z0-9]{22}$/.test(id)) throw new Error('Bitte einen vollständigen Spotify-Songlink oder eine Track-ID eingeben.');
     return 'spotify:track:' + id;
   }
-  function mount(container, lobbyCode) {
-    if (!container) return;
-    if (mount.cleanup) mount.cleanup();
+  function ensureStyles() {
     if (!document.getElementById('hitster-music-style')) {
       const style = document.createElement('style');
       style.id = 'hitster-music-style';
@@ -79,6 +167,11 @@
       `;
       document.head.appendChild(style);
     }
+  }
+  function mount(container, lobbyCode) {
+    if (!container) return;
+    if (mount.cleanup) mount.cleanup();
+    ensureStyles();
     container.innerHTML = `
       <section class="hm-panel" aria-label="Musikeinstellungen">
         <h2>♫ Musikeinstellungen</h2>
@@ -87,6 +180,10 @@
         <p class="hm-label">Wiedergabeart</p>
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="app"><span><strong>Spotify-App</strong><small>Handy des Spielleiters / Bluetooth-Box</small></span></label>
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="browser"><span><strong>Browser</strong><small>Wiedergabe auf dem Gerät mit geöffnetem Browserplayer</small></span></label>
+        <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="window"><span><strong>Spotify Web Player am PC (Fenster)</strong><small>Normale Spotify-Links im separaten Browserfenster; keine eigenen Spotify-Web-API-Aufrufe.</small></span></label>
+        <div data-hm="window" hidden>
+          <p class="hm-note">Öffne das Spotify-Fenster in der Lobby auf der Spielzentrale (PC), melde dich dort an, starte bei Bedarf einen Song und kehre zum Spielbrett zurück. Der Linkwechsel wird am PC gesteuert. Autoplay ist nicht garantiert; die Spotify-Nutzungsbedingungen gelten weiterhin.</p>
+        </div>
         <div data-hm="app">
           <label class="hm-label" for="hm-device-select">Wiedergabegerät</label>
           <select class="hm-field" id="hm-device-select" data-hm="device"></select>
@@ -132,7 +229,11 @@
     function update() {
       if (!alive()) return;
       const connected = hasValidLogin();
-      el('status').textContent = connected ? '✓ Spotify-Anmeldung vorhanden' : 'Spotify-Anmeldung fehlt oder ist abgelaufen';
+      const windowMode = mode() === 'window';
+      el('status').hidden = windowMode;
+      el('login').hidden = windowMode;
+      el('window').hidden = !windowMode;
+      el('status').textContent = validAccessToken() ? '✓ Spotify-Anmeldung vorhanden' : connected ? '✓ Spotify-Anmeldung vorhanden – Token wird bei Bedarf erneuert' : 'Spotify-Anmeldung fehlt oder ist abgelaufen';
       el('status').classList.toggle('connected', connected);
       el('login').textContent = connected ? 'Spotify erneut verbinden' : 'Mit Spotify verbinden';
       radios.forEach(radio => { radio.checked = radio.value === mode(); radio.disabled = busy; });
@@ -212,7 +313,7 @@
         feedback('Bitte zuerst Spotify verbinden und ein Gerät auswählen.', true);
       }
     };
-    radios.forEach(radio => radio.addEventListener('change', () => { if (radio.checked) { write(MODE_KEY, radio.value); update(); } }));
+    radios.forEach(radio => radio.addEventListener('change', () => { if (radio.checked) { write(MODE_KEY, radio.value); if (radio.value === 'window') { testMode = 'off'; el('auto').value = 'off'; if (timer !== null) clearTimeout(timer); timer = null; } update(); } }));
     function refresh() { if (alive()) renderDevices(); else cleanup(); }
     function cleanup() {
       disposed = true;
@@ -262,6 +363,7 @@
   }
   function syncGame(lobby, player) {
     if (!lobby || !player || !lobby.players?.some(p => p.id === player.id && p.isHost)) return;
+    if (lobby.game_state?.music_playback === 'window') return;
     if (!armedCode || String(lobby.code) !== armedCode || testMode === 'off' || mode() !== 'app') return;
     const card = lobby.current_card;
     const song = card?.song;
@@ -312,5 +414,112 @@
       });
     }, first ? 1500 : 750);
   }
-  window.HitsterMusicSettings = { mount, syncGame };
+  // Separates Spotify-Fenster ausschließlich auf der Spielzentrale.
+  // Kein SDK, kein Zugriff auf den Spotify-Seiteninhalt und keine Web-API.
+  let webWindow = null;
+  let webCode = '';
+  let webTurnKey = null;
+  let webTimer = null;
+  let webLatest = null;
+  let webFinished = false;
+
+  function webAvailable() {
+    try { return Boolean(webWindow && !webWindow.closed); }
+    catch (_) { return false; }
+  }
+  function webNotice(message) {
+    let notice = document.getElementById('hm-window-notice');
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.id = 'hm-window-notice';
+      notice.setAttribute('role', 'status');
+      notice.style.cssText = 'position:fixed;top:80px;right:20px;max-width:min(420px,90vw);z-index:10000;padding:12px;border:1px solid #f59e0b;border-radius:10px;background:#141d2a;color:#fde68a;font:14px Arial,sans-serif;cursor:pointer;';
+      notice.title = 'Hinweis schließen';
+      notice.onclick = () => notice.remove();
+      document.body.appendChild(notice);
+    }
+    notice.textContent = message;
+  }
+  function resetWebTurn() {
+    clearTimeout(webTimer);
+    webTimer = null; webTurnKey = null; webLatest = null; webFinished = false;
+  }
+  function mountWindowLobby(container, lobbyCode) {
+    if (!container) return;
+    ensureStyles();
+    const code = String(lobbyCode || '');
+    if (webCode !== code) {
+      resetWebTurn();
+      if (webAvailable()) { try { webWindow.close(); } catch (_) {} }
+      webWindow = null; webCode = code;
+    }
+    container.innerHTML = `
+      <section class="hm-panel" aria-label="Spotify Web Player">
+        <h2>♫ Spotify Web Player am PC</h2>
+        <p class="hm-note">Optional: Wähle auf dem Handy des Spielleiters „Spotify Web Player am PC (Fenster)“. Öffne hier einmal das Spotify-Fenster, melde dich dort an und kehre anschließend zum Spielbrett zurück. Bei Bedarf vorher kurz einen Song starten. Fenster offen lassen.</p>
+        <button type="button" class="hm-link" data-web-open>Spotify-Fenster öffnen</button>
+        <button type="button" class="hm-link" data-web-close>Spotify-Fenster schließen</button>
+        <p class="hm-feedback" data-web-status role="status">Noch kein Spotify-Fenster geöffnet.</p>
+        <p class="hm-note">Keine eigenen Spotify-Web-API-Aufrufe. Ob Spotify tatsächlich abspielt, kann das Spiel nicht auslesen. Autoplay und Vollbild hängen vom Browser ab.</p>
+      </section>`;
+    const status = container.querySelector('[data-web-status]');
+    if (webAvailable()) status.textContent = 'Spotify-Fenster ist geöffnet. Bitte offen lassen.';
+    container.querySelector('[data-web-open]').onclick = () => {
+      if (webCode !== code) return;
+      try {
+        if (webAvailable()) { webWindow.focus(); status.textContent = 'Spotify-Fenster bereits geöffnet.'; return; }
+        webWindow = window.open('https://open.spotify.com/', 'hitsterSpotifyWindow', 'popup,width=980,height=720');
+        if (!webAvailable()) throw new Error('Fenster blockiert oder Verbindung getrennt. Bitte Pop-ups erlauben.');
+        status.textContent = 'Fenster geöffnet. Bitte nach der Anmeldung zum Spielbrett zurückkehren.';
+      } catch (error) { status.textContent = error.message || String(error); }
+    };
+    container.querySelector('[data-web-close]').onclick = () => {
+      if (webCode !== code) return;
+      if (webAvailable()) { try { webWindow.close(); } catch (_) {} }
+      webWindow = null;
+      status.textContent = 'Fenster geschlossen.';
+    };
+  }
+  function syncWindowGame(lobby) {
+    if (!lobby || lobby.game_state?.music_playback !== 'window') return;
+    const code = String(lobby.code || '');
+    if (webCode !== code) {
+      resetWebTurn();
+      if (webAvailable()) { try { webWindow.close(); } catch (_) {} }
+      webCode = code; webWindow = null;
+    }
+    if (lobby.status === 'finished') {
+      clearTimeout(webTimer); webTimer = null;
+      if (webFinished) return;
+      webFinished = true;
+      const close = () => {
+        if (webCode !== code || !webFinished) return;
+        if (webAvailable()) { try { webWindow.close(); } catch (_) {} }
+        webWindow = null;
+        webNotice('Spiel beendet. Falls Spotify noch Musik abspielt, bitte im Spotify-Fenster pausieren.');
+      };
+      webTimer = setTimeout(close, lobby.current_card?.revealed ? 4250 : 0);
+      return;
+    }
+    const card = lobby.current_card;
+    if (lobby.status !== 'started' || !card?.song) return;
+    const key = JSON.stringify([lobby.id || code, lobby.round_number || 1, lobby.current_player_index || 0, card.song.id ?? card.song.spotifyId ?? null]);
+    webLatest = { key, revealed: Boolean(card.revealed) };
+    if (card.revealed) { clearTimeout(webTimer); webTimer = null; return; }
+    if (key === webTurnKey) return;
+    const first = webTurnKey === null;
+    webTurnKey = key;
+    clearTimeout(webTimer);
+    webTimer = setTimeout(() => {
+      webTimer = null;
+      if (webCode !== code || webLatest?.key !== key || webLatest.revealed || webFinished) return;
+      try {
+        if (!webAvailable()) throw new Error('Spotify-Fenster nicht erreichbar. Bitte das Fenster in der PC-Lobby vor dem Spielstart öffnen.');
+        const uri = trackUri(String(card.song.spotifyId || ''));
+        webWindow.location.href = 'https://open.spotify.com/track/' + uri.slice(14);
+        document.getElementById('hm-window-notice')?.remove();
+      } catch (error) { webNotice(error.message || String(error)); }
+    }, first ? 1500 : 750);
+  }
+  window.HitsterMusicSettings = { mount, syncGame, getPlaybackMode: mode, mountWindowLobby, syncWindowGame };
 })();
