@@ -168,7 +168,7 @@
       document.head.appendChild(style);
     }
   }
-  function mount(container, lobbyCode) {
+  function mount(container, lobbyCode, remote = {}) {
     if (!container) return;
     if (mount.cleanup) mount.cleanup();
     ensureStyles();
@@ -180,9 +180,11 @@
         <p class="hm-label">Wiedergabeart</p>
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="app"><span><strong>Spotify-App</strong><small>Handy des Spielleiters / Bluetooth-Box</small></span></label>
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="browser"><span><strong>Browser</strong><small>Wiedergabe auf dem Gerät mit geöffnetem Browserplayer</small></span></label>
-        <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="window"><span><strong>Spotify Web Player am PC (Fenster)</strong><small>Normale Spotify-Links im separaten Browserfenster; keine eigenen Spotify-Web-API-Aufrufe.</small></span></label>
+        <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="window"><span><strong>Spotify Web Player (Fenster)</strong><small>Normale Spotify-Links im separaten Browserfenster; keine eigenen Spotify-Web-API-Aufrufe.</small></span></label>
         <div data-hm="window" hidden>
-          <p class="hm-note">Öffne das Spotify-Fenster in der Lobby auf der Spielzentrale (PC), melde dich dort an, starte bei Bedarf einen Song und kehre zum Spielbrett zurück. Der Linkwechsel wird am PC gesteuert. Autoplay ist nicht garantiert; die Spotify-Nutzungsbedingungen gelten weiterhin.</p>
+          <p class="hm-feedback" data-hm="window-status" role="status" aria-live="polite">Noch kein Fenster angefordert.</p>
+          <button type="button" class="hm-link" data-hm="window-reopen">Spotify-Fenster erneut öffnen</button>
+          <p class="hm-note">Das Fenster wird auf der Spielzentrale (PC oder Tablet) angefordert. Falls der Browser es blockiert, dort einmal auf „Spotify-Fenster öffnen“ tippen. Bei Bedarf dort bei Spotify anmelden und zum Spiel zurückkehren. Die Anmeldung und tatsächliche Wiedergabe können wir nicht überprüfen. Autoplay ist nicht garantiert; die Spotify-Nutzungsbedingungen gelten weiterhin.</p>
         </div>
         <div data-hm="app">
           <label class="hm-label" for="hm-device-select">Wiedergabegerät</label>
@@ -220,6 +222,8 @@
     let searched = false;
     let busy = false;
     let disposed = false;
+    let remoteBusy = false;
+    let remoteRequestId = null;
     const alive = () => !disposed && container.isConnected;
     function feedback(message, error = false) {
       if (!alive()) return;
@@ -236,7 +240,8 @@
       el('status').textContent = validAccessToken() ? '✓ Spotify-Anmeldung vorhanden' : connected ? '✓ Spotify-Anmeldung vorhanden – Token wird bei Bedarf erneuert' : 'Spotify-Anmeldung fehlt oder ist abgelaufen';
       el('status').classList.toggle('connected', connected);
       el('login').textContent = connected ? 'Spotify erneut verbinden' : 'Mit Spotify verbinden';
-      radios.forEach(radio => { radio.checked = radio.value === mode(); radio.disabled = busy; });
+      radios.forEach(radio => { radio.checked = radio.value === mode(); radio.disabled = busy || remoteBusy; });
+      el('window-reopen').disabled = remoteBusy;
       el('app').hidden = mode() !== 'app';
       el('browser').hidden = mode() !== 'browser';
       el('auto-panel').hidden = mode() !== 'app';
@@ -313,20 +318,64 @@
         feedback('Bitte zuerst Spotify verbinden und ein Gerät auswählen.', true);
       }
     };
-    radios.forEach(radio => radio.addEventListener('change', () => { if (radio.checked) { write(MODE_KEY, radio.value); if (radio.value === 'window') { testMode = 'off'; el('auto').value = 'off'; if (timer !== null) clearTimeout(timer); timer = null; } update(); } }));
+    function showRemoteStatus(state) {
+      if (!alive() || mode() !== 'window' || !state) return;
+      if (remoteRequestId && state.request_id !== remoteRequestId) return;
+      if (state.action !== 'open') return;
+      const messages = {
+        pending: 'Fenster auf der Spielzentrale angefordert …',
+        open: '✓ Fenster erreichbar. Spotify-Anmeldung und Ton bitte selbst prüfen.',
+        blocked: 'Fenster blockiert oder nicht erreichbar. Bitte auf der Spielzentrale manuell öffnen.',
+        closed: 'Fenster geschlossen oder nicht mehr erreichbar. Bitte erneut öffnen.'
+      };
+      el('window-status').textContent = messages[state.status] || messages.pending;
+      el('window-status').classList.toggle('hm-error', ['blocked', 'closed'].includes(state.status));
+    }
+    async function sendRemote(action) {
+      if (!alive() || remoteBusy) return;
+      remoteBusy = true;
+      const requestId = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
+      remoteRequestId = requestId;
+      if (action === 'open') showRemoteStatus({request_id:requestId, action, status:'pending'});
+      update();
+      try {
+        if (typeof remote.send !== 'function') throw new Error('Fernsteuerung nicht verfügbar. Bitte beide Geräte neu laden.');
+        await remote.send({request_id:requestId, action, status:'pending'});
+      } catch (error) {
+        if (alive() && action === 'open') {
+          el('window-status').textContent = 'Fensteranforderung fehlgeschlagen: ' + (error.message || String(error));
+          el('window-status').classList.add('hm-error');
+        }
+      } finally { remoteBusy = false; update(); }
+    }
+    el('window-reopen').onclick = () => sendRemote('open');
+    radios.forEach(radio => radio.addEventListener('change', () => {
+      if (!radio.checked) return;
+      const oldMode = mode();
+      write(MODE_KEY, radio.value);
+      if (radio.value === 'window') {
+        testMode = 'off'; el('auto').value = 'off';
+        if (timer !== null) clearTimeout(timer); timer = null;
+        sendRemote('open');
+      } else if (oldMode === 'window') { sendRemote('close'); }
+      update();
+    }));
+    mount.remoteStatus = showRemoteStatus;
+    mount.getRequestId = () => remoteRequestId;
     function refresh() { if (alive()) renderDevices(); else cleanup(); }
     function cleanup() {
       disposed = true;
       window.removeEventListener('focus', refresh);
       window.removeEventListener('storage', refresh);
       document.removeEventListener('visibilitychange', refresh);
-      if (mount.cleanup === cleanup) mount.cleanup = null;
+      if (mount.cleanup === cleanup) { mount.cleanup = null; mount.remoteStatus = null; mount.getRequestId = null; }
     }
     window.addEventListener('focus', refresh);
     window.addEventListener('storage', refresh);
     document.addEventListener('visibilitychange', refresh);
     mount.cleanup = cleanup;
     renderDevices();
+    if (mode() === 'window') sendRemote('open');
   }
   // Testmodus nur für die ausdrücklich gewählte Lobby und diesen Browser-Tab.
   let armedCode = '';
@@ -444,8 +493,10 @@
     clearTimeout(webTimer);
     webTimer = null; webTurnKey = null; webLatest = null; webFinished = false;
   }
-  function mountWindowLobby(container, lobbyCode) {
+  let webLobby = null;
+  function mountWindowLobby(container, lobbyCode, remote = {}) {
     if (!container) return;
+    if (webLobby) webLobby.cleanup();
     ensureStyles();
     const code = String(lobbyCode || '');
     if (webCode !== code) {
@@ -455,32 +506,79 @@
     }
     container.innerHTML = `
       <section class="hm-panel" aria-label="Spotify Web Player">
-        <h2>♫ Spotify Web Player am PC</h2>
-        <p class="hm-note">Optional: Wähle auf dem Handy des Spielleiters „Spotify Web Player am PC (Fenster)“. Öffne hier einmal das Spotify-Fenster, melde dich dort an und kehre anschließend zum Spielbrett zurück. Bei Bedarf vorher kurz einen Song starten. Fenster offen lassen.</p>
+        <h2>♫ Spotify Web Player</h2>
+        <p class="hm-note">Wähle die Fensterlösung am Handy. Das Spotify-Fenster wird automatisch angefordert. Wenn der Browser es blockiert, öffne es hier einmal manuell. Bei Bedarf bei Spotify anmelden und zum Spielbrett zurückkehren. Fenster oder Tab offen lassen.</p>
         <button type="button" class="hm-link" data-web-open>Spotify-Fenster öffnen</button>
         <button type="button" class="hm-link" data-web-close>Spotify-Fenster schließen</button>
         <p class="hm-feedback" data-web-status role="status">Noch kein Spotify-Fenster geöffnet.</p>
-        <p class="hm-note">Keine eigenen Spotify-Web-API-Aufrufe. Ob Spotify tatsächlich abspielt, kann das Spiel nicht auslesen. Autoplay und Vollbild hängen vom Browser ab.</p>
+        <p class="hm-note">Keine eigenen Spotify-Web-API-Aufrufe. Anmeldung, Ton und Autoplay können nicht ausgelesen werden. Tablets können Spotify in einem neuen Tab öffnen.</p>
       </section>`;
     const status = container.querySelector('[data-web-status]');
-    if (webAvailable()) status.textContent = 'Spotify-Fenster ist geöffnet. Bitte offen lassen.';
-    container.querySelector('[data-web-open]').onclick = () => {
-      if (webCode !== code) return;
+    const alive = () => container.isConnected && webCode === code;
+    let command = null, lastHandled = null, lastQueued = null;
+    function reportWindow(value, message) {
+      if (!alive()) return;
+      status.textContent = message;
+      if (!command || command.action !== 'open' && value !== 'closed' || typeof remote.ack !== 'function') return;
+      const id = command.request_id;
+      const key = id + ':' + value;
+      if (key === lastQueued) return;
+      lastQueued = key;
+      Promise.resolve(remote.ack(id, value)).catch(error => {
+        if (lastQueued === key) lastQueued = null;
+        if (alive()) status.textContent = message + ' (Rückmeldung fehlgeschlagen: ' + (error.message || String(error)) + ')';
+      });
+    }
+    function openWindow() {
+      if (!alive()) return;
       try {
-        if (webAvailable()) { webWindow.focus(); status.textContent = 'Spotify-Fenster bereits geöffnet.'; return; }
-        webWindow = window.open('https://open.spotify.com/', 'hitsterSpotifyWindow', 'popup,width=980,height=720');
-        if (!webAvailable()) throw new Error('Fenster blockiert oder Verbindung getrennt. Bitte Pop-ups erlauben.');
-        status.textContent = 'Fenster geöffnet. Bitte nach der Anmeldung zum Spielbrett zurückkehren.';
-      } catch (error) { status.textContent = error.message || String(error); }
-    };
-    container.querySelector('[data-web-close]').onclick = () => {
-      if (webCode !== code) return;
+        if (!webAvailable()) {
+          webWindow = window.open('https://open.spotify.com/', 'hitsterSpotifyWindow', 'popup,width=980,height=720');
+        }
+        if (!webAvailable()) throw new Error('Fenster blockiert oder Verbindung getrennt. Bitte hier manuell öffnen.');
+        wasAvailable = true;
+        reportWindow('open', 'Fenster erreichbar. Bei Bedarf anmelden und zum Spiel zurückkehren.');
+      } catch (error) { reportWindow('blocked', error.message || String(error)); }
+    }
+    function closeWindow() {
+      if (!alive()) return;
       if (webAvailable()) { try { webWindow.close(); } catch (_) {} }
       webWindow = null;
-      status.textContent = 'Fenster geschlossen.';
-    };
+      wasAvailable = false;
+      reportWindow('closed', 'Fenster geschlossen oder nicht mehr erreichbar.');
+    }
+    function sync(lobby) {
+      if (!alive() || lobby?.status !== 'waiting' || String(lobby.code) !== code) return;
+      const next = lobby.game_state?.music_window;
+      if (!next?.request_id || !['open','close'].includes(next.action)) return;
+      if (next.request_id !== command?.request_id) { lastQueued = null; command = next; }
+      else command = next;
+      if (next.request_id === lastHandled) return;
+      lastHandled = next.request_id;
+      if (next.action === 'close') closeWindow();
+      else if (next.status === 'pending') openWindow();
+      else if (webAvailable()) reportWindow('open', 'Fenster erreichbar. Bitte offen lassen.');
+      else reportWindow('closed', 'Fenster nicht erreichbar. Bitte erneut öffnen.');
+    }
+    container.querySelector('[data-web-open]').onclick = openWindow;
+    container.querySelector('[data-web-close]').onclick = closeWindow;
+    let wasAvailable = webAvailable();
+    if (wasAvailable) status.textContent = 'Fenster erreichbar. Bitte offen lassen.';
+    const monitor = setInterval(() => {
+      if (!alive()) { cleanup(); return; }
+      const available = webAvailable();
+      if (wasAvailable && !available && command?.action === 'open') reportWindow('closed', 'Fenster geschlossen oder nicht mehr erreichbar.');
+      wasAvailable = available;
+    }, 1000);
+    function cleanup() { clearInterval(monitor); if (webLobby?.sync === sync) webLobby = null; }
+    webLobby = { sync, cleanup };
+  }
+  function syncWindowLobby(lobby, isBoard) {
+    if (isBoard) webLobby?.sync(lobby);
+    else mount.remoteStatus?.(lobby?.game_state?.music_window);
   }
   function syncWindowGame(lobby) {
+    if (webLobby) webLobby.cleanup();
     if (!lobby || lobby.game_state?.music_playback !== 'window') return;
     const code = String(lobby.code || '');
     if (webCode !== code) {
@@ -521,5 +619,5 @@
       } catch (error) { webNotice(error.message || String(error)); }
     }, first ? 1500 : 750);
   }
-  window.HitsterMusicSettings = { mount, syncGame, getPlaybackMode: mode, mountWindowLobby, syncWindowGame };
+  window.HitsterMusicSettings = { mount, syncGame, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };
 })();
