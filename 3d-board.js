@@ -1,4 +1,4 @@
-// Neues 2D/Neon-Zeitstrahl-Spielfeld (kompatibel zu allen bisherigen Board-Aufrufen)
+/ Neues 2D/Neon-Zeitstrahl-Spielfeld (kompatibel zu allen bisherigen Board-Aufrufen)
 let currentAnimFrameId = null;
 let currentResizeHandler = null;
 
@@ -185,12 +185,6 @@ window.init3DBoard = function (container) {
         gap: 28px;
         min-height: 0;
         padding: 8px 0;
-      }
-      .ntb-center-card {
-        width: clamp(170px, 21vh, 240px);
-        height: clamp(170px, 21vh, 240px);
-        z-index: 6;
-        ...
       }
       .ntb-eq-side {
         display: flex;
@@ -465,6 +459,67 @@ window.init3DBoard = function (container) {
         from { top: 0; }
         to { top: 100%; }
       }
+
+      /* Auflösung: die Karte wächst tatsächlich im Flex-Layout.
+         Dadurch weichen die Equalizer synchron nach außen. */
+      .ntb-center-card-wrap, .ntb-eq-side { flex-shrink: 0; }
+      .ntb-center-card { z-index: 6; box-sizing: border-box; }
+      .ntb-center-card.ntb-resolving {
+        animation: none;
+        transition: width 750ms cubic-bezier(.22,1,.36,1),
+                    height 750ms cubic-bezier(.22,1,.36,1),
+                    border-color 200ms ease, box-shadow 250ms ease;
+        transform: none;
+      }
+      .ntb-center-card.ntb-correct {
+        border-color: #4ade80;
+        box-shadow: 0 0 18px #4ade80, 0 0 48px rgba(74,222,128,.72);
+      }
+      .ntb-center-card.ntb-wrong {
+        border-color: #ef4444;
+        box-shadow: 0 0 18px #ef4444, 0 0 48px rgba(239,68,68,.72);
+      }
+      .ntb-center-revealed {
+        gap: 5px;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .ntb-center-revealed img {
+        width: auto;
+        height: 48%;
+        max-width: 90%;
+        aspect-ratio: 1;
+        flex-shrink: 1;
+        min-height: 0;
+      }
+      .ntb-rev-year { font-size: clamp(24px, 3.2vh, 38px); color: #b8f36b; }
+      .ntb-rev-title, .ntb-rev-artist {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.2;
+      }
+      .ntb-rev-title { font-size: clamp(14px, 1.9vh, 20px); }
+      .ntb-rev-artist { font-size: clamp(12px, 1.5vh, 16px); }
+      .ntb-teleport-particle {
+        position: absolute;
+        z-index: 8;
+        pointer-events: none;
+        border-radius: 50%;
+        width: 4px;
+        height: 4px;
+        background: #d9ffbd;
+        box-shadow: 0 0 8px #4ade80;
+      }
+      .ntb-tcard.mystery.ntb-preview-wrong {
+        border-color: #ef4444;
+        color: #fca5a5;
+        background: rgba(239,68,68,.12);
+        box-shadow: inset 0 0 24px rgba(239,68,68,.3);
+      }
+      .ntb-tcard.mystery.ntb-preview-wrong::after {
+        background: #fca5a5;
+        box-shadow: 0 0 14px #ef4444;
+      }
        `;
     document.head.appendChild(style);
   }
@@ -548,6 +603,7 @@ window.init3DBoard = function (container) {
   let placedInsertIndex = null;
   let placedCardData = null;
   let placedCardRevealed = false;
+  let isResolving = false;
 
   // Audio-Anbindung für die Equalizer-Balken
   let externalAudioLevels = null;
@@ -633,37 +689,30 @@ window.init3DBoard = function (container) {
   }
 
   function renderCenterCard() {
+    if (isResolving) return;
     if (!guessCardVisible || !currentGuessCard) {
       centerCardEl.classList.add("hidden-state");
       return;
     }
-
     centerCardEl.classList.remove("hidden-state");
-
-    if (guessCardRevealed) {
-      centerCardEl.classList.add("flipping");
-      setTimeout(() => centerCardEl.classList.remove("flipping"), 220);
-      const cover = currentGuessCard.coverUrl
-        ? `<img src="${escapeHtml(currentGuessCard.coverUrl)}" alt="">`
-        : `<div class="ntb-card-back-vinyl"><span class="ntb-card-back-q">♫</span></div>`;
-
-      centerCardEl.innerHTML = `
-        <div class="ntb-center-revealed">
-          <div class="ntb-rev-year">${escapeHtml(currentGuessCard.year || "")}</div>
-          ${cover}
-          <div class="ntb-rev-title">${escapeHtml(currentGuessCard.title || "")}</div>
-          <div class="ntb-rev-artist">${escapeHtml(currentGuessCard.artist || "")}</div>
-        </div>
-      `;
-    } else {
-      centerCardEl.innerHTML = `
-        <div class="ntb-card-back-vinyl">
-          <span class="ntb-card-back-q">?</span>
-        </div>
-      `;
+    const html = `<div class="ntb-card-back-vinyl">
+      <span class="ntb-card-back-q">?</span>
+    </div>`;
+    if (!centerCardEl.querySelector(".ntb-card-back-vinyl")) {
+      centerCardEl.innerHTML = html;
     }
   }
-   
+
+  function renderRevealedCenter(card) {
+    const testCover = "https://upload.wikimedia.org/wikipedia/en/5/55/Michael_Jackson_-_Thriller.png";
+    centerCardEl.innerHTML = `
+      <div class="ntb-center-revealed">
+        <div class="ntb-rev-year">${escapeHtml(card.year || "")}</div>
+        <div class="ntb-rev-artist">${escapeHtml(card.artist || "")}</div>
+        <img src="${escapeHtml(card.coverUrl || testCover)}" alt="">
+        <div class="ntb-rev-title">${escapeHtml(card.title || "")}</div>
+      </div>`;
+  }
 
   function buildTimelineCardHtml(card, isInserted = false, isMystery = false) {
     if (isMystery) {
@@ -718,7 +767,7 @@ window.init3DBoard = function (container) {
       if (i < activeCards.length) {
         const card = activeCards[i];
         entries.push({
-          key: `card-${currentActivePlayerIndex}-${card.id ?? card.spotifyId ?? i}-${i}`,
+          key: `card-${currentActivePlayerIndex}-${card.id ?? card.spotifyId ?? i}`,
           html: buildTimelineCardHtml(card, false, false),
           preview: false
         });
@@ -816,12 +865,33 @@ window.init3DBoard = function (container) {
     renderAll();
   };
 
+  window.setBoardTurnState = function (state = {}) {
+    currentPlayerCount = Math.max(1, Number(state.playerCount) || 1);
+    currentActivePlayerIndex = Math.max(0, Math.min(currentPlayerCount - 1, Number(state.activePlayerIndex) || 0));
+    playerProfiles = Array.isArray(state.players) ? state.players : [];
+    currentRound = Number(state.roundNumber) || 1;
+    maxGoalCards = Number(state.targetCards) || 10;
+    renderTopBar();
+  };
+
+  window.clearBoardGuess = function () {
+    placedInsertIndex = null;
+    placedCardData = null;
+    placedCardRevealed = false;
+    currentGuessCard = null;
+    guessCardVisible = false;
+    guessCardRevealed = false;
+    renderAll();
+  };
+
   window.showGuessCardOnTable = function (cardData = {}) {
+    placedInsertIndex = null;
+    placedCardData = null;
+    placedCardRevealed = false;
     currentGuessCard = cardData || {};
     guessCardVisible = true;
     guessCardRevealed = false;
-    renderTopBar();
-    renderCenterCard();
+    renderAll();
   };
 
  window.dealCardFromCenter = function (cardData = {}, targetPlayerIndex = 0) {
@@ -964,29 +1034,142 @@ window.init3DBoard = function (container) {
     renderAll();
   };
 
-  window.resolvePlacedCard = function (isCorrect = true, revealedCardData = null) {
+  // 750 ms Drehung, 1900 ms Ergebnis, 850 ms Teleport.
+  // Die endgültige Kartenliste wird erst beim Teleport übernommen.
+  window.resolvePlacedCard = function (
+    isCorrect = true, revealedCardData = null, onComplete = null, finalCards = null
+  ) {
+    if (isResolving) return;
     const finalCard = revealedCardData || placedCardData || currentGuessCard || {};
-    if (placedCardData && isCorrect) {
-      placedCardData = finalCard;
-      placedCardRevealed = true;
-      renderTimeline();
+    const slot = placedInsertIndex;
+    const stage = centerCardEl.closest(".ntb-center-stage");
+    const startSize = centerCardEl.getBoundingClientRect().width;
+    const availableWidth = stage.clientWidth - eqLeftEl.offsetWidth - eqRightEl.offsetWidth - 68;
+    const availableHeight = stage.clientHeight - 28;
+    const targetSize = Math.max(startSize, Math.min(startSize * 1.85, availableWidth, availableHeight));
+    const preview = timelineRowEl.querySelector(".ntb-tcard.mystery");
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const play = (el, frames, options) => {
+      if (!el || typeof el.animate !== "function") return null;
+      return el.animate(frames, options);
+    };
 
-      setTimeout(() => {
+    currentGuessCard = finalCard;
+    guessCardVisible = true;
+    renderCenterCard();
+    isResolving = true;
+    centerCardEl.classList.add("ntb-resolving");
+    // Startgröße fixieren, dann den echten Layout-Platz vergrößern.
+    centerCardEl.style.width = `${startSize}px`;
+    centerCardEl.style.height = `${startSize}px`;
+    centerCardEl.getBoundingClientRect();
+    centerCardEl.style.width = `${targetSize}px`;
+    centerCardEl.style.height = `${targetSize}px`;
+
+    function particles(el, parent) {
+      const r = el.getBoundingClientRect();
+      const pr = parent.getBoundingClientRect();
+      for (let i = 0; i < 36; i++) {
+        const dot = document.createElement("span");
+        dot.className = "ntb-teleport-particle";
+        const x = Math.random() * r.width;
+        const y = Math.random() * r.height;
+        dot.style.left = `${r.left - pr.left + x}px`;
+        dot.style.top = `${r.top - pr.top + y}px`;
+        parent.appendChild(dot);
+        const dx = (x - r.width / 2) * .75 + (Math.random() - .5) * 70;
+        const dy = (y - r.height / 2) * .65 - 25;
+        const anim = play(dot, [
+          { opacity: 1, transform: "scale(1.3)" },
+          { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(0)` }
+        ], { duration: 550 + Math.random() * 250, easing: "ease-out", fill: "forwards" });
+        if (anim) anim.onfinish = () => dot.remove();
+        setTimeout(() => dot.remove(), 850);
+      }
+    }
+
+    async function reveal() {
+      let flip = play(centerCardEl, [
+        { transform: "rotateY(0deg)" }, { transform: "rotateY(90deg)" }
+      ], { duration: 375, easing: "ease-in", fill: "forwards" });
+      await wait(375);
+      renderRevealedCenter(finalCard);
+      if (flip) flip.cancel();
+      flip = play(centerCardEl, [
+        { transform: "rotateY(-90deg)" }, { transform: "rotateY(0deg)" }
+      ], { duration: 375, easing: "ease-out" });
+      await wait(375);
+      centerCardEl.classList.add(isCorrect ? "ntb-correct" : "ntb-wrong");
+      await wait(1900);
+
+      // Beide Effekte beginnen im selben Bild: Mitte verschwindet,
+      // und die Karte materialisiert sich an der gewählten Stelle.
+      const vanish = play(centerCardEl, [
+        { opacity: 1, filter: "brightness(1)", clipPath: "inset(0 0 0 0)" },
+        { opacity: .8, filter: "brightness(2)", clipPath: "inset(0 0 0 0)", offset: .18 },
+        { opacity: 0, filter: "brightness(2.5)", clipPath: "inset(100% 0 0 0)" }
+      ], { duration: 850, easing: "ease-in-out", fill: "forwards" });
+      if (isCorrect) {
+        particles(centerCardEl, stage);
+        if (Array.isArray(finalCards)) allCards = [...finalCards];
+        else if (slot !== null) {
+          const indices = allCards.map((c, i) => Number(c.playerIndex ?? c.sideIndex ?? 0) === currentActivePlayerIndex ? i : -1).filter(i => i >= 0);
+          const at = indices[slot] ?? (indices.length ? indices[indices.length - 1] + 1 : allCards.length);
+          allCards.splice(at, 0, { ...finalCard, playerIndex: currentActivePlayerIndex, sideIndex: currentActivePlayerIndex });
+        }
         placedInsertIndex = null;
         placedCardData = null;
         placedCardRevealed = false;
-        currentGuessCard = null;
-        guessCardVisible = false;
-        renderAll();
-      }, 1400);
-    } else {
+        renderTimeline();
+        const target = timelineRowEl.children[slot ?? 0];
+        play(target, [
+          { opacity: 0, filter: "brightness(3)", clipPath: "inset(100% 0 0 0)" },
+          { opacity: 1, filter: "brightness(1.8)", clipPath: "inset(0 0 0 0)", offset: .68 },
+          { opacity: 1, filter: "brightness(1)", clipPath: "inset(0 0 0 0)" }
+        ], { duration: 850, easing: "ease-out" });
+        if (target) {
+          play(target, [ { borderColor: "#86efac", boxShadow: "0 0 24px #4ade80" },
+            { borderColor: "rgba(255,255,255,.24)", boxShadow: "0 8px 20px rgba(0,0,0,.45)" } ], { duration: 1200 });
+        }
+      } else if (preview) {
+        preview.classList.add("ntb-preview-wrong");
+        play(preview, [ { opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(.92)" } ],
+          { duration: 550, fill: "forwards" });
+        await wait(550);
+        placedInsertIndex = null;
+        placedCardData = null;
+        placedCardRevealed = false;
+        renderTimeline();
+        await wait(300);
+      } else {
+        await wait(850);
+      }
+      if (isCorrect) await wait(850);
+      // Mitte verstecken, Equalizer zurückfahren lassen, danach freigeben.
+      centerCardEl.classList.add("hidden-state");
+      centerCardEl.style.opacity = "0";
+      if (vanish) vanish.cancel();
+      centerCardEl.style.width = "";
+      centerCardEl.style.height = "";
+      await wait(750);
+    }
+
+    reveal().catch(error => console.error("Auflösungsanimation:", error)).finally(() => {
+      if (Array.isArray(finalCards)) allCards = [...finalCards];
       placedInsertIndex = null;
       placedCardData = null;
       placedCardRevealed = false;
       currentGuessCard = null;
       guessCardVisible = false;
+      guessCardRevealed = false;
+      centerCardEl.classList.remove("ntb-resolving", "ntb-correct", "ntb-wrong", "flipping");
+      centerCardEl.style.width = "";
+      centerCardEl.style.height = "";
+      centerCardEl.style.opacity = "";
+      isResolving = false;
       renderAll();
-    }
+      if (typeof onComplete === "function") onComplete();
+    });
   };
 
   window.setBoardHandFocus = function () {};
