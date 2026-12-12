@@ -123,7 +123,8 @@ async function loadLobby(code) {
 function subscribeToLobby(code) {
   stopRealtime();
 
-  currentChannel = db
+  let updatesSeen = 0;
+  const channel = db
     .channel("game-" + code + "-" + getPlayerId())
     .on(
       "postgres_changes",
@@ -134,11 +135,61 @@ function subscribeToLobby(code) {
         filter: "code=eq." + code
       },
       payload => {
+        if (currentChannel !== channel) return;
+        updatesSeen++;
         currentLobby = payload.new;
         handleLobbyUpdate(code, payload.new);
       }
-    )
-    .subscribe();
+    );
+  currentChannel = channel;
+  channel.subscribe(async status => {
+    if (status !== "SUBSCRIBED" || currentChannel !== channel || !["host-lobby", "phone-lobby"].includes(currentView)) return;
+    const seen = updatesSeen;
+    try {
+      const { data, error } = await db.from("game_lobbies").select("*").eq("code", code).single();
+      if (!error && currentChannel === channel && updatesSeen === seen && ["host-lobby", "phone-lobby"].includes(currentView)) {
+        currentLobby = data;
+        handleLobbyUpdate(code, data);
+      }
+    } catch (error) { console.error(error); }
+  });
+}
+
+// Spotify-Fenster-Fernsteuerung: nur Lobby-Befehle, keine Spotify-Zugangsdaten.
+async function sendMusicWindowRequest(code, command) {
+  if (currentView !== "phone-lobby" || !currentPlayer?.isHost) throw new Error("Nur der Spielleiter kann das Fenster anfordern.");
+  const { data: lobby, error: loadError } = await db.from("game_lobbies")
+    .select("*").eq("code", code).single();
+  if (loadError) throw loadError;
+  if (lobby.status !== "waiting" || !lobby.players?.some(p => p.id === currentPlayer?.id && p.isHost)) {
+    throw new Error("Die Lobby ist nicht mehr verfügbar.");
+  }
+  const { data, error } = await db.from("game_lobbies")
+    .update({ game_state: { ...(lobby.game_state || {}), music_window: command } })
+    .eq("id", lobby.id).eq("status", "waiting").select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Die Lobby wurde bereits gestartet.");
+}
+
+// Rückmeldungen dürfen nur den noch aktuellen Befehl verändern.
+let musicAckQueue = Promise.resolve();
+function acknowledgeMusicWindow(code, requestId, status) {
+  const action = async () => {
+    if (currentView !== "host-lobby" || currentPlayer) return;
+    const { data: lobby, error: loadError } = await db.from("game_lobbies")
+      .select("*").eq("code", code).single();
+    if (loadError) throw loadError;
+    const command = lobby.game_state?.music_window;
+    if (lobby.status !== "waiting" || command?.request_id !== requestId || command.status === status) return;
+    const { error } = await db.from("game_lobbies")
+      .update({ game_state: { ...lobby.game_state, music_window: { ...command, status } } })
+      .eq("id", lobby.id).eq("status", "waiting")
+      .eq("game_state->music_window->>request_id", requestId);
+    if (error) throw error;
+  };
+  const result = musicAckQueue.then(action);
+  musicAckQueue = result.catch(() => {});
+  return result;
 }
 
 function handleLobbyUpdate(code, lobby) {
@@ -162,6 +213,7 @@ function handleLobbyUpdate(code, lobby) {
 
   if (currentView === "host-lobby") {
     renderHostLobby(lobby.players || [], lobby.status);
+    window.HitsterMusicSettings?.syncWindowLobby(lobby, true);
   }
 
   if (currentView === "phone-lobby" && currentPlayer) {
@@ -180,6 +232,7 @@ function handleLobbyUpdate(code, lobby) {
     if (oldIsHost !== updatedPlayer.isHost) {
       showJoinedPage(code);
     }
+    if (updatedPlayer.isHost) window.HitsterMusicSettings?.syncWindowLobby(lobby, false);
   }
 }
 
@@ -310,14 +363,15 @@ async function showHostLobby(code) {
       </section>
     </div>
   `;
-const musicWindowContainer = document.createElement("div");
+  const musicWindowContainer = document.createElement("div");
 
   document.querySelector(".players-section")
     .appendChild(musicWindowContainer);
 
   window.HitsterMusicSettings?.mountWindowLobby(
     musicWindowContainer,
-    code
+    code,
+    { ack: (requestId, status) => acknowledgeMusicWindow(code, requestId, status) }
   );
   const joinUrl = new URL(location.href);
   joinUrl.search = "";
@@ -341,6 +395,7 @@ const musicWindowContainer = document.createElement("div");
     }
 
     renderHostLobby(lobby.players || [], lobby.status);
+    window.HitsterMusicSettings?.syncWindowLobby(lobby, true);
 
     subscribeToLobby(code);
   } catch (error) {
@@ -545,10 +600,11 @@ function showJoinedPage(code) {
     </button>
   `;
 
-   if (isHost) {
+  if (isHost) {
     window.HitsterMusicSettings?.mount(
       document.querySelector("#music-settings"),
-      code
+      code,
+      { send: command => sendMusicWindowRequest(code, command) }
     );
 
     document.querySelector("#start-game")
@@ -600,6 +656,11 @@ async function startGame(code, targetCards = 10) {
       throw new Error("Ungültige Zielanzahl.");
     }
 
+    const playbackMode = window.HitsterMusicSettings?.getPlaybackMode() || "app";
+    if (playbackMode === "window" && (lobby.game_state?.music_window?.action !== "open" || lobby.game_state.music_window.status !== "open" || lobby.game_state.music_window.request_id !== window.HitsterMusicSettings?.getWindowRequestId())) {
+      throw new Error("Bitte zuerst das Spotify-Fenster auf der Spielzentrale öffnen und auf die Rückmeldung am Handy warten.");
+    }
+
     // Songs mischen
     const deck = shuffleArray(window.songs);
 
@@ -632,10 +693,9 @@ async function startGame(code, targetCards = 10) {
         round_number: 1,
 
         // Neue Spieleinstellungen
-         game_state: {
+        game_state: {
           target_cards: targetCards,
-          music_playback:
-            window.HitsterMusicSettings?.getPlaybackMode() || "app",
+          music_playback: playbackMode,
           phase: "normal",
           finishing_players: [],
           tiebreak_players: [],
@@ -686,7 +746,6 @@ async function showTabletGameScreen(code) {
 
 function renderTabletGame() {
   document.body.classList.add("board-active");
-
   const lobby = currentLobby;
   if (!lobby) return;
 
