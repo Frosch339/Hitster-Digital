@@ -1,4 +1,3 @@
-
 // ==========================================
 // HITSTER DIGITAL – SPIELVERBINDUNG
 // ==========================================
@@ -14,6 +13,9 @@ let currentLobby = null;
 let currentPlayer = null;
 let currentView = "home";
 let selectedCard = false;
+let phoneRevealKey = null;
+let phoneRevealReadyAt = 0;
+let phoneRevealTimer = null;
 
 
 // ==========================================
@@ -669,190 +671,124 @@ async function showTabletGameScreen(code) {
 
 function renderTabletGame() {
   document.body.classList.add("board-active");
-
   const lobby = currentLobby;
   if (!lobby) return;
-
   const players = lobby.players || [];
   const timelines = lobby.timelines || {};
   const playerIndex = lobby.current_player_index || 0;
   const activePlayer = players[playerIndex];
   const currentCard = lobby.current_card;
+  const turnKey = JSON.stringify([lobby.id || lobby.code, lobby.round_number || 1,
+    playerIndex, currentCard?.song?.id ?? currentCard?.song?.spotifyId ?? currentCard?.song?.title ?? null]);
+  let threeBoard = document.querySelector("#three-board");
 
-  if (lobby.status === "finished") {
+  // Während einer Animation den neuesten Zustand in currentLobby behalten.
+  // Erst nach dem Teleport wird der nächste Spielzug gezeichnet.
+  if (threeBoard?.dataset.revealInProgress === "1" ||
+      threeBoard?.dataset.startDealDone === "0") return;
+
+  if (lobby.status === "finished" && (!threeBoard || !currentCard?.revealed ||
+      threeBoard.dataset.lastRevealKey === turnKey)) {
     app.innerHTML = `
       <div class="arena-screen">
         <div class="arena-finished">
           <h1>Spiel beendet!</h1>
           <p>Vielen Dank fürs Mitspielen.</p>
         </div>
-      </div>
-    `;
+      </div>`;
     return;
   }
-
-  if (!activePlayer || players.length === 0) return;
-
-   let threeBoard = document.querySelector("#three-board");
+  if (!activePlayer || !players.length) return;
 
   if (!threeBoard) {
-    app.innerHTML = `
-      <div id="three-board" class="three-board"></div>
-    `;
-
+    app.innerHTML = `<div id="three-board" class="three-board"></div>`;
     threeBoard = document.querySelector("#three-board");
   }
+  if (!threeBoard.querySelector(".ntb-root")) window.init3DBoard(threeBoard);
 
-  if (threeBoard && typeof window.init3DBoard === "function") {
-    if (!threeBoard.querySelector(".ntb-root")) {
-      window.init3DBoard(threeBoard);
-      delete threeBoard.dataset.lastBoardSyncKey;
-    }
-  }
-
-  if (threeBoard && typeof window.setBoardCards === "function" && players.length > 0) {
-    const cardsForBoard = [];
-
-    players.forEach((player, pIdx) => {
-      const playerTimeline = timelines[player.id] || [];
-      playerTimeline.forEach((song, cIdx) => {
-        cardsForBoard.push({
-          id: song.id ?? `p${pIdx}-c${cIdx}`,
-          playerIndex: pIdx,
-          sideIndex: pIdx,
-          artist: song.artist || "",
-          title: song.title || "",
-          year: song.year || "",
-          spotifyId: song.spotifyId || "",
-          hidden: false,
-          colorIndex: Math.abs(Number(song.id) || (pIdx + cIdx)) % 5
-        });
+  const cardsForBoard = [];
+  players.forEach((player, pIdx) => {
+    (timelines[player.id] || []).forEach((song, cIdx) => {
+      cardsForBoard.push({ ...song,
+        id: song.id ?? `p${pIdx}-c${cIdx}`,
+        playerIndex: pIdx, sideIndex: pIdx, hidden: false,
+        timelineIndex: cIdx,
+        colorIndex: Math.abs(Number(song.id) || (pIdx + cIdx)) % 5
       });
     });
+  });
 
-    const boardSyncKey = JSON.stringify({
-      playerCount: players.length,
-      playerIndex,
-      cards: cardsForBoard.map(c => `${c.id}|${c.playerIndex}|${c.hidden}|${c.artist}|${c.year}|${c.title}`)
-    });
+  // Startkarten werden nur einmal verteilt; bei späterem Wiedereinstieg
+  // direkt den aktuellen Spielstand anzeigen.
+  if (threeBoard.dataset.startDealDone !== "1") {
+    const freshGame = lobby.status === "started" && (lobby.round_number || 1) === 1 &&
+      playerIndex === 0 && currentCard && !currentCard.revealed &&
+      currentCard.position === null && players.every(p => (timelines[p.id] || []).length === 1);
+    if (freshGame && typeof window.dealStartingCardsFromCenter === "function") {
+      threeBoard.dataset.startDealDone = "0";
+      window.setBoardCards([], -1, players.length);
+      const starterQueue = players.map((player, pIdx) => ({
+        ...timelines[player.id][0], playerIndex: pIdx, sideIndex: pIdx
+      }));
+      window.dealStartingCardsFromCenter(starterQueue, players.length, () => {
+        threeBoard.dataset.startDealDone = "1";
+        renderTabletGame();
+      });
+      return;
+    }
+    threeBoard.dataset.startDealDone = "1";
+  }
 
-    if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey) {
-      threeBoard.dataset.lastBoardSyncKey = boardSyncKey;
-      
-    const startCardsKey = `${lobby.id || lobby.code || "game"}`;
-      
-      if (threeBoard.dataset.lastStartDealKey !== startCardsKey) {
-        threeBoard.dataset.lastStartDealKey = startCardsKey;
-        threeBoard.dataset.startDealDone = "0";
-      }
+  const revealPending = Boolean(currentCard?.revealed && threeBoard.dataset.lastRevealKey !== turnKey);
+  // Die Datenbank enthält die gewonnene Karte bereits. Vor dem Teleport
+  // wird genau diese Karte aus der visuellen Liste herausgefiltert.
+  const displayCards = revealPending && currentCard.correct
+    ? cardsForBoard.filter(c => !(c.playerIndex === playerIndex && c.timelineIndex === currentCard.position))
+    : cardsForBoard;
+  const playersWithScore = players.map((player, pIdx) => {
+    const count = displayCards.filter(c => c.playerIndex === pIdx).length;
+    return { ...player, name: player.name || "Spieler", score: count, cardsCount: count };
+  });
 
-      const startDealActive = threeBoard.dataset.startDealDone === "0";
+  const turnChanged = threeBoard.dataset.lastTurnKey !== turnKey;
+  if (turnChanged) {
+    threeBoard.dataset.lastTurnKey = turnKey;
+    delete threeBoard.dataset.lastThreeCardStateKey;
+    window.clearBoardGuess();
+  }
+  window.setBoardTurnState({
+    playerCount: players.length,
+    activePlayerIndex: playerIndex,
+    players: playersWithScore,
+    roundNumber: lobby.round_number || 1,
+    gameCode: lobby.code || "",
+    targetCards: lobby.game_state?.target_cards || 10
+  });
+  const boardSyncKey = JSON.stringify([playerIndex, displayCards]);
+  if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey || turnChanged) {
+    threeBoard.dataset.lastBoardSyncKey = boardSyncKey;
+    window.setBoardCards(displayCards, playerIndex, players.length);
+  }
 
-      if (!startDealActive) {
-        window.setBoardCards(cardsForBoard, -1, players.length);
-      } else {
-        window.setBoardCards([], -1, players.length);
-
-        if (typeof window.dealStartingCardsFromCenter === "function") {
-          const starterQueue = players
-            .map((player, pIdx) => {
-              const firstSong = (timelines[player.id] || [])[0];
-              return firstSong ? { ...firstSong, playerIndex: pIdx } : null;
-            })
-            .filter(Boolean);
-
-         if (starterQueue.length > 0) {
-            window.dealStartingCardsFromCenter(starterQueue, players.length, () => {
-  threeBoard.dataset.startDealDone = "1";
-
-  // Startkarten auf dem Spielbrett anzeigen
-  window.setBoardCards(cardsForBoard, -1, players.length);
-
-  // Erste Songkarte nach der Verteilanimation einblenden
-  if (
-    currentCard &&
-    currentCard.song &&
-    !currentCard.revealed &&
-    currentCard.position === null &&
-    typeof window.showGuessCardOnTable === "function"
-  ) {
+  if (!currentCard?.song) return;
+  if (revealPending) {
+    threeBoard.dataset.revealInProgress = "1";
+    window.placeGuessCardInSlot(currentCard.position, currentCard.song);
+    window.resolvePlacedCard(Boolean(currentCard.correct), currentCard.song, () => {
+      threeBoard.dataset.lastRevealKey = turnKey;
+      delete threeBoard.dataset.revealInProgress;
+      renderTabletGame();
+    }, cardsForBoard);
+    return;
+  }
+  if (currentCard.revealed) return;
+  const stateKey = JSON.stringify([turnKey, currentCard.position]);
+  if (threeBoard.dataset.lastThreeCardStateKey === stateKey) return;
+  threeBoard.dataset.lastThreeCardStateKey = stateKey;
+  if (Number.isInteger(currentCard.position)) {
+    window.placeGuessCardInSlot(currentCard.position, currentCard.song);
+  } else {
     window.showGuessCardOnTable(currentCard.song);
-  }
-});
-          } else {
-            threeBoard.dataset.startDealDone = "1";
-            window.setBoardCards(cardsForBoard, -1, players.length);
-          }
-        }
-      }
-    }
-  }
-
- if (typeof window.setBoardTurnState === "function") {
-    const playersWithScore = players.map(player => {
-      const cardCount = (timelines[player.id] || []).length;
-      return {
-        ...player,
-        name: player.name || "Spieler",
-        score: cardCount,
-        cardsCount: cardCount
-      };
-    });
-
-    window.setBoardTurnState({
-      playerCount: playersWithScore.length,
-      activePlayerIndex: playerIndex,
-      players: playersWithScore,
-      roundNumber: lobby.round_number || 1,
-      gameCode: lobby.code || "",
-      targetCards: lobby.game_state?.target_cards || 10
-    });
-  }
-
- if (threeBoard) {
-    const hasActiveSong = Boolean(currentCard && currentCard.song);
-    const startDealReady = threeBoard.dataset.startDealDone !== "0";
-
-    let threeCardPhase = "idle";
-    if (hasActiveSong && startDealReady) {
-      if (currentCard.revealed) {
-        threeCardPhase = "revealing";
-      } else if (Number.isInteger(currentCard.position)) {
-        threeCardPhase = "placing";
-      } else {
-        threeCardPhase = "guessing";
-      }
-    }
-
-    const cardStateKey = JSON.stringify({
-      round: lobby.round_number || 1,
-      playerIndex,
-      startDealReady,
-      phase: threeCardPhase,
-      position: currentCard?.position ?? null,
-      revealed: Boolean(currentCard?.revealed),
-      correct: currentCard?.correct ?? null,
-      songId: currentCard?.song?.id ?? currentCard?.song?.title ?? null
-    });
-
-    if (startDealReady && threeCardPhase === "guessing") {
-      threeBoard.dataset.lastThreeCardStateKey = cardStateKey;
-      if (typeof window.showGuessCardOnTable === "function") {
-        window.showGuessCardOnTable(currentCard.song);
-      }
-    } else if (startDealReady && threeBoard.dataset.lastThreeCardStateKey !== cardStateKey) {
-      threeBoard.dataset.lastThreeCardStateKey = cardStateKey;
-
-      if (threeCardPhase === "placing") {
-        if (typeof window.placeGuessCardInSlot === "function") {
-          window.placeGuessCardInSlot(currentCard.position, currentCard.song);
-        }
-      } else if (threeCardPhase === "revealing") {
-        if (typeof window.resolvePlacedCard === "function") {
-          window.resolvePlacedCard(Boolean(currentCard.correct), currentCard.song);
-        }
-      }
-    }
   }
 }
 
@@ -909,6 +845,19 @@ function renderPhoneGame() {
   if (!activePlayer) return;
 
   let turnContent = "";
+  clearTimeout(phoneRevealTimer);
+  if (currentCard?.revealed) {
+    const revealKey = JSON.stringify([lobby.id || lobby.code, lobby.round_number, playerIndex,
+      currentCard.song?.id ?? currentCard.song?.spotifyId ?? currentCard.song?.title]);
+    if (phoneRevealKey !== revealKey) {
+      phoneRevealKey = revealKey;
+      phoneRevealReadyAt = Date.now() + 4500;
+    }
+  } else {
+    phoneRevealKey = null;
+    phoneRevealReadyAt = 0;
+  }
+  const revealWaiting = Date.now() < phoneRevealReadyAt;
 
   if (currentCard && currentCard.revealed) {
     turnContent = `
@@ -924,7 +873,7 @@ function renderPhoneGame() {
 
       ${
         currentPlayer.isHost
-          ? '<button id="next-turn">Nächster Spieler</button>'
+          ? `<button id="next-turn" ${revealWaiting ? "disabled" : ""}>${revealWaiting ? "Auflösung läuft ..." : "Nächster Spieler"}</button>`
           : '<p class="waiting-note">Warte, bis der Spielleiter den nächsten Zug startet.</p>'
       }
     `;
@@ -1008,6 +957,16 @@ function renderPhoneGame() {
   `;
 
   attachPhoneGameEvents(lobby);
+  if (currentCard?.revealed && revealWaiting && currentPlayer.isHost) {
+    phoneRevealTimer = setTimeout(() => {
+      if (currentView !== "phone-game" || !currentLobby?.current_card?.revealed) return;
+      const button = document.querySelector("#next-turn");
+      if (button && Date.now() >= phoneRevealReadyAt) {
+        button.disabled = false;
+        button.textContent = "Nächster Spieler";
+      }
+    }, Math.max(0, phoneRevealReadyAt - Date.now()) + 20);
+  }
 }
 
 
@@ -1235,7 +1194,7 @@ async function resolveCard() {
         .from("game_lobbies")
         .update({
           timelines,
-          current_card: null,
+          current_card: updatedCard,
           status: "finished",
           game_state: gameState
         })
@@ -1275,6 +1234,7 @@ async function resolveCard() {
 
 async function nextTurn() {
   if (!currentPlayer || !currentPlayer.isHost || !currentLobby) return;
+  if (Date.now() < phoneRevealReadyAt) return;
 
   const button = document.querySelector("#next-turn");
 
@@ -1616,4 +1576,3 @@ function initializeApp() {
 }
 
 initializeApp();
-
