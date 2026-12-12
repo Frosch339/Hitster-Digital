@@ -539,7 +539,8 @@ function showJoinedPage(code) {
 
    if (isHost) {
     window.HitsterMusicSettings?.mount(
-      document.querySelector("#music-settings")
+      document.querySelector("#music-settings"),
+      code
     );
 
     document.querySelector("#start-game")
@@ -843,10 +844,16 @@ function renderPhoneGame() {
       <div class="phone-game">
         <div class="logo">♫</div>
         <p class="untertitel">HITSTER DIGITAL</p>
-        <h1>Spiel beendet!</h1>
+       <h1>Spiel beendet!</h1>
         <p class="beschreibung">Vielen Dank fürs Mitspielen!</p>
       </div>
     `;
+
+    window.HitsterMusicSettings?.syncGame(
+      lobby,
+      currentPlayer
+    );
+
     return;
   }
 
@@ -948,6 +955,11 @@ function renderPhoneGame() {
   `;
 
   attachPhoneGameEvents(lobby);
+
+  window.HitsterMusicSettings?.syncGame(
+    lobby,
+    currentPlayer
+  );
 }
 
 
