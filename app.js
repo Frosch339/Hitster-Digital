@@ -302,7 +302,7 @@ async function showHostLobby(code) {
 
         <div id="player-list" class="player-list">
           <p class="hinweis">Warte auf Spieler ...</p>
-        </div>
+          </div>
 
         <p id="host-status" class="hinweis">
           Sobald Spieler beitreten, erscheinen sie hier.
@@ -310,7 +310,15 @@ async function showHostLobby(code) {
       </section>
     </div>
   `;
+const musicWindowContainer = document.createElement("div");
 
+  document.querySelector(".players-section")
+    .appendChild(musicWindowContainer);
+
+  window.HitsterMusicSettings?.mountWindowLobby(
+    musicWindowContainer,
+    code
+  );
   const joinUrl = new URL(location.href);
   joinUrl.search = "";
   joinUrl.searchParams.set("join", code);
@@ -624,8 +632,10 @@ async function startGame(code, targetCards = 10) {
         round_number: 1,
 
         // Neue Spieleinstellungen
-        game_state: {
+         game_state: {
           target_cards: targetCards,
+          music_playback:
+            window.HitsterMusicSettings?.getPlaybackMode() || "app",
           phase: "normal",
           finishing_players: [],
           tiebreak_players: [],
@@ -676,8 +686,12 @@ async function showTabletGameScreen(code) {
 
 function renderTabletGame() {
   document.body.classList.add("board-active");
+
   const lobby = currentLobby;
   if (!lobby) return;
+
+  window.HitsterMusicSettings?.syncWindowGame(lobby);
+
   const players = lobby.players || [];
   const timelines = lobby.timelines || {};
   const playerIndex = lobby.current_player_index || 0;
