@@ -278,6 +278,7 @@ function handleLobbyUpdate(code, lobby) {
     if (oldIsHost !== updatedPlayer.isHost) {
       showJoinedPage(code);
     }
+    renderPhoneLobbyPlayers(lobby.players || []);
     if (updatedPlayer.isHost) window.HitsterMusicSettings?.syncWindowLobby(lobby, false);
   }
 }
@@ -678,6 +679,58 @@ function renderHostLobby(players, status) {
 // SMARTPHONE – BEITRITT
 // ==========================================
 
+
+// SMARTPHONE – NEON-DESIGN (nur Handy-Ansichten)
+const HP_COLORS = ["#73e8ce", "#b6a1ff", "#79b6ff", "#f4a1d9", "#f3ce78"];
+function ensurePhoneDesign(){
+  if(document.getElementById("hitster-phone-style")) return;
+  const style=document.createElement("style"); style.id="hitster-phone-style";
+  style.textContent=`
+body:has(#app > .hp){margin:0;padding:0;overflow:hidden;background:#0a0c17;}
+#app:has(>.hp){position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:#0a0c17;overflow:hidden;text-align:left;}
+.hp{--mint:#a9f478;--dim:#aeb8d1;position:relative;isolation:isolate;width:min(100%,480px);height:100%;margin:auto;display:flex;flex-direction:column;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#292b67,#131932 46%,#101423 85%);color:#f5f5ff;font-family:Arial,Helvetica,sans-serif;}
+.hp *{box-sizing:border-box;min-width:0}.hp button{font:inherit;cursor:pointer;max-width:none}.hp button:disabled{opacity:.42;cursor:default}.hp button:focus-visible,.hp select:focus-visible,.hp input:focus-visible{outline:2px solid #afff90;outline-offset:2px}.hp [hidden]{display:none!important}
+.hp-ambient{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}.hp-ambient i{position:absolute;width:330px;height:340px;clip-path:polygon(0 0,100% 32%,35% 100%);background:linear-gradient(145deg,#7475fa50,#4e33bd08);animation:hpDrift 13s ease-in-out infinite alternate;top:-95px;left:-125px}.hp-ambient i:nth-child(2){left:auto;right:-170px;top:230px;background:linear-gradient(145deg,#21d5b331,#5560ff10);animation-delay:-5s}.hp-ambient i:nth-child(3){top:490px;left:-160px;background:linear-gradient(145deg,#d14af032,#704aff08);animation-delay:-8s}@keyframes hpDrift{to{transform:translate(40px,38px) rotate(13deg)}}
+.hp-header{flex:none;padding:max(17px,env(safe-area-inset-top)) 17px 13px;display:flex;align-items:center;justify-content:space-between;gap:8px}.hp-brand{font-weight:900;letter-spacing:.13em;font-size:13px}.hp-brand b{color:#bbf77f}.hp-kicker{font-size:10px;color:var(--mint);letter-spacing:.16em;text-transform:uppercase;font-weight:800}.hp-tag{border:1px solid #59658f;background:#181f37b0;border-radius:99px;padding:7px 10px;font-size:11px;color:#d9e3ff;white-space:nowrap}.hp-tag.gold{border-color:#f5c46b;color:#f9d88d}.hp-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 16px 16px}.hp-hero{padding:12px 1px 15px}.hp-hero h1{font-size:30px;letter-spacing:-.04em;margin:8px 0 5px;overflow-wrap:anywhere}.hp-hero p,.hp-muted{color:var(--dim);font-size:13px;line-height:1.45;margin:0}.hp-panel{background:linear-gradient(135deg,#242d4bdf,#181e32ed);border:1px solid #47587c;border-radius:17px;padding:14px;margin-bottom:12px}.hp-panel h2,.hp-heading h2{font-size:16px;margin:0}.hp-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.hp-heading small{font-size:11px;color:#bac6df}.hp-avatars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 6px}.hp-person{text-align:center;font-size:11px;line-height:1.35;color:#e1e7fa;overflow-wrap:anywhere;animation:hpJoin .35s both}.hp-avatar{width:37px;height:37px;margin:0 auto 5px;border-radius:12px;display:grid;place-items:center;font-size:16px;font-weight:900;background:linear-gradient(135deg,var(--c),#222b45);border:1px solid var(--c);box-shadow:0 0 15px color-mix(in srgb,var(--c) 22%,transparent)}.hp-person small{display:block;color:#aeb8d1;font-size:10px}@keyframes hpJoin{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}.hp-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hp-field label{font-size:11px;display:block;margin-bottom:6px;color:#c1cce3}.hp-field select,.hp-field input{width:100%;max-width:none;border:1px solid #556187;background:#10172b;border-radius:10px;padding:12px 9px;color:#fff;font-size:16px;margin:0}.hp-field select{font-size:13px}.hp .hp-action{width:100%;border:0;border-radius:12px;padding:14px 10px;background:linear-gradient(100deg,#a4ef80,#6fe2b2);color:#14261e;font-weight:900;font-size:15px;box-shadow:0 4px 24px #70e7ae20}.hp .hp-secondary{width:100%;border:1px solid #64749a;border-radius:10px;background:#1b263b;padding:10px;color:#dbe5fc;font-size:12px;margin-top:8px}.hp-note{font-size:11px;color:#aeb8d1;margin:10px 0 0;line-height:1.4}.hp-foot{flex:none;z-index:5;padding:12px 16px max(13px,env(safe-area-inset-bottom));background:#11172af5;border-top:1px solid #3c5374;box-shadow:0 -8px 24px #10132370}.hp-foot p{font-size:11px;text-align:center;color:#b4c3df;margin:0 0 8px;overflow-wrap:anywhere}.hp-status{border:1px solid #6be4a578;background:linear-gradient(115deg,#183a3b,#25354b);border-radius:15px;padding:12px;display:flex;align-items:center;gap:10px;margin:2px 0 11px}.hp-status.wait{border-color:#727ca0;background:#252b46}.hp-status.bad{border-color:#ee839b;background:#45283a;animation:hpReveal .55s both}.hp-status.good{animation:hpReveal .55s both;box-shadow:0 0 24px #83f3a43a}@keyframes hpReveal{from{transform:scale(.97);opacity:.7}to{transform:scale(1);opacity:1}}.hp-status h2{font-size:17px;margin:0 0 4px;overflow-wrap:anywhere}.hp-status p{font-size:11px;color:#c3d2e5;margin:0;line-height:1.35;overflow-wrap:anywhere}.hp-disc{width:43px;height:43px;flex:none;border-radius:50%;border:1px solid #93d6c6;background:repeating-radial-gradient(circle,#111d2b 0 3px,#37465f 4px 5px,#141f31 6px 8px);display:grid;place-items:center;color:#a9f478;font-size:20px;box-shadow:0 0 17px #68e4c03d;animation:hpSpin 11s linear infinite}@keyframes hpSpin{to{transform:rotate(360deg)}}.hp-score{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:#bbc8e2;margin:13px 0 5px}.hp-score strong{font-size:16px;color:#f3f6ff}.hp-bar{height:5px;background:#38415c;border-radius:10px;overflow:hidden;margin-bottom:9px;flex:none}.hp-bar i{display:block;height:100%;background:linear-gradient(90deg,#61dcbf,#b8f36b);border-radius:10px}.hp-timeline{display:flex;flex-direction:column;gap:0;position:relative;padding-left:9px}.hp-timeline:before{content:'';position:absolute;left:2px;top:14px;bottom:14px;width:2px;background:linear-gradient(#7e86f3,#58deb8);opacity:.7}.hp-song{position:relative;display:grid;grid-template-columns:58px 49px minmax(0,1fr);align-items:center;gap:10px;min-height:76px;background:linear-gradient(115deg,color-mix(in srgb,var(--c) 14%,#141b30),#1a2035);border:1px solid color-mix(in srgb,var(--c) 60%,#35405b);border-radius:12px;padding:8px 10px}.hp-song:before{content:'';position:absolute;left:-11px;width:6px;height:6px;background:var(--c);border-radius:50%;box-shadow:0 0 9px var(--c)}.hp-year{font-size:23px;font-weight:900;color:var(--c);letter-spacing:-.05em;text-shadow:0 0 12px color-mix(in srgb,var(--c) 25%,transparent)}.hp-cover{position:relative;overflow:hidden;aspect-ratio:1;border-radius:7px;display:grid;place-items:center;background:linear-gradient(140deg,var(--c),#3b356e);box-shadow:inset 0 0 15px #ffffff30}.hp-cover i{width:72%;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:repeating-radial-gradient(circle,#172137 0 2px,#35405e 3px 4px,#171e31 5px 7px);box-shadow:0 2px 7px #0005}.hp-cover i:after{content:'';width:27%;aspect-ratio:1;background:var(--c);border:2px solid #252b49;border-radius:50%}.hp-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.hp-artist{font-size:13px;line-height:1.25;font-weight:800;overflow-wrap:anywhere}.hp-title{font-size:12px;line-height:1.3;color:#bfcbe3;margin-top:4px;overflow-wrap:anywhere}.hp .hp-slot{min-height:44px;width:100%;background:transparent;border:0;display:flex;align-items:center;gap:7px;justify-content:center;color:#9daed0;font-size:11px;padding:3px}.hp-slot:before,.hp-slot:after{content:'';height:1px;background:#526185;flex:1;opacity:.65}.hp-slot b{display:grid;place-items:center;width:25px;height:25px;border:1px dashed #8293c1;border-radius:8px;font-size:17px}.hp .hp-slot.placed{color:#b8f36b;min-height:50px;background:#203d3866;border-radius:10px}.hp-slot.placed b{border:1px solid #b8f36b;background:#25453c}.hp-slot.placed:before,.hp-slot.placed:after{background:#b8f36b}.hp-waitlist .hp-song{margin-bottom:8px}.hp-center{padding:35px 7px 25px;text-align:center}.hp-center .hp-disc{width:86px;height:86px;margin:0 auto 20px;font-size:34px}.hp-center h1{font-size:30px;margin:10px 0}.hp-pulse{width:7px;height:7px;display:inline-block;background:#a9f478;border-radius:50%;box-shadow:0 0 12px #a9f478;animation:hpPulse 2s infinite}@keyframes hpPulse{50%{opacity:.45}}
+#app .hp #music-settings .hm-panel{background:linear-gradient(135deg,#242d4bdf,#181e32ed);border-color:#47587c;border-radius:17px;padding:14px;margin:0 0 12px}#app .hp .hm-panel h2{font-size:16px}#app .hp .hm-panel .hm-choice{background:#141c32;border-color:#46557b;padding:10px;margin:5px 0}#app .hp .hm-panel .hm-choice:has(input:checked){border-color:#b8f36b;background:#223a37}#app .hp .hm-panel .hm-choice small{font-size:11px;overflow-wrap:anywhere}#app .hp .hm-panel .hm-link{max-width:none}#app .hp .hp-devices{display:grid;grid-template-columns:1fr 1fr;gap:8px}#app .hp .hp-devices .hm-choice{flex-direction:column;gap:5px}#app .hp .hp-devices .hm-choice strong{font-size:13px}#app .hp .hp-tests{font-size:12px;color:#aeb8d1;margin:10px 0}#app .hp .hp-tests summary{cursor:pointer;padding:7px 0}
+.hp-playing .hp-content{display:flex;flex-direction:column;overflow:hidden;padding-bottom:8px}.hp-playing .hp-status,.hp-playing .hp-score{flex:none}.hp-playing .hp-timeline{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:0 4px 6px 9px;scrollbar-width:thin}.hp-playing .hp-timeline:before{display:none}.hp-playing .hp-song,.hp-playing .hp-slot{flex-shrink:0}.hp-playing .hp-song:before{left:-8px}
+@media (max-width:360px){.hp-content{padding-inline:11px}.hp-header{padding-inline:11px}.hp-song{grid-template-columns:52px 44px 1fr;gap:7px}.hp-year{font-size:21px}.hp-artist{font-size:12px}.hp-title{font-size:11px}}
+@media (orientation:landscape) and (min-width:480px){.hp-playing{width:min(100%,1100px)}.hp-playing .hp-header{padding:8px max(14px,env(safe-area-inset-right)) 5px max(14px,env(safe-area-inset-left))}.hp-playing .hp-brand{font-size:11px}.hp-playing .hp-tag{font-size:10px;padding:4px 8px}.hp-playing .hp-content{padding:0 max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left))}.hp-playing .hp-status{padding:5px 9px;margin:0 0 4px;border-radius:10px;gap:8px}.hp-playing .hp-status .hp-disc{width:30px;height:30px;font-size:15px}.hp-playing .hp-status .hp-kicker{font-size:8px}.hp-playing .hp-status h2{font-size:14px;margin:0 0 2px}.hp-playing .hp-status p{font-size:10px}.hp-playing .hp-score{margin:2px 0 3px;font-size:10px}.hp-playing .hp-score strong{font-size:12px}.hp-playing .hp-bar{height:3px;margin:0 0 3px}.hp-playing .hp-timeline{flex-direction:row;align-items:stretch;overflow-x:auto;overflow-y:hidden;padding:5px 3px 7px;gap:4px;scrollbar-color:#647f9a #182139;overscroll-behavior-x:contain;touch-action:pan-x}.hp-playing .hp-song:before{display:none}.hp-playing .hp-song{flex:0 0 116px;min-height:0;display:grid;grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr) auto;gap:3px;padding:5px;text-align:center;border-radius:9px;margin:0;align-items:center}.hp-playing .hp-year{grid-column:1;grid-row:1;font-size:22px;line-height:1}.hp-playing .hp-cover{grid-column:1;grid-row:3;max-height:100%;height:auto;width:auto;max-width:76px;justify-self:center;align-self:center;min-height:0;aspect-ratio:1;min-width:0;width:100%}.hp-playing .hp-details{display:contents}.hp-playing .hp-artist{grid-column:1;grid-row:2;font-size:10px;line-height:1.08}.hp-playing .hp-title{grid-column:1;grid-row:4;font-size:10px;line-height:1.1;margin:0;align-self:end}.hp-playing .hp-slot{flex:0 0 36px;min-height:0;width:36px;flex-direction:column;font-size:0;gap:4px;border-radius:8px;padding:2px}.hp-playing .hp-slot:before,.hp-playing .hp-slot:after{width:1px;height:auto;flex:1;max-height:18px}.hp-playing .hp-slot span{display:none}.hp-playing .hp-slot b{width:30px;height:34px;font-size:19px;flex:none}.hp-playing .hp-slot.placed{min-height:0}.hp-playing .hp-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}.hp-playing .hp-foot p{margin:0;text-align:left;font-size:11px;flex:1}.hp-playing .hp-foot .hp-action{width:auto;min-width:145px;padding:9px 16px;margin:0;font-size:13px}}
+@media (orientation:landscape) and (max-height:370px){.hp-playing .hp-header{padding-block:4px}.hp-playing .hp-status{padding-block:3px}.hp-playing .hp-year{font-size:19px}.hp-playing .hp-cover{max-width:56px}.hp-playing .hp-foot{padding-block:4px}.hp-playing .hp-foot .hp-action{padding-block:7px}}
+#app:has(>#hr-phone){overflow:auto;}
+@media(prefers-reduced-motion:reduce){.hp *{animation:none!important;scroll-behavior:auto!important}}
+`;
+  document.head.appendChild(style);
+}
+function phoneHeader(tag, gold=false){
+  return `<div class="hp-ambient" aria-hidden="true"><i></i><i></i><i></i></div><header class="hp-header"><div class="hp-brand">♫ HITSTER <b>DIGITAL</b></div><span class="hp-tag ${gold?'gold':''}">${tag}</span></header>`;
+}
+function renderPhoneLobbyPlayers(players){
+  const list=app.querySelector("#hp-players"); if(!list) return;
+  const key=JSON.stringify(players.map(p=>[p.id,p.name,p.isHost])); if(list.dataset.key===key) return;
+  list.dataset.key=key;
+  list.innerHTML=players.map((p,i)=>`<div class="hp-person"><div class="hp-avatar" style="--c:${HP_COLORS[i%5]}">${escapeHtml(Array.from(p.name||'?')[0])}</div>${escapeHtml(p.name)}<small>${p.isHost?'Spielleiter':p.id===currentPlayer?.id?'Du':'Dabei'}</small></div>`).join("");
+  const count=app.querySelector("#hp-count"); if(count) count.textContent=players.length+" / 8";
+}
+function arrangePhoneMusic(){
+  const panel=app.querySelector("#music-settings .hm-panel"); if(!panel)return;
+  const heading=panel.querySelector('h2');if(heading)heading.textContent='♫ Soundcheck';
+  const choices=[...panel.querySelectorAll(".hm-choice")];
+  const main=choices.filter(x=>['window','helper'].includes(x.querySelector('input')?.value));
+  if(main.length===2){const row=document.createElement('div');row.className='hp-devices';main[0].before(row);main.forEach(x=>{const desc=x.querySelector('small');if(desc){desc.title=desc.textContent;desc.textContent=x.querySelector('input').value==='window'?'Spotify im separaten Fenster':'Musik-Hilfsseite im zweiten Chrome-Fenster';}row.append(x);});}
+  const tests=choices.filter(x=>!main.includes(x));
+  const label=[...panel.querySelectorAll('.hm-label')].find(x=>x.textContent.includes('Weitere Wiedergabearten'));
+  if(label&&tests.length){const details=document.createElement('details');details.className='hp-tests';const summary=document.createElement('summary');summary.textContent=label.textContent;details.append(summary);const confirmationStatus=panel.querySelector('[data-hm=selection-status]');if(confirmationStatus)confirmationStatus.after(details);else label.before(details);label.remove();tests.forEach(x=>details.append(x));}
+}
+function keepPhoneSelectionVisible(center=false){
+  const strip=app.querySelector('.hp-timeline'), slot=strip?.querySelector('.hp-slot.placed'); if(!slot)return;
+  const r=slot.getBoundingClientRect(), box=strip.getBoundingClientRect();
+  if(center||r.left<box.left+6||r.right>box.right-6||r.top<box.top+6||r.bottom>box.bottom-6) slot.scrollIntoView({block:hpOrientation.matches?'nearest':'center',inline:hpOrientation.matches?'center':'nearest',behavior:'instant'});
+}
+const hpOrientation=matchMedia('(orientation:landscape) and (min-width:480px)');
+const hpRotate=()=>requestAnimationFrame(()=>{if(currentView==='phone-game')keepPhoneSelectionVisible(true);});
+if(hpOrientation.addEventListener)hpOrientation.addEventListener('change',hpRotate);else hpOrientation.addListener(hpRotate);
+
 function showJoinPage(code) {
   stopRealtime();
   currentView = "join-page";
@@ -685,28 +738,8 @@ function showJoinPage(code) {
   app.classList.remove("lobby-screen");
   app.classList.remove("game-screen");
 
-  app.innerHTML = `
-    <div class="logo">♫</div>
-    <p class="untertitel">DU BIST DABEI</p>
-    <h1>Spiel beitreten</h1>
-
-    <p class="beschreibung">
-      Gib deinen Namen ein, damit dich die anderen Spieler erkennen.
-    </p>
-
-    <label for="player-name">Dein Spielername</label>
-
-    <input
-      id="player-name"
-      type="text"
-      placeholder="Dein Name"
-      maxlength="20"
-      autocomplete="nickname"
-    >
-
-    <button id="join-game">Spiel beitreten</button>
-    <p id="lobby-message" class="hinweis"></p>
-  `;
+  ensurePhoneDesign();
+  app.innerHTML = `<div class="hp hp-join">${phoneHeader('LOBBY · '+escapeHtml(code))}<div class="hp-content"><div class="hp-center"><div class="hp-disc">♫</div><div class="hp-kicker">Die Musik verbindet</div><h1>Du bist dabei!</h1><p class="hp-muted">Gib deinen Namen ein und steig ins Spiel ein.</p></div><div class="hp-panel hp-field"><label for="player-name">Dein Spielername</label><input id="player-name" type="text" placeholder="Dein Name" maxlength="20" autocomplete="nickname"><p id="lobby-message" class="hp-note" role="status"></p></div></div><footer class="hp-foot"><button id="join-game" class="hp-action">Spiel beitreten →</button></footer></div>`;
 
   document.querySelector("#join-game")
     .addEventListener("click", () => joinGame(code));
@@ -802,52 +835,13 @@ function showJoinedPage(code) {
 
   const isHost = currentPlayer && currentPlayer.isHost;
 
-  app.innerHTML = `
-    <div class="logo">♫</div>
-    <p class="untertitel">DU BIST DABEI</p>
-    <h1>Hallo, ${escapeHtml(currentPlayer.name)}!</h1>
-
-    ${
-      isHost
-        ? `
-          <div class="waiting-box">
-            <h2>Du bist Spieler 1</h2>
-            <p>Du bist der Spielleiter und kannst die Runde starten.</p>
-          </div>
-
-          <label for="game-mode">Spielmodus</label>
-          <select id="game-mode" aria-describedby="game-mode-hint">
-            ${Object.entries(GAME_MODES).map(([id, mode]) =>
-              `<option value="${escapeHtml(id)}">${escapeHtml(mode.label)}</option>`
-            ).join("")}
-          </select>
-          <p id="game-mode-hint" class="hinweis">Weitere Themen und Spielmodi können später ergänzt werden.</p>
-
-          <label for="target-cards">Karten zum Sieg</label>
-
-          <select id="target-cards">
-            <option value="5">5 Karten</option>
-            <option value="10">10 Karten</option>
-            <option value="15">15 Karten</option>
-            <option value="20">20 Karten</option>
-          </select>
-
-          <div id="music-settings"></div>
-
-          <button id="start-game">Spiel starten</button>
-        `
-        : `
-          <div class="waiting-box">
-            <h2>Warte auf den Spielstart</h2>
-            <p>Der Spielleiter startet das Spiel, sobald alle bereit sind.</p>
-          </div>
-        `
-    }
-
-    <button id="leave-game" class="secondary">
-      Lobby verlassen
-    </button>
-  `;
+  ensurePhoneDesign();
+  app.innerHTML = `<div class="hp hp-lobby">${phoneHeader('<span class="hp-pulse"></span> &nbsp; LOBBY '+escapeHtml(code))}
+    <div class="hp-content"><div class="hp-hero"><div class="hp-kicker">${isHost?'Du bist Spielleiter':'Du bist verbunden'}</div><h1>Hallo, ${escapeHtml(currentPlayer.name)}!</h1><p>${isHost?'Mach die Runde startklar.':'Warte, bis der Spielleiter startet.'}</p></div>
+    <div class="hp-panel"><div class="hp-heading"><h2>Mitspieler</h2><small id="hp-count"></small></div><div class="hp-avatars" id="hp-players" aria-live="polite"></div></div>
+    ${isHost?`<div class="hp-panel"><div class="hp-heading"><h2>Spieleinstellungen</h2></div><div class="hp-fields"><div class="hp-field"><label for="game-mode">Spielmodus</label><select id="game-mode" aria-describedby="game-mode-hint">${Object.entries(GAME_MODES).map(([id,mode])=>`<option value="${escapeHtml(id)}">${escapeHtml(id===DEFAULT_GAME_MODE?'Klassisch':mode.label)}</option>`).join('')}</select></div><div class="hp-field"><label for="target-cards">Karten zum Sieg</label><select id="target-cards">${[5,10,15,20].map(n=>`<option value="${n}">${n} Karten</option>`).join('')}</select></div></div><p id="game-mode-hint" class="hp-note">Weitere Themen können später ergänzt werden.</p></div><div id="music-settings"></div>`:`<div class="hp-panel"><h2><span class="hp-pulse"></span> &nbsp; Gleich geht’s los</h2><p class="hp-note">Dein Spielleiter bereitet die Runde vor.</p></div>`}
+    <button id="leave-game" class="hp-secondary">Lobby verlassen</button></div><footer class="hp-foot">${isHost?'<button id="start-game" class="hp-action">Spiel starten →</button>':'<p><span class="hp-pulse"></span> &nbsp; Warte auf den Spielleiter</p>'}</footer></div>`;
+  renderPhoneLobbyPlayers(currentLobby?.players || [currentPlayer]);
 
   if (isHost) {
     document.querySelector("#game-mode").value = getLobbyGameMode(currentLobby);
@@ -859,6 +853,7 @@ function showJoinedPage(code) {
       { send: command => sendMusicWindowRequest(code, command) }
     );
 
+    arrangePhoneMusic();
     document.querySelector("#start-game")
       .addEventListener("click", () => {
         const target = Number(
@@ -1356,136 +1351,42 @@ function renderPhoneGame() {
 
   if (!activePlayer) return;
 
-  let turnContent = "";
-
-  if (currentCard && currentCard.revealed) {
-    turnContent = `
-      <div class="reveal-panel ${currentCard.correct ? "correct" : "incorrect"}">
-        <p class="untertitel">AUFGELÖST</p>
-        <h2>${escapeHtml(currentCard.song.title)}</h2>
-        <p>${escapeHtml(currentCard.song.artist)}</p>
-        <div class="reveal-year">${currentCard.song.year}</div>
-        <strong>
-          ${currentCard.correct ? "Richtig eingeordnet!" : "Leider falsch eingeordnet"}
-        </strong>
-      </div>
-
-      <p class="waiting-note">Der nächste Spielzug startet automatisch.</p>
-    `;
-  } else if (isMyTurn) {
-    turnContent = `
-      <div class="phone-turn-panel">
-        <p class="untertitel">DEIN SPIELZUG</p>
-        <h2>Neue Karte</h2>
-        <p>Ordne die verdeckte Karte an der passenden Stelle ein.</p>
-
-       <div class="new-game-card">
-  <div class="record-icon">♫</div>
-  <strong>Neue Karte</strong>
-  <span>Wähle eine Lücke in deiner Zeitleiste</span>
-</div>
-
-        <p class="placement-help">
-          ${
-            currentCard && currentCard.position !== null
-              ? "Position ausgewählt. Du kannst jetzt auflösen."
-              : "Tippe auf die gewünschte Lücke in deiner Zeitleiste."
-          }
-        </p>
-
-        <button id="resolve-card"
-          ${!currentCard || currentCard.position === null ? "disabled" : ""}>
-          Auflösen
-        </button>
-      </div>
-    `;
-  } else {
-    turnContent = `
-      <div class="waiting-box">
-        <h2>${escapeHtml(activePlayer.name)} ist am Zug</h2>
-        <p>Du bist als Nächstes dran. Deine Zeitleiste bleibt hier sichtbar.</p>
-      </div>
-    `;
-  }
-
-  app.innerHTML = `
-    <div class="phone-game">
-      <header class="phone-game-header">
-        <div>
-          <p class="untertitel">HITSTER DIGITAL</p>
-          <h1>Deine Zeitleiste</h1>
-        </div>
-        <div class="round-label">RUNDE ${lobby.round_number || 1}</div>
-      </header>
-
-      <div class="phone-turn-status ${isMyTurn ? "my-turn" : ""}">
-        ${
-          isMyTurn
-            ? "Du bist jetzt an der Reihe!"
-            : "Am Zug: " + escapeHtml(activePlayer.name)
-        }
-      </div>
-
-      ${turnContent}
-
-      <section class="phone-timeline-section">
-        <div class="section-heading">
-          <h2>Deine Karten</h2>
-          <span>${timeline.length} Karten</span>
-        </div>
-
-        <div class="timeline-vertical">
-          ${
-            isMyTurn && currentCard && !currentCard.revealed
-              ? timeline.map((song, index) => `
-                  ${renderTimelineSlot(index, currentCard.position)}
-                  ${renderTimelineCard(song, index)}
-                `).join("") +
-                renderTimelineSlot(timeline.length, currentCard.position)
-              : timeline.map((song, index) =>
-                  renderTimelineCard(song, index)
-                ).join("")
-          }
-        </div>
-      </section>
-    </div>
-  `;
-
+  ensurePhoneDesign();
+  const oldStrip=app.querySelector('.hp-timeline');
+  const oldKey=oldStrip?.dataset.turnKey, oldPosition=oldStrip?.dataset.position;
+  const oldLeft=oldStrip?.scrollLeft||0, oldTop=oldStrip?.scrollTop||0;
+  const key=getBoardTurnKey(lobby);
+  const revealed=Boolean(currentCard?.revealed);
+  const canPlace=Boolean(isMyTurn&&currentCard&&!revealed);
+  const position=currentCard?.position;
+  const selected=canPlace&&Number.isInteger(position)&&position>=0&&position<=timeline.length;
+  const target=Number(lobby.game_state?.target_cards)||10;
+  const tie=lobby.game_state?.phase==='tiebreak';
+  const tag=tie?'STECHRUNDE '+(lobby.game_state?.tiebreak_round||1):'RUNDE '+(lobby.round_number||1);
+  const statusClass=revealed?(currentCard.correct?'good':'bad'):canPlace?'':'wait';
+  const title=revealed?(currentCard.correct?'Richtig eingeordnet!':'Leider falsch eingeordnet'):canPlace?'Wo gehört der Song hin?':escapeHtml(activePlayer.name)+' ist am Zug';
+  const detail=revealed?`${escapeHtml(currentCard.song.artist)} – ${escapeHtml(currentCard.song.title)} (${escapeHtml(currentCard.song.year)})`:canPlace?'Höre zu und tippe auf eine passende Lücke.':'Deine Karten bleiben sichtbar.';
+  const help=selected?(timeline.length===0?'Erste Karte':position===0?'Vor '+timeline[0].year:position===timeline.length?'Nach '+timeline[position-1].year:'Zwischen '+timeline[position-1].year+' und '+timeline[position].year):'Wähle eine Lücke in deiner Zeitleiste.';
+  app.innerHTML=`<div class="hp hp-playing">${phoneHeader(tag,tie)}<div class="hp-content">
+    <div class="hp-status ${statusClass}" role="status"><div class="hp-disc" aria-hidden="true">♫</div><div><div class="hp-kicker">${revealed?'Aufgelöst':canPlace?'Du bist dran':'Warte auf deinen Zug'}</div><h2>${title}</h2><p>${detail}</p></div></div>
+    <div class="hp-score"><strong>Dein Zeitstrahl</strong><span>${timeline.length} / ${target} Karten</span></div><div class="hp-bar"><i style="width:${Math.min(100,timeline.length/target*100)}%"></i></div>
+    <div class="hp-timeline ${canPlace?'':'hp-waitlist'}" data-turn-key="${escapeHtml(key)}" data-position="${selected?position:''}" aria-label="Dein Zeitstrahl">${timeline.map((song,index)=>(canPlace?renderTimelineSlot(index,position,timeline):'')+renderTimelineCard(song,index)).join('')}${canPlace?renderTimelineSlot(timeline.length,position,timeline):''}</div></div>
+    <footer class="hp-foot">${canPlace?`<p>${escapeHtml(help)}</p><button id="resolve-card" class="hp-action" ${selected?'':'disabled'}>Auflösen ${selected?'→':''}</button>`:`<p><span class="hp-pulse"></span> &nbsp; ${revealed?'Der nächste Spielzug startet automatisch.':'Warte auf deinen nächsten Zug'}</p>`}</footer></div>`;
+  const strip=app.querySelector('.hp-timeline');
+  if(oldKey===key){strip.scrollLeft=oldLeft;strip.scrollTop=oldTop;}
+  if(selected&&(oldKey!==key||oldPosition!==String(position)))keepPhoneSelectionVisible();
   attachPhoneGameEvents(lobby);
-
-  window.HitsterMusicSettings?.syncGame(
-    lobby,
-    currentPlayer
-  );
+  window.HitsterMusicSettings?.syncGame(lobby,currentPlayer);
 }
 
-
-function renderTimelineCard(song, index) {
-  return `
-    <div class="phone-timeline-card">
-      <span class="timeline-card-number">${index + 1}</span>
-      <div>
-        <span class="card-artist">${escapeHtml(song.artist)}</span>
-        <strong class="card-year">${song.year}</strong>
-        <span class="card-title">${escapeHtml(song.title)}</span>
-      </div>
-    </div>
-  `;
+function renderTimelineCard(song,index){
+  const cover=typeof song.coverUrl==='string'&&/^https:\/\//i.test(song.coverUrl)?`<img src="${escapeHtml(song.coverUrl)}" alt="" loading="lazy" onerror="this.hidden=true">`:'';
+  return `<article class="hp-song" style="--c:${HP_COLORS[index%5]}"><div class="hp-year">${escapeHtml(song.year)}</div><div class="hp-cover" aria-hidden="true"><i></i>${cover}</div><div class="hp-details"><div class="hp-artist">${escapeHtml(song.artist)}</div><div class="hp-title">${escapeHtml(song.title)}</div></div></article>`;
 }
-
-
-function renderTimelineSlot(position, selectedPosition) {
-  const isPlaced = selectedPosition === position;
-
-  return `
-    <button
-      class="timeline-slot ${isPlaced ? "placed" : ""}"
-      data-position="${position}"
-      type="button"
-    >
-      ${isPlaced ? "✓ Ausgewählt" : "+"}
-    </button>
-  `;
+function renderTimelineSlot(position,selectedPosition,timeline){
+  const placed=selectedPosition===position;
+  const label=timeline.length===0?'Erste Karte':position===0?'Vor '+timeline[0].year:position===timeline.length?'Nach '+timeline[position-1].year:'Zwischen '+timeline[position-1].year+' und '+timeline[position].year;
+  return `<button type="button" class="timeline-slot hp-slot ${placed?'placed':''}" data-position="${position}" aria-label="${escapeHtml(label)}" aria-pressed="${placed}"><b>${placed?'✓':'+'}</b><span>${placed?'Karte hier einordnen':'Hier einordnen'}</span></button>`;
 }
 
 
