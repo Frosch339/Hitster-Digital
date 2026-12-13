@@ -184,7 +184,7 @@ function acknowledgeMusicWindow(code, requestId, status) {
       .select("*").eq("code", code).single();
     if (loadError) throw loadError;
     const command = lobby.game_state?.music_window;
-    if (lobby.status !== "waiting" || command?.request_id !== requestId || (command.target || "window") !== "window" || command.status === status) return;
+    if (lobby.status !== "waiting" || command?.request_id !== requestId || !["window", "helper"].includes(command.target || "window") || command.status === status) return;
     const { error } = await db.from("game_lobbies")
       .update({ game_state: { ...lobby.game_state, music_window: { ...command, status } } })
       .eq("id", lobby.id).eq("status", "waiting")
@@ -767,8 +767,8 @@ async function startGame(code, targetCards = 10) {
     }
 
     const playbackMode = window.HitsterMusicSettings?.getPlaybackMode() || "app";
-    if (["window", "receiver"].includes(playbackMode) && ((lobby.game_state?.music_window?.target || "window") !== playbackMode || lobby.game_state?.music_window?.action !== "open" || lobby.game_state.music_window.status !== "open" || lobby.game_state.music_window.request_id !== window.HitsterMusicSettings?.getWindowRequestId())) {
-      throw new Error(playbackMode === "receiver" ? "Bitte zuerst den Chrome-Musikempfänger verbinden, Spotify öffnen und auf die Rückmeldung am Handy warten." : "Bitte zuerst das Spotify-Fenster auf der Spielzentrale öffnen und auf die Rückmeldung am Handy warten.");
+    if (["window", "receiver", "helper"].includes(playbackMode) && ((lobby.game_state?.music_window?.target || "window") !== playbackMode || lobby.game_state?.music_window?.action !== "open" || lobby.game_state.music_window.status !== "open" || lobby.game_state.music_window.request_id !== window.HitsterMusicSettings?.getWindowRequestId())) {
+      throw new Error(playbackMode === "helper" ? "Bitte zuerst die Musik-Hilfsseite am iPad öffnen und den Musik-Tab vorbereiten. Auf die Rückmeldung am Handy warten." : playbackMode === "receiver" ? "Bitte zuerst den Chrome-Musikempfänger verbinden, Spotify öffnen und auf die Rückmeldung am Handy warten." : "Bitte zuerst das Spotify-Fenster auf der Spielzentrale öffnen und auf die Rückmeldung am Handy warten.");
     }
 
     // Songs mischen
