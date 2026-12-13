@@ -15,7 +15,8 @@
     return token && Number(read('spotify_token_expires_at')) > Date.now() + margin ? token : null;
   }
   function hasValidLogin() { return Boolean(validAccessToken() || read('spotify_refresh_token')); }
-  function mode() { const saved = read(MODE_KEY); return ['app', 'browser', 'window', 'receiver', 'helper'].includes(saved) ? saved : 'app'; }
+  let confirmedMode = null;
+  function mode() { return confirmedMode; }
   let blockedUntil = 0;
   function limitUntil() {
     const stored = read(LIMIT_KEY);
@@ -172,6 +173,10 @@
     if (!container) return;
     if (mount.cleanup) mount.cleanup();
     ensureStyles();
+    confirmedMode = null;
+    // Eine gespeicherte Auswahl ist nur ein Vorschlag, kein Öffnungsbefehl.
+    let draftMode = ['window','helper'].includes(read(MODE_KEY)) ? read(MODE_KEY) : null;
+    let previousConfirmedMode = null;
     container.innerHTML = `
       <section class="hm-panel" aria-label="Musikeinstellungen">
         <h2>♫ Musikeinstellungen</h2>
@@ -184,6 +189,8 @@
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="app"><span><strong>Spotify-App</strong><small>Handy des Spielleiters / Bluetooth-Box</small></span></label>
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="browser"><span><strong>Browser</strong><small>Wiedergabe auf dem Gerät mit geöffnetem Browserplayer</small></span></label>
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="receiver"><span><strong>Spotify – Web-App mit Musikempfänger</strong><small>Für das iPad: Vollbild-Web-App und separater Chrome-Musikempfänger auf demselben Gerät.</small></span></label>
+        <button type="button" class="hm-link" data-hm="confirm">Wiedergabeart bestätigen</button>
+        <p class="hm-feedback" data-hm="selection-status" role="status" aria-live="polite">Bitte Spielzentrale auswählen und bestätigen. Spotify öffnet sich erst danach.</p>
         <div data-hm="window" hidden>
           <p class="hm-feedback" data-hm="window-status" role="status" aria-live="polite">Noch kein Fenster angefordert.</p>
           <button type="button" class="hm-link" data-hm="window-reopen">Spotify-Fenster erneut öffnen</button>
@@ -242,13 +249,16 @@
       el('receiver-note').hidden = mode() !== 'receiver';
       el('helper-note').hidden = mode() !== 'helper';
       el('board-note').hidden = mode() !== 'window';
-      el('status').hidden = windowMode;
-      el('login').hidden = windowMode;
+      el('status').hidden = !mode() || windowMode;
+      el('login').hidden = !mode() || windowMode;
       el('window').hidden = !windowMode;
       el('status').textContent = validAccessToken() ? '✓ Spotify-Anmeldung vorhanden' : connected ? '✓ Spotify-Anmeldung vorhanden – Token wird bei Bedarf erneuert' : 'Spotify-Anmeldung fehlt oder ist abgelaufen';
       el('status').classList.toggle('connected', connected);
       el('login').textContent = connected ? 'Spotify erneut verbinden' : 'Mit Spotify verbinden';
-      radios.forEach(radio => { radio.checked = radio.value === mode(); radio.disabled = busy || remoteBusy; });
+      radios.forEach(radio => { radio.checked = radio.value === draftMode; radio.disabled = busy || remoteBusy; });
+      el('confirm').disabled = busy || remoteBusy || !draftMode || draftMode === mode();
+      el('confirm').textContent = mode() ? '✓ Wiedergabeart bestätigt' : 'Wiedergabeart bestätigen';
+      el('selection-status').textContent = mode() ? '✓ Auswahl bestätigt. Du kannst jetzt die Musik einrichten.' : 'Bitte Spielzentrale auswählen und bestätigen. Spotify öffnet sich erst danach.';
       el('window-reopen').disabled = remoteBusy;
       el('app').hidden = mode() !== 'app';
       el('browser').hidden = mode() !== 'browser';
@@ -358,16 +368,29 @@
     }
     el('window-reopen').onclick = () => sendRemote('open');
     radios.forEach(radio => radio.addEventListener('change', () => {
-      if (!radio.checked) return;
-      const oldMode = mode();
-      write(MODE_KEY, radio.value);
-      if (['window','receiver','helper'].includes(radio.value)) {
+      if (!radio.checked || busy || remoteBusy) return;
+      draftMode = radio.value;
+      if (draftMode !== mode()) {
+        confirmedMode = null;
+        remoteRequestId = null;
+      }
+      update();
+    }));
+    el('confirm').onclick = () => {
+      if (!alive() || busy || remoteBusy || !draftMode || draftMode === mode()) return;
+      const oldMode = previousConfirmedMode;
+      confirmedMode = draftMode;
+      previousConfirmedMode = draftMode;
+      write(MODE_KEY, draftMode);
+      if (['window','receiver','helper'].includes(draftMode)) {
         testMode = 'off'; el('auto').value = 'off';
         if (timer !== null) clearTimeout(timer); timer = null;
         sendRemote('open');
-      } else if (['window','receiver','helper'].includes(oldMode)) { sendRemote('close', oldMode); }
+      } else if (['window','receiver','helper'].includes(oldMode)) {
+        sendRemote('close', oldMode);
+      }
       update();
-    }));
+    };
     mount.remoteStatus = showRemoteStatus;
     mount.getRequestId = () => remoteRequestId;
     function refresh() { if (alive()) renderDevices(); else cleanup(); }
@@ -383,7 +406,7 @@
     document.addEventListener('visibilitychange', refresh);
     mount.cleanup = cleanup;
     renderDevices();
-    if (['window','receiver','helper'].includes(mode())) sendRemote('open');
+    // Kein automatisches Öffnen beim Mounten der Handy-Lobby.
   }
   // Testmodus nur für die ausdrücklich gewählte Lobby und diesen Browser-Tab.
   let armedCode = '';
