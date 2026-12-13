@@ -613,7 +613,82 @@ window.init3DBoard = function (container) {
 @media(max-width:750px){.ntb-stage-deck{width:33vw;opacity:.65}.ntb-root .ntb-eq-side{gap:2px}.ntb-root .ntb-eq-bar{max-width:6px}}
 @media(prefers-reduced-motion:reduce){.ntb-stage-deck::before,.ntb-stage-deck::after,.ntb-stage-ray{animation:none}}
 
-    `;
+    #three-board .ntb-root.intro-build .ntb-bg-wave{animation:buildBg .95s ease both}
+#three-board .ntb-root.intro-build .ntb-top-bar{animation:buildTop .65s .48s both}
+#three-board .ntb-root.intro-build .ntb-timeline-dock{animation:buildBottom .75s .72s both}
+#three-board .ntb-root.intro-build .ntb-stage-lighting{animation:buildLight .95s .25s both}
+#three-board .ntb-root.intro-build .ntb-eq-side{animation:buildEQ .7s .86s both}
+#three-board .ntb-root.intro-build .ntb-show-stat{animation:buildLight .55s 1.05s both}
+@keyframes buildBg{from{opacity:0;filter:brightness(.2)}to{opacity:1;filter:brightness(1)}}
+@keyframes buildTop{from{opacity:0;transform:translateY(-28px)}to{opacity:1;transform:translateY(0)}}
+@keyframes buildBottom{from{opacity:0;transform:translateY(50px) scaleX(.55);filter:brightness(1.7)}to{opacity:1;transform:none;filter:none}}
+@keyframes buildLight{from{opacity:0}to{opacity:1}}
+@keyframes buildEQ{from{opacity:0;transform:scaleY(.04)}to{opacity:1;transform:scaleY(1)}}
+.scene-overlay{position:absolute;inset:0;z-index:90;pointer-events:none;display:grid;place-items:center;overflow:hidden;text-align:center;color:#e5fff7}
+.scene-overlay[hidden]{display:none}
+.scene-overlay .scene-copy{position:relative;max-width:90%;padding:20px;}
+.scene-overlay .scene-kicker{font-size:clamp(11px,1.3vw,20px);letter-spacing:.28em;color:#a6fff0;font-weight:800}
+.scene-overlay h1{font-size:clamp(34px,6.6vw,112px);letter-spacing:.03em;line-height:1.04;margin:15px 0 12px;text-shadow:0 0 40px #41ddc68c;overflow-wrap:anywhere}
+.scene-overlay p{font-size:clamp(13px,1.5vw,25px);color:#c9e6df;margin:0}
+.scene-overlay.intro{background:radial-gradient(ellipse at center,#153a3be0, #061019f2 70%);animation:introCurtain 1.7s ease both}
+.scene-overlay.intro .scene-copy{animation:introCopy 1.7s ease both}
+@keyframes introCurtain{0%,30%{opacity:1}100%{opacity:0}}@keyframes introCopy{0%{opacity:0;transform:scale(.88)}20%,62%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.05)}}
+.scene-overlay.start-call{background:radial-gradient(ellipse at center,#07141ece,transparent 65%);animation:call .95s both}
+@keyframes call{0%{opacity:0;transform:scale(.95)}22%,65%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.02)}}
+.scene-overlay.end{background:radial-gradient(ellipse at center,#291d0bde,#0b1425b0 60%,#061019d0);animation:endIn 2.8s both}
+.scene-overlay.end h1{color:#ffe7a7;text-shadow:0 0 45px #f5bc4d8c}
+.scene-overlay.end .scene-kicker{color:#f5bc4d}
+@keyframes endIn{0%{opacity:0}20%,85%{opacity:1}100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#three-board .intro-build *, .scene-overlay,.scene-overlay *, .scene-ranking,.scene-ranking *{animation:none!important}}
+
+#three-board .ntb-root.start-dealing .ntb-show-stat{visibility:hidden}
+#three-board .ntb-root.start-dealing .ntb-eq-side{opacity:.45}
+#three-board .ntb-root.start-dealing .ntb-player-pill.active .ntb-mini-slot.filled{opacity:.25}
+#three-board .ntb-root.start-dealing.start-received .ntb-player-pill.active .ntb-mini-slot.filled{opacity:1}
+#three-board .ntb-root.start-dealing .ntb-round-text{opacity:.7}
+.start-owner{position:absolute;z-index:75;left:4%;top:50%;transform:translateY(-50%);width:29%;text-align:center;pointer-events:none;padding:14px 6px;border-radius:16px;background:radial-gradient(ellipse,#091722f2,#091722b8 60%,transparent 100%);color:var(--owner);text-shadow:0 0 25px color-mix(in srgb,var(--owner),transparent 65%)}
+.start-owner[hidden]{display:none}.start-owner small{display:block;color:#a8c6c8;font-size:clamp(10px,1.1vw,17px);letter-spacing:.18em;font-weight:800}.start-owner strong{display:block;font-size:clamp(22px,3.8vw,60px);line-height:1.12;margin:9px 0;overflow-wrap:anywhere}.start-owner span{display:inline-block;border:1px solid var(--owner);border-radius:100px;padding:5px 12px;color:var(--owner);font-size:clamp(10px,1.2vw,17px)}
+.start-owner.pop{animation:ownerIn .45s both}@keyframes ownerIn{from{opacity:0;transform:translate(-15px,-50%)}to{opacity:1;transform:translate(0,-50%)}}
+.ntb-root.start-dealing .ntb-player-pill.active{border-color:var(--owner,#65fba9)!important;box-shadow:0 0 24px color-mix(in srgb,var(--owner,#65fba9),transparent 60%)}
+.start-flying{position:absolute;z-index:76;pointer-events:none;transform-origin:top left;will-change:transform,opacity}.start-flying .ntb-tcard{width:100%!important;max-width:none!important;min-width:0!important;height:100%!important;min-height:0!important;box-shadow:0 0 24px var(--owner),0 12px 25px #0008;border-color:var(--owner)!important;transition:none!important}
+.start-landed{animation:landed .7s ease-out both}@keyframes landed{0%{box-shadow:0 0 25px var(--owner);border-color:var(--owner)}100%{box-shadow:0 8px 20px #0007}}
+
+#three-board .ntb-root.start-dealing .ntb-timeline-dock{position:absolute;left:2%;bottom:12px;width:96%;visibility:hidden;pointer-events:none}
+#three-board .ntb-root.start-dealing .ntb-center-card-wrap{width:var(--start-size,42vw)}
+#three-board .ntb-root.start-dealing .ntb-eq-side{opacity:.68}
+#three-board .ntb-root.start-dealing .ntb-show-event,#three-board .ntb-root.start-dealing .ntb-show-result{visibility:hidden}
+#three-board .ntb-root.start-dealing .ntb-top-bar{z-index:78}
+.start-owner{left:50%;width:min(90%,850px);padding:4px 12px;transform:translateX(-50%);background:transparent;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;line-height:1.1}
+.start-owner strong{font-size:clamp(23px,3.3vw,54px);margin:0;color:var(--owner)}
+.start-owner small{font-size:clamp(12px,1.3vw,20px);letter-spacing:.11em}
+.start-owner span{font-size:clamp(11px,1vw,15px);padding:4px 10px}
+.start-owner.pop{animation:ownerTopIn .45s both}@keyframes ownerTopIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
+.start-flying.start-feature{container-type:size;border:2px solid var(--owner);border-radius:clamp(16px,2vw,28px);overflow:hidden;background:#101b28;box-shadow:0 0 35px color-mix(in srgb,var(--owner),transparent 55%),0 18px 45px #0007;}
+.start-feature .ntb-center-revealed{background:linear-gradient(150deg,var(--ntb-card-tint,#163b57),#101827 62%)}
+.start-feature .ntb-rev-year{color:var(--owner);text-shadow:0 0 18px color-mix(in srgb,var(--owner),transparent 50%)}
+.start-receive-pulse{animation:startReceivePulse .75s ease-out both}@keyframes startReceivePulse{0%{box-shadow:0 0 8px var(--owner)}35%{box-shadow:0 0 42px var(--owner);transform:translateY(-2px) scale(1.055)}100%{box-shadow:0 0 20px color-mix(in srgb,var(--owner),transparent 60%);transform:translateY(-2px)}}
+#three-board .ntb-root.start-dock-in .ntb-timeline-dock{animation:buildBottom .8s both}
+
+
+/* Neutrale Lichtstimmung während der Startkartenverteilung. */
+#three-board .ntb-root.start-dealing{--show-rgb:100,142,225;--show-alt:147,164,255;--show-color:#91b5ff;--show-bright:#e1eaff}
+#three-board .ntb-root.start-dealing .ntb-bg-wave{background:radial-gradient(ellipse at 50% 62%,#263d6a80,transparent 58%),linear-gradient(180deg,#0b1425,#101d36 75%,#080e1a)}
+#three-board .ntb-root.start-dealing .ntb-design-ray{opacity:.55}
+#three-board .ntb-root.start-dealing .ntb-player-pill{background:#101a2b;border-color:#53617b}
+#three-board .ntb-root.start-dealing .ntb-player-pill.active{background:#142139;border-color:var(--owner,#91b5ff)!important;box-shadow:0 0 20px color-mix(in srgb,var(--owner,#91b5ff),transparent 65%)}
+#three-board .ntb-root.start-dealing .ntb-player-name{color:#fff;text-shadow:none}
+#three-board .ntb-root.start-dealing .ntb-player-pts{color:#d6e0ef}
+#three-board .ntb-root.start-dealing .ntb-player-pill.active .ntb-avatar{border-color:var(--owner,#91b5ff);color:#fff;background:#24334c}
+#three-board .ntb-root.start-dealing .ntb-player-pill.active .ntb-mini-slot.filled{background:var(--owner,#91b5ff);border-color:var(--owner,#91b5ff)}
+#three-board .start-owner{width:max-content;max-width:90%;padding:5px 18px;background:#0a1323f5;border:1px solid color-mix(in srgb,var(--owner),transparent 35%);border-radius:14px;box-shadow:0 5px 25px #0006;text-shadow:none}
+#three-board .start-owner strong{color:#fff;text-shadow:0 2px 6px #0008}
+#three-board .start-owner small{color:#dce7f7}
+#three-board .start-owner span{color:#fff;background:#172439;border-color:var(--owner)}
+#three-board .ntb-root.start-dealing .ntb-outgoing-timeline,#three-board .ntb-root.start-dock-in .ntb-outgoing-timeline{display:none!important}
+
+
+#three-board .start-owner{z-index:79} #three-board .start-owner strong{max-width:100%;overflow-wrap:anywhere} #three-board .scene-overlay.end .scene-copy{max-width:94%} #three-board .ntb-root.start-dealing .ntb-player-pts{color:#d6e0ef}
+`;
     style.textContent += `
 
 /* Konzertbühne – ausschließlich visuelle Effekte. */
@@ -1141,7 +1216,7 @@ window.init3DBoard = function (container) {
     const playerChanged = lastTimelinePlayerIndex !== null &&
       lastTimelinePlayerIndex !== currentActivePlayerIndex;
     lastTimelinePlayerIndex = currentActivePlayerIndex;
-    const outgoing = playerChanged && !isDealingStartCards && entries.length
+    const outgoing = playerChanged && !isDealingStartCards && !root.classList.contains("start-dealing") && !root.classList.contains("start-dock-in") && entries.length
       ? captureOutgoingTimeline()
       : null;
 
@@ -1591,87 +1666,85 @@ window.init3DBoard = function (container) {
 
   window.setBoardHandFocus = function () {};
 
-  // Startkarten ohne Glitches nacheinander verteilen
+  // Inszenierung von Spielbeginn und Finale, pro Spielfeldinstanz.
   let isDealingStartCards = false;
-    window.dealStartingCardsFromCenter = function (
-    cardsList = [],
-    playerCount = 1,
-    onComplete = null
-  ) {
+  const sceneWait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const sceneAlive = () => container.isConnected && container.contains(root);
+  const sceneOverlay = document.createElement("div");
+  sceneOverlay.className = "scene-overlay"; sceneOverlay.hidden = true; root.appendChild(sceneOverlay);
+  function scene(kind, kicker, title, sub) {
+    sceneOverlay.className = "scene-overlay " + kind;
+    sceneOverlay.innerHTML = `<div class="scene-copy"><div class="scene-kicker">${escapeHtml(kicker)}</div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(sub)}</p></div>`;
+    sceneOverlay.hidden = false;
+  }
+  const sceneColors = ["#6df5c3", "#b7a3ff", "#ffc17d", "#7ecaff", "#f39bce", "#f5db88", "#a4e18a", "#e8a3ff"];
+  window.playBoardIntro = async function (starters, state) {
     if (isDealingStartCards) return;
-
-    const count = Math.max(1, Number(playerCount) || 1);
-    const queue = Array.isArray(cardsList) ? [...cardsList] : [];
-
     isDealingStartCards = true;
-    currentPlayerCount = count;
-    allCards = [];
-    guessCardVisible = false;
-    placedInsertIndex = null;
-    placedCardData = null;
-
-    renderAll();
-
-    if (queue.length === 0) {
-      isDealingStartCards = false;
-      if (typeof onComplete === "function") onComplete();
-      return;
-    }
-
-    let step = 0;
-
-    function dealNext() {
-      if (step >= queue.length) {
-        isDealingStartCards = false;
-        guessCardVisible = false;
-        renderAll();
-
-        if (typeof onComplete === "function") onComplete();
-        return;
-      }
-
-      const item = queue[step];
-
-      const targetIdx =
-        (((Number(item?.playerIndex ?? step) % count)
-        + count) % count);
-
-      const normalized = {
-        ...item,
-        playerIndex: targetIdx,
-        sideIndex: targetIdx
-      };
-
-      currentActivePlayerIndex = targetIdx;
-      currentGuessCard = null;
-      guessCardVisible = false;
-      guessCardRevealed = false;
-
+    const profiles = state.players || [];
+    const count = profiles.length;
+    const first = state.activePlayerIndex || 0;
+    const received = [];
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const owner = document.createElement("div"); owner.className="start-owner"; owner.hidden=true; root.appendChild(owner);
+    function update(index) {
+      allCards = [...received];
+      window.setBoardTurnState({...state,activePlayerIndex:index,players:profiles.map((p,i)=>({...p,score:received.filter(c=>c.playerIndex===i).length,cardsCount:received.filter(c=>c.playerIndex===i).length}))});
       renderAll();
-
-      function finishDeal() {
-        allCards.push(normalized);
-        guessCardVisible = false;
-
-        renderAll();
-
-        step++;
-        setTimeout(dealNext, 300);
-      }
-
-      if (typeof window.slideCardFromLeftToTimeline === "function") {
-        window.slideCardFromLeftToTimeline(
-          normalized,
-          targetIdx,
-          null,
-          finishDeal
-        );
-      } else {
-        finishDeal();
-      }
     }
-
-    setTimeout(dealNext, 350);
+    let flyer;
+    try {
+      root.classList.add("start-dealing","intro-build");
+      window.clearBoardGuess(); update(first);
+      scene("intro","HITSTER DIGITAL","BEREIT?",`${state.modeLabel || "Klassischer Modus"} · ${count} Spieler`);
+      await sceneWait(reduced?300:1750); if (!sceneAlive()) return;
+      sceneOverlay.hidden=true; root.classList.remove("intro-build");
+      for (let i=0;i<starters.length;i++) {
+        if (!sceneAlive()) return;
+        const card=starters[i], idx=card.playerIndex, color=sceneColors[idx%sceneColors.length];
+        root.classList.remove("start-received");root.style.setProperty("--owner",color);owner.style.setProperty("--owner",color);
+        update(idx);
+        owner.innerHTML=`<small>STARTKARTE FÜR</small><strong>${escapeHtml(profiles[idx]?.name || `Spieler ${idx+1}`)}</strong><span>${i+1} / ${starters.length}</span>`;
+        owner.hidden=false;owner.classList.remove("pop");void owner.offsetWidth;owner.classList.add("pop");
+        const stage=root.querySelector(".ntb-center-stage").getBoundingClientRect(), br=root.getBoundingClientRect();
+        const size=Math.max(80,Math.floor(Math.min(560,stage.height-112,stage.width*.57,stage.height-owner.offsetHeight-44)));
+        root.style.setProperty("--start-size",size+"px");
+        const x=(br.width-size)/2, y=stage.top-br.top+(stage.height-size-72)/2+72;
+        owner.style.top=Math.max(stage.top-br.top,y-owner.offsetHeight-16)+"px";
+        flyer=document.createElement("div");flyer.className="start-flying start-feature";flyer.style.setProperty("--owner",color);
+        Object.assign(flyer.style,{width:size+"px",height:size+"px",left:"0",top:"0"});
+        flyer.innerHTML=`<div class="ntb-center-revealed" style="${cardColorStyle(card)}"><div class="ntb-rev-year">${escapeHtml(card.year||"")}</div><div class="ntb-rev-artist"><span>${escapeHtml(card.artist||"")}</span></div>${cardCoverHtml(card,"ntb-rev-cover")}<div class="ntb-rev-title"><span>${escapeHtml(card.title||"")}</span></div></div>`;
+        root.appendChild(flyer);
+        for(const el of flyer.querySelectorAll(".ntb-rev-artist,.ntb-rev-title")){const span=el.firstElementChild;let f=parseFloat(getComputedStyle(span).fontSize);while(f>8&&(span.scrollHeight>el.clientHeight+1||span.scrollWidth>el.clientWidth+1)){f-=.5;span.style.fontSize=f+"px";}}
+        const center=`translate(${x}px,${y}px) scale(1)`; flyer.style.transform=center;
+        if(!reduced && flyer.animate) await flyer.animate([{opacity:0,transform:`translate(${x+size*.05}px,${y+size*.07}px) scale(.9)`},{opacity:1,transform:center}],{duration:480,easing:"cubic-bezier(.2,.8,.2,1)"}).finished;
+        await sceneWait(reduced?350:1600); if(!sceneAlive())return;
+        const slot=root.querySelector(".ntb-player-pill.active .ntb-mini-slot"),r=slot?.getBoundingClientRect();
+        if(r&&!reduced&&flyer.animate){const scale=.07,tx=r.left+r.width/2-br.left-size*scale/2,ty=r.top+r.height/2-br.top-size*scale/2;
+          await flyer.animate([{transform:center,opacity:1,offset:0},{transform:`translate(${(x+tx)/2}px,${(y+ty)/2-12}px) scale(.48)`,opacity:1,offset:.55},{transform:`translate(${tx}px,${ty}px) scale(${scale})`,opacity:1,offset:.94},{transform:`translate(${tx}px,${ty}px) scale(.025)`,opacity:0,offset:1}],{duration:1100,easing:"cubic-bezier(.45,0,.2,1)",fill:"forwards"}).finished;}
+        if(!sceneAlive())return;
+        received.push(card);root.classList.add("start-received");update(idx);flyer.remove();flyer=null;
+        root.querySelector(".ntb-player-pill.active")?.classList.add("start-receive-pulse");owner.querySelector("span").textContent="✓ Erhalten";await sceneWait(reduced?200:650);owner.hidden=true;
+      }
+      if(!sceneAlive())return;
+      update(first); root.classList.add("start-dock-in");root.classList.remove("start-dealing");root.style.removeProperty("--owner");root.style.removeProperty("--start-size"); renderAll();
+      scene("start-call","RUNDE 1","LOS GEHT’S!",`${profiles[first]?.name || "Spieler"} beginnt`);await sceneWait(reduced?250:950);
+    } finally {
+      flyer?.remove();owner.remove();sceneOverlay.hidden=true;root.classList.remove("start-dealing","intro-build","start-received","start-dock-in");root.style.removeProperty("--owner");root.style.removeProperty("--start-size");isDealingStartCards=false;
+      if(sceneAlive()){allCards=[...starters];window.setBoardTurnState({...state,activePlayerIndex:first});renderAll();}
+    }
+  };
+  window.playBoardFinale = async function(winners, score) {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    clearTimeout(showEventTimer);showEvent.hidden=true;showResult.hidden=true;tone("tie");
+    await sceneWait(reduced?100:750);if(!sceneAlive())return;
+    const names = winners.map(w=>w.name || "Spieler");
+    scene("end","SPIEL BEENDET",names.length>1?names.join(" & ").toUpperCase()+" GEWINNEN!":names.length?names[0].toUpperCase()+" GEWINNT!":"SPIEL BEENDET!",`${score} ${score===1?"Karte":"Karten"} · Herzlichen Glückwunsch`);
+    await sceneWait(reduced?300:2800);
+  };
+  // Kompatibilität für ältere App-Versionen.
+  window.dealStartingCardsFromCenter = function(cardsList,playerCount,onComplete){
+    window.playBoardIntro(cardsList,{playerCount,activePlayerIndex:0,players:Array.from({length:playerCount},(_,i)=>playerProfiles[i]||{name:`Spieler ${i+1}`}),roundNumber:1,targetCards:maxGoalCards}).catch(console.error).finally(()=>onComplete?.());
   };
 
   // Equalizer-Animation (reagiert auf Audio oder sanften Leerlauf)
