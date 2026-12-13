@@ -1,2 +1,2 @@
 # Hitster-Digital
-digitales Musik- und Mehrspieler-Spiel
+digitales Musik- und Mehrspieler-Spiel 
