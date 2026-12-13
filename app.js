@@ -870,7 +870,10 @@ async function startGame(code, targetCards = 10) {
       throw new Error("Ungültige Zielanzahl.");
     }
 
-    const playbackMode = window.HitsterMusicSettings?.getPlaybackMode() || "app";
+    const playbackMode = window.HitsterMusicSettings?.getPlaybackMode?.();
+    if (!["window", "helper", "receiver", "app", "browser"].includes(playbackMode)) {
+      throw new Error("Bitte zuerst die Wiedergabeart (PC / Laptop oder iPad) auswählen und bestätigen.");
+    }
     if (["window", "receiver", "helper"].includes(playbackMode) && ((lobby.game_state?.music_window?.target || "window") !== playbackMode || lobby.game_state?.music_window?.action !== "open" || lobby.game_state.music_window.status !== "open" || lobby.game_state.music_window.request_id !== window.HitsterMusicSettings?.getWindowRequestId())) {
       throw new Error(playbackMode === "helper" ? "Bitte zuerst die Musik-Hilfsseite am iPad öffnen und den Musik-Tab vorbereiten. Auf die Rückmeldung am Handy warten." : playbackMode === "receiver" ? "Bitte zuerst den Chrome-Musikempfänger verbinden, Spotify öffnen und auf die Rückmeldung am Handy warten." : "Bitte zuerst das Spotify-Fenster auf der Spielzentrale öffnen und auf die Rückmeldung am Handy warten.");
     }
