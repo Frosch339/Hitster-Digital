@@ -952,6 +952,7 @@ async function startGame(code, targetCards = 10, gameMode = DEFAULT_GAME_MODE) {
           round_session: createId(),
           music_playback: playbackMode,
           phase: "normal",
+          correct_streaks: {},
           finishing_players: [],
           tiebreak_players: [],
           tiebreak_round: 0,
@@ -1093,7 +1094,9 @@ function renderTabletGame() {
     gameCode: lobby.code || "",
     targetCards: lobby.game_state?.target_cards || 10,
     phase: lobby.game_state?.phase || "normal",
-    tiebreakRound: lobby.game_state?.tiebreak_round || 1
+    tiebreakRound: lobby.game_state?.tiebreak_round || 1,
+    turnKey,
+    streaks: { ...(lobby.game_state?.correct_streaks || {}), ...(revealPending ? { [activePlayer.id]: Math.max(0, Number(currentCard.previous_streak) || 0) } : {}) }
   });
   const boardSyncKey = JSON.stringify([playerIndex, displayCards]);
   if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey || turnChanged) {
@@ -1506,6 +1509,9 @@ async function resolveCard() {
       ...(lobby.game_state || {})
     };
 
+    const previousStreak = Math.max(0,Number(gameState.correct_streaks?.[currentPlayer.id]) || 0);
+    gameState.correct_streaks = { ...(gameState.correct_streaks || {}), [currentPlayer.id]: correct ? previousStreak+1 : 0 };
+    updatedCard.previous_streak = previousStreak;
     const targetCards = Number(gameState.target_cards || 10);
 
     // ------------------------------------------
