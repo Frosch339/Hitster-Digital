@@ -338,6 +338,87 @@ function showError(message) {
 
 
 // ==========================================
+// SPIELZENTRALE – VOLLBILD (PC / iPAD)
+// ==========================================
+
+// Das HTML-Wurzelelement bleibt auch beim Wechsel von Lobby, Spielfeld
+// und Rangliste bestehen. Niemals einen neu gerenderten Spielbereich
+// als Vollbildelement verwenden.
+let hostFullscreenPending = false;
+let hostFullscreenMessage = "";
+let hostFullscreenTimer = null;
+
+function isHostFullscreen() {
+  return Boolean(document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    document.webkitCurrentFullScreenElement || document.webkitIsFullScreen);
+}
+
+function refreshHostFullscreenButton() {
+  const button = document.querySelector("#host-fullscreen-toggle");
+  const status = document.querySelector("#host-fullscreen-status");
+  if (!button || !status) return;
+
+  const root = document.documentElement;
+  const request = root.requestFullscreen || root.webkitRequestFullscreen || root.webkitRequestFullScreen;
+  const exit = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
+  const active = isHostFullscreen();
+  button.disabled = hostFullscreenPending || !(active ? exit : request);
+  button.textContent = hostFullscreenPending ? "Vollbild wird umgeschaltet …" :
+    active ? "Vollbild verlassen" : "Vollbild aktivieren";
+  button.setAttribute("aria-pressed", String(active));
+  status.textContent = hostFullscreenMessage || (active ? "Vollbild aktiv." : request ?
+    "Erst Spotify öffnen und einrichten, dann Vollbild aktivieren." :
+    "Dieser Browser bietet keinen Vollbildmodus für Webseiten an.");
+}
+
+function finishHostFullscreenChange(message = "") {
+  clearTimeout(hostFullscreenTimer);
+  hostFullscreenTimer = null;
+  hostFullscreenPending = false;
+  hostFullscreenMessage = message;
+  refreshHostFullscreenButton();
+}
+
+function toggleHostFullscreen() {
+  if (currentView !== "host-lobby" || currentPlayer || hostFullscreenPending) return;
+  const root = document.documentElement;
+  const active = isHostFullscreen();
+  const method = active ? (document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen) :
+    (root.requestFullscreen || root.webkitRequestFullscreen || root.webkitRequestFullScreen);
+  if (typeof method !== "function") {
+    finishHostFullscreenChange("Vollbild ist in diesem Browser nicht verfügbar.");
+    return;
+  }
+  hostFullscreenPending = true;
+  hostFullscreenMessage = "";
+  refreshHostFullscreenButton();
+  const fail = () => finishHostFullscreenChange("Vollbild konnte nicht umgeschaltet werden. Bitte erneut antippen.");
+  hostFullscreenTimer = setTimeout(() => {
+    if (isHostFullscreen() !== active) finishHostFullscreenChange();
+    else fail();
+  }, 2500);
+  try {
+    // Direkt im Klickhandler aufrufen: Browser verlangen eine Berührung.
+    const result = method.call(active ? document : root);
+    if (result && typeof result.catch === "function") result.catch(fail);
+  } catch (error) {
+    console.warn("Vollbild:", error);
+    fail();
+  }
+}
+
+for (const event of ["fullscreenchange", "webkitfullscreenchange"]) {
+  document.addEventListener(event, () => finishHostFullscreenChange());
+}
+for (const event of ["fullscreenerror", "webkitfullscreenerror"]) {
+  document.addEventListener(event, () => {
+    if (hostFullscreenPending) finishHostFullscreenChange("Der Browser hat die Vollbild-Anforderung abgelehnt.");
+  });
+}
+
+
+// ==========================================
 // TABLET – LOBBY
 // ==========================================
 
@@ -364,6 +445,8 @@ async function showHostLobby(code) {
 
         <p class="hinweis">ODER GIB DEN SPIELCODE EIN</p>
         <div class="game-code">${escapeHtml(code)}</div>
+        <button id="host-fullscreen-toggle" class="secondary" type="button" aria-pressed="false" style="margin-top:16px;">Vollbild aktivieren</button>
+        <p id="host-fullscreen-status" class="hinweis" role="status" aria-live="polite" style="margin:8px 0 0;">Vollbild wird geprüft …</p>
       </section>
 
       <section class="players-section">
@@ -380,6 +463,11 @@ async function showHostLobby(code) {
       </section>
     </div>
   `;
+  document.querySelector("#host-fullscreen-toggle")
+    .addEventListener("click", toggleHostFullscreen);
+  hostFullscreenMessage = "";
+  refreshHostFullscreenButton();
+
   const musicWindowContainer = document.createElement("div");
 
   document.querySelector(".players-section")
