@@ -471,6 +471,7 @@
   let webTimer = null;
   let webLatest = null;
   let webFinished = false;
+  let webParked = false;
 
   function webAvailable() {
     try { return Boolean(webWindow && !webWindow.closed); }
@@ -493,21 +494,39 @@
     clearTimeout(webTimer);
     webTimer = null; webTurnKey = null; webLatest = null; webFinished = false;
   }
+  // Nur die von Hitster geöffnete Fensterreferenz behalten. Nicht neu öffnen
+  // oder fokussieren, solange sie erreichbar ist. Eine leere Seite entlädt
+  // den Web Player bei Spielende, ohne das Browserfenster zu schließen.
+  function parkWebWindow() {
+    if (!webAvailable()) return false;
+    if (webParked) return true;
+    try {
+      webWindow.location.href = 'about:blank';
+      webParked = true;
+      return true;
+    } catch (error) {
+      webNotice('Spotify konnte nicht beendet werden. Bitte im Spotify-Fenster manuell pausieren.');
+      return false;
+    }
+  }
+  function switchWebLobby(code) {
+    if (webCode === code) return;
+    if (webLatest || webFinished) parkWebWindow();
+    resetWebTurn();
+    if (!webAvailable()) { webWindow = null; webParked = false; }
+    webCode = code;
+  }
   let webLobby = null;
   function mountWindowLobby(container, lobbyCode, remote = {}) {
     if (!container) return;
     if (webLobby) webLobby.cleanup();
     ensureStyles();
     const code = String(lobbyCode || '');
-    if (webCode !== code) {
-      resetWebTurn();
-      if (webAvailable()) { try { webWindow.close(); } catch (_) {} }
-      webWindow = null; webCode = code;
-    }
+    switchWebLobby(code);
     container.innerHTML = `
       <section class="hm-panel" aria-label="Spotify Web Player">
         <h2>♫ Spotify Web Player</h2>
-        <p class="hm-note">Wähle die Fensterlösung am Handy. Das Spotify-Fenster wird automatisch angefordert. Wenn der Browser es blockiert, öffne es hier einmal manuell. Bei Bedarf bei Spotify anmelden und zum Spielbrett zurückkehren. Fenster oder Tab offen lassen.</p>
+        <p class="hm-note">Wähle die Fensterlösung am Handy. Das Spotify-Fenster wird automatisch angefordert. Wenn der Browser es blockiert, öffne es hier einmal manuell. Bei Bedarf bei Spotify anmelden und zum Spielbrett zurückkehren. Fenster oder Tab offen lassen. Nach Spielende bleibt das Fenster für das nächste Spiel geöffnet. Auf dem iPad den Spotify-Tab bei Bedarf einmal in ein eigenes Chrome-Fenster verschieben.</p>
         <button type="button" class="hm-link" data-web-open>Spotify-Fenster öffnen</button>
         <button type="button" class="hm-link" data-web-close>Spotify-Fenster schließen</button>
         <p class="hm-feedback" data-web-status role="status">Noch kein Spotify-Fenster geöffnet.</p>
@@ -533,17 +552,19 @@
       if (!alive()) return;
       try {
         if (!webAvailable()) {
+          webParked = false;
           webWindow = window.open('https://open.spotify.com/', 'hitsterSpotifyWindow', 'popup,width=980,height=720');
         }
         if (!webAvailable()) throw new Error('Fenster blockiert oder Verbindung getrennt. Bitte hier manuell öffnen.');
         wasAvailable = true;
-        reportWindow('open', 'Fenster erreichbar. Bei Bedarf anmelden und zum Spiel zurückkehren.');
+        reportWindow('open', webParked ? 'Vorhandenes Fenster bereit. Der erste Song wird bei Spielstart geladen.' : 'Fenster erreichbar. Bei Bedarf anmelden und zum Spiel zurückkehren.');
       } catch (error) { reportWindow('blocked', error.message || String(error)); }
     }
     function closeWindow() {
       if (!alive()) return;
       if (webAvailable()) { try { webWindow.close(); } catch (_) {} }
       webWindow = null;
+      webParked = false;
       wasAvailable = false;
       reportWindow('closed', 'Fenster geschlossen oder nicht mehr erreichbar.');
     }
@@ -581,22 +602,17 @@
     if (webLobby) webLobby.cleanup();
     if (!lobby || lobby.game_state?.music_playback !== 'window') return;
     const code = String(lobby.code || '');
-    if (webCode !== code) {
-      resetWebTurn();
-      if (webAvailable()) { try { webWindow.close(); } catch (_) {} }
-      webCode = code; webWindow = null;
-    }
+    switchWebLobby(code);
     if (lobby.status === 'finished') {
+      if (webFinished) return; // Realtime-Duplikate dürfen den Stopp-Timer nicht löschen.
       clearTimeout(webTimer); webTimer = null;
-      if (webFinished) return;
       webFinished = true;
-      const close = () => {
+      const park = () => {
+        webTimer = null;
         if (webCode !== code || !webFinished) return;
-        if (webAvailable()) { try { webWindow.close(); } catch (_) {} }
-        webWindow = null;
-        webNotice('Spiel beendet. Falls Spotify noch Musik abspielt, bitte im Spotify-Fenster pausieren.');
+        parkWebWindow();
       };
-      webTimer = setTimeout(close, lobby.current_card?.revealed ? 4250 : 0);
+      webTimer = setTimeout(park, lobby.current_card?.revealed ? 4250 : 0);
       return;
     }
     const card = lobby.current_card;
@@ -612,9 +628,10 @@
       webTimer = null;
       if (webCode !== code || webLatest?.key !== key || webLatest.revealed || webFinished) return;
       try {
-        if (!webAvailable()) throw new Error('Spotify-Fenster nicht erreichbar. Bitte das Fenster in der PC-Lobby vor dem Spielstart öffnen.');
+        if (!webAvailable()) throw new Error('Spotify-Fenster nicht erreichbar. Bitte das Fenster in der Lobby der Spielzentrale vor dem Spielstart öffnen.');
         const uri = trackUri(String(card.song.spotifyId || ''));
         webWindow.location.href = 'https://open.spotify.com/track/' + uri.slice(14);
+        webParked = false;
         document.getElementById('hm-window-notice')?.remove();
       } catch (error) { webNotice(error.message || String(error)); }
     }, first ? 1500 : 750);
