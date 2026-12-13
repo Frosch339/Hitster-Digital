@@ -19,6 +19,36 @@ let resultsTimer = null;
 let resultsResetBusy = false;
 let resultChoiceBusy = false;
 
+// ==========================================
+// SPIELMODI – ERWEITERBAR FÜR SPÄTERE SONGPAKETE
+// ==========================================
+// Weitere Modi hier ergänzen. Jeder Modus liefert seinen eigenen Songpool.
+// Die normale Zeitstrahl- und Stechrundenlogik bleibt davon unabhängig.
+const DEFAULT_GAME_MODE = "classic";
+const GAME_MODES = Object.freeze({
+  classic: Object.freeze({
+    label: "Klassisch – alle Songs",
+    getSongs: songs => songs
+  })
+});
+
+function isKnownGameMode(mode) {
+  return typeof mode === "string" && Object.prototype.hasOwnProperty.call(GAME_MODES, mode);
+}
+
+function getLobbyGameMode(lobby) {
+  const mode = lobby?.game_state?.game_mode;
+  return isKnownGameMode(mode) ? mode : DEFAULT_GAME_MODE;
+}
+
+function getGameModeSongs(mode, songs) {
+  if (!isKnownGameMode(mode)) throw new Error("Unbekannter Spielmodus.");
+  if (!Array.isArray(songs)) throw new Error("Die Songliste konnte nicht richtig geladen werden.");
+  const pool = GAME_MODES[mode].getSongs(songs);
+  if (!Array.isArray(pool)) throw new Error("Der Songpool konnte nicht geladen werden.");
+  return pool;
+}
+
 
 // ==========================================
 // HILFSFUNKTIONEN
@@ -785,6 +815,14 @@ function showJoinedPage(code) {
             <p>Du bist der Spielleiter und kannst die Runde starten.</p>
           </div>
 
+          <label for="game-mode">Spielmodus</label>
+          <select id="game-mode" aria-describedby="game-mode-hint">
+            ${Object.entries(GAME_MODES).map(([id, mode]) =>
+              `<option value="${escapeHtml(id)}">${escapeHtml(mode.label)}</option>`
+            ).join("")}
+          </select>
+          <p id="game-mode-hint" class="hinweis">Weitere Themen und Spielmodi können später ergänzt werden.</p>
+
           <label for="target-cards">Karten zum Sieg</label>
 
           <select id="target-cards">
@@ -812,6 +850,7 @@ function showJoinedPage(code) {
   `;
 
   if (isHost) {
+    document.querySelector("#game-mode").value = getLobbyGameMode(currentLobby);
     const target = Number(currentLobby?.game_state?.target_cards || 10);
     document.querySelector("#target-cards").value = String([5,10,15,20].includes(target) ? target : 10);
     window.HitsterMusicSettings?.mount(
@@ -826,7 +865,8 @@ function showJoinedPage(code) {
           document.querySelector("#target-cards").value
         );
 
-        startGame(code, target);
+        const gameMode = document.querySelector("#game-mode").value;
+        startGame(code, target, gameMode);
       });
   }
 
@@ -843,7 +883,7 @@ function showJoinedPage(code) {
 // ==========================================
 
 
-async function startGame(code, targetCards = 10) {
+async function startGame(code, targetCards = 10, gameMode = DEFAULT_GAME_MODE) {
   if (!currentPlayer || !currentPlayer.isHost) return;
 
   const button = document.querySelector("#start-game");
@@ -862,8 +902,9 @@ async function startGame(code, targetCards = 10) {
       throw new Error("Es sind keine Spieler in der Lobby.");
     }
 
-    if (!Array.isArray(window.songs) || window.songs.length < players.length + 1) {
-      throw new Error("Die Songliste konnte nicht richtig geladen werden.");
+    const songPool = getGameModeSongs(gameMode, window.songs);
+    if (songPool.length < players.length + 1) {
+      throw new Error("Dieser Spielmodus enthält zu wenige Songs für die Spielrunde.");
     }
 
     if (![5, 10, 15, 20].includes(targetCards)) {
@@ -879,7 +920,7 @@ async function startGame(code, targetCards = 10) {
     }
 
     // Songs mischen
-    const deck = shuffleArray(window.songs);
+    const deck = shuffleArray(songPool);
 
     // Jeder Spieler erhält eine zufällige Startkarte
     const timelines = {};
@@ -912,6 +953,7 @@ async function startGame(code, targetCards = 10) {
         // Neue Spieleinstellungen
         game_state: {
           target_cards: targetCards,
+          game_mode: gameMode,
           round_session: createId(),
           music_playback: playbackMode,
           phase: "normal",
@@ -1187,7 +1229,7 @@ async function returnToSameLobby(code, session) {
       const choices = resultChoices(lobby);
       let players = (lobby.players || []).filter(p => choices[p.id] !== "leave");
       if (players.length && !players.some(p => p.isHost)) players = players.map((p,i) => ({...p,isHost:i===0}));
-      const {data,error} = await db.from("game_lobbies").update({status:"waiting",players,timelines:{},current_card:null,game_deck:[],round_number:1,current_player_index:0,game_state:{target_cards:lobby.game_state?.target_cards || 10}})
+      const {data,error} = await db.from("game_lobbies").update({status:"waiting",players,timelines:{},current_card:null,game_deck:[],round_number:1,current_player_index:0,game_state:{target_cards:lobby.game_state?.target_cards || 10,game_mode:getLobbyGameMode(lobby)}})
         .eq("id",lobby.id).eq("status","finished").eq("game_state",JSON.stringify(lobby.game_state)).eq("players",JSON.stringify(lobby.players)).select("*");
       if (error) throw error;
       if (data?.length) {
