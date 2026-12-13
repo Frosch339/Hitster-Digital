@@ -585,7 +585,86 @@ window.init3DBoard = function (container) {
 .ntb-root .ntb-tiebreak .ntb-badge-label,.ntb-root .ntb-tiebreak .ntb-badge-value,.ntb-root .ntb-tiebreak .ntb-badge-icon{color:#ffe7a7}
 @media(max-width:1150px){.ntb-root{padding-left:12px;padding-right:12px}.ntb-root .ntb-top-bar{gap:8px}.ntb-root .ntb-badge-box{padding:8px 10px;gap:7px}.ntb-root .ntb-badge-value{font-size:20px}.ntb-root .ntb-player-pill{min-width:0;padding:6px 9px;gap:6px}.ntb-root .ntb-avatar{width:28px;height:28px}.ntb-root .ntb-players-strip{gap:6px}.ntb-root .ntb-mini-slot{width:8px;height:10px}.ntb-root .ntb-mini-slots{gap:3px}}
 
-       `;
+   
+/* Musikbühne: mehr Tiefe und Bewegung, ohne den Zeitstrahl zu verändern. */
+.ntb-root .ntb-center-stage{isolation:isolate;gap:clamp(12px,2vw,32px)}
+.ntb-root .ntb-center-stage::before{width:min(86%,1100px);top:60%;aspect-ratio:2.6;transform:translate(-50%,-50%) rotateX(54deg);border-color:#65fba94a;box-shadow:0 0 34px #34d39919,inset 0 0 40px #34d39915}
+.ntb-root .ntb-center-stage::after{width:min(96%,1280px);top:60%;aspect-ratio:2.6;transform:translate(-50%,-50%) rotateX(54deg);border-color:#53d9e746;opacity:.65}
+.ntb-stage-lighting{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden;background:radial-gradient(ellipse at 50% 57%,#31da9b1d,transparent 58%)}
+.ntb-stage-deck{position:absolute;top:50%;width:min(29vw,420px,76%);aspect-ratio:1;transform:translateY(-50%);border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 14px,#51e5d014 15px 16px,transparent 17px 25px),radial-gradient(circle,#2cd0b00b,transparent 67%);border:1px solid #45e3c021;box-shadow:0 0 45px #2ce3bb0a,inset 0 0 35px #2ce3bb0c;opacity:.85}
+.ntb-stage-deck.left{left:2%}.ntb-stage-deck.right{right:2%}
+.ntb-stage-deck::before,.ntb-stage-deck::after{content:'';position:absolute;border-radius:50%;inset:9%;border:1px solid transparent;background:conic-gradient(from 25deg,transparent 0deg,#57e6cc80 35deg,transparent 75deg 175deg,#4ccde8aa 205deg,transparent 250deg 360deg) border-box;mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));animation:ntbStageRotate 20s linear infinite}
+.ntb-stage-deck::after{inset:19%;animation-duration:29s;animation-direction:reverse;opacity:.7}
+.ntb-stage-deck.right::before{animation-direction:reverse;animation-delay:-8s}.ntb-stage-deck.right::after{animation-direction:normal;animation-delay:-12s}
+.ntb-stage-ray{position:absolute;inset:0;background:linear-gradient(112deg,transparent 19%,#54e7d20b 25%,transparent 34%),linear-gradient(248deg,transparent 19%,#54e7d20b 25%,transparent 34%);animation:ntbStageGlow 7s ease-in-out infinite alternate}
+@keyframes ntbStageRotate{to{transform:rotate(360deg)}}@keyframes ntbStageGlow{from{opacity:.35}to{opacity:1}}
+.ntb-root .ntb-eq-side{flex:1 1 0;min-width:0;max-width:620px;justify-content:space-between;gap:clamp(2px,.35vw,6px);height:min(170px,65%);mask-image:linear-gradient(90deg,transparent,#000 10% 90%,transparent);position:relative}
+.ntb-root .ntb-eq-bar{flex:1 1 0;min-width:0;max-width:10px;width:auto;max-height:100%}
+.ntb-root .ntb-center-card{container-type:size}
+/* Die aufgedeckte Karte skaliert ihren gesamten Inhalt mit der echten Kartengröße. */
+.ntb-root .ntb-center-revealed{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:17% 14% 50% 19%;align-content:stretch;align-items:center;justify-items:center;gap:0;padding:5%;overflow:hidden}
+.ntb-root .ntb-rev-year{font-size:clamp(23px,14.5cqw,90px);line-height:1;font-weight:900;color:#b8f36b;text-shadow:0 0 17px #b8f36b26}
+.ntb-root .ntb-rev-artist,.ntb-root .ntb-rev-title{display:flex;align-items:center;justify-content:center;align-self:stretch;width:100%;min-height:0;max-width:100%;margin:0;padding:0;white-space:normal;overflow-wrap:anywhere;line-height:1.13;text-align:center}
+.ntb-root .ntb-rev-artist{font-size:clamp(12px,6.4cqw,40px);font-weight:600;color:#d9e2ed}
+.ntb-root .ntb-rev-title{font-size:clamp(13px,7.3cqw,46px);font-weight:850;color:#fff}
+.ntb-root .ntb-rev-artist span,.ntb-root .ntb-rev-title span{display:block;width:100%;white-space:normal;overflow-wrap:anywhere}
+.ntb-root .ntb-rev-cover{height:100%;width:auto;max-width:100%;aspect-ratio:1;min-height:0;border-radius:clamp(7px,2.4cqw,14px);box-shadow:0 7px 22px #0005;background-size:contain;background-position:center;background-repeat:no-repeat;overflow:hidden}
+.ntb-root .ntb-rev-cover img{width:100%;height:100%;max-width:100%;object-fit:contain;display:block;border:0;border-radius:0}
+@media(max-width:750px){.ntb-stage-deck{width:33vw;opacity:.65}.ntb-root .ntb-eq-side{gap:2px}.ntb-root .ntb-eq-bar{max-width:6px}}
+@media(prefers-reduced-motion:reduce){.ntb-stage-deck::before,.ntb-stage-deck::after,.ntb-stage-ray{animation:none}}
+
+    `;
+    style.textContent += `
+
+/* Konzertbühne – ausschließlich visuelle Effekte. */
+.ntb-root{--show-rgb:47,218,191;--show-alt:58,220,246;--show-color:#41ddc6;--show-bright:#a6fff0}
+.ntb-root[data-show-tone="correct"]{--show-rgb:58,239,111;--show-alt:174,255,86;--show-color:#3aef6f;--show-bright:#caffb1}
+.ntb-root[data-show-tone="wrong"]{--show-rgb:245,75,105;--show-alt:255,118,98;--show-color:#f54b69;--show-bright:#ffb5b5}
+.ntb-root[data-show-tone="tie"]{--show-rgb:245,188,77;--show-alt:255,224,132;--show-color:#f5bc4d;--show-bright:#ffedab}
+.ntb-root .ntb-bg-wave{background:radial-gradient(ellipse at 50% 62%,rgba(var(--show-rgb),.19),transparent 58%),linear-gradient(180deg,#07141e,#071c23 75%,#060d18)}
+.ntb-root .ntb-design-orb{background:radial-gradient(ellipse,rgba(var(--show-rgb),.22),transparent 68%)}
+.ntb-root .ntb-design-ray{width:24%;height:90%;top:3%;opacity:.85;background:linear-gradient(to bottom,rgba(var(--show-rgb),.47),rgba(var(--show-rgb),.10) 48%,transparent 93%);filter:blur(2px);mask-image:radial-gradient(ellipse 75% 100% at 50% 4%,#000 8%,#000c 50%,transparent 100%);animation:designSweep 10s ease-in-out infinite alternate}
+.ntb-root .ntb-design-ray.left{left:10%;transform:rotate(-25deg)}.ntb-root .ntb-design-ray.right{right:10%;transform:rotate(25deg);background:linear-gradient(to bottom,rgba(var(--show-alt),.44),transparent 86%);animation-direction:alternate-reverse}
+.ntb-root .ntb-design-grid{top:48%;height:100%;background-image:linear-gradient(to right,rgba(var(--show-rgb),.22) 1px,transparent 1px),linear-gradient(to bottom,rgba(var(--show-rgb),.20) 1px,transparent 1px);background-size:80px 55px;mask-image:linear-gradient(transparent,#000 17%,#000 82%,transparent)}
+.ntb-root .ntb-center-stage::before,.ntb-root .ntb-center-stage::after{display:none}
+.ntb-root .ntb-stage-lighting{overflow:visible;background:radial-gradient(ellipse at 50% 78%,rgba(var(--show-rgb),.24),transparent 60%)}
+.ntb-root .ntb-stage-deck,.ntb-root .ntb-stage-ray{display:none}
+.ntb-show-halo{position:absolute;height:86%;max-height:590px;aspect-ratio:1;left:50%;top:45%;transform:translate(-50%,-50%);border:2px solid rgba(var(--show-rgb),.5);border-radius:50%;box-shadow:0 0 25px rgba(var(--show-rgb),.25),inset 0 0 42px rgba(var(--show-rgb),.12);background:radial-gradient(circle,rgba(var(--show-rgb),.13),transparent 68%)}
+.ntb-show-halo::before,.ntb-show-halo::after{content:'';position:absolute;inset:9%;border-radius:50%;border:2px solid var(--show-color);box-shadow:0 0 18px rgba(var(--show-rgb),.50),inset 0 0 15px rgba(var(--show-rgb),.24);animation:ntbHalo 4s ease-in-out infinite alternate}
+.ntb-show-halo::after{inset:-5%;border:1px dashed rgba(var(--show-alt),.6);box-shadow:none;animation:ntbStageRotate 28s linear infinite}
+@keyframes ntbHalo{from{opacity:.55;transform:scale(.97)}to{opacity:1;transform:scale(1.02)}}
+.ntb-show-floor{position:absolute;left:3%;right:3%;bottom:0;height:38%;background:radial-gradient(ellipse at 50% 42%,rgba(var(--show-rgb),.29),transparent 47%),radial-gradient(ellipse at 12% 72%,rgba(var(--show-alt),.18),transparent 12%),radial-gradient(ellipse at 88% 72%,rgba(var(--show-alt),.18),transparent 12%);filter:blur(6px)}
+.ntb-show-particle{position:absolute;width:3px;height:3px;background:var(--show-bright);border-radius:50%;box-shadow:0 0 8px var(--show-color);opacity:.5;animation:ntbDust 7s ease-in-out infinite alternate}
+@keyframes ntbDust{from{transform:translate(0,12px);opacity:.12}to{transform:translate(8px,-16px);opacity:.7}}
+.ntb-root .ntb-center-card-wrap{position:relative;isolation:isolate;perspective:1100px;transform:none}
+.ntb-root .ntb-center-card:not(.ntb-resolving){border-color:var(--show-color);animation:ntbShowCardGlow 2.8s ease-in-out infinite alternate}
+.ntb-root .ntb-center-card.hidden-state{animation:none}
+@keyframes ntbShowCardGlow{from{box-shadow:0 0 23px rgba(var(--show-rgb),.38),0 18px 30px #0009}to{box-shadow:0 0 42px rgba(var(--show-rgb),.65),0 19px 36px #0009}}
+.ntb-root .ntb-card-back-vinyl{border-color:rgba(var(--show-rgb),.6);background:repeating-radial-gradient(circle,#ffffff0c 0 2px,transparent 2px 7px),radial-gradient(circle,var(--show-color) 0 16%,#0f172a 18% 100%)}
+.ntb-root .ntb-eq-bar{background:linear-gradient(180deg,rgb(var(--show-alt)),var(--show-bright) 45%,var(--show-color));box-shadow:0 0 11px rgba(var(--show-rgb),.65);max-width:13px}
+/* Neue Karte: Lichtscan und dezente konzentrische Impulse, ohne Podest. */
+.ntb-show-wave{position:absolute;inset:0;pointer-events:none;z-index:7;opacity:0}
+.ntb-show-wave.run{opacity:1}
+.ntb-show-wave::before{content:'';position:absolute;inset:-10%;border-radius:50%;border:2px solid var(--show-color);box-shadow:0 0 16px var(--show-color);opacity:0;pointer-events:none}
+.ntb-show-wave::after{content:'';position:absolute;left:-9%;right:-9%;top:0;height:3px;border-radius:50%;background:linear-gradient(90deg,transparent,var(--show-color) 20%,#f0fff9 50%,var(--show-color) 80%,transparent);box-shadow:0 0 11px 3px rgba(var(--show-rgb),.55);opacity:0;pointer-events:none}
+.ntb-show-wave.run::before{animation:ntbEntryRing 820ms ease-out both}
+.ntb-show-wave.run::after{animation:ntbEntryScan 820ms cubic-bezier(.22,.62,.22,1) both}
+@keyframes ntbEntryRing{0%{opacity:0;transform:scale(1.65)}21%{opacity:.85}55%{opacity:.7;transform:scale(.9)}100%{opacity:0;transform:scale(1.35)}}
+@keyframes ntbEntryScan{0%,12%{top:0;opacity:0}20%{opacity:1}72%{top:100%;opacity:1}100%{top:100%;opacity:0}}
+.ntb-show-stat{position:absolute;bottom:5%;z-index:5;display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid rgba(var(--show-rgb),.55);border-radius:999px;background:#091622e8;box-shadow:0 0 15px rgba(var(--show-rgb),.14);font-size:clamp(11px,1.05vw,19px);font-weight:750;color:#e3faf6;white-space:nowrap;pointer-events:none}
+.ntb-show-stat b{color:var(--show-bright);font-size:1.2em}.ntb-show-stat.left{left:6%}.ntb-show-stat.right{right:6%}
+.ntb-show-event{position:absolute;left:50%;top:3%;transform:translateX(-50%);z-index:7;color:#ffe7a4;background:linear-gradient(100deg,#191a22ee,#3b2b15ef,#191a22ee);border:1px solid #e8ba59;border-radius:999px;padding:8px 24px;text-align:center;box-shadow:0 0 23px #e8ba5944;font-weight:900;font-size:clamp(15px,1.8vw,32px);letter-spacing:.045em;white-space:nowrap;pointer-events:none}
+.ntb-show-event[hidden],.ntb-show-result[hidden]{display:none}
+.ntb-show-event.run{animation:ntbEvent 2.2s ease both}
+@keyframes ntbEvent{0%{opacity:0;transform:translate(-50%,-8px) scale(.9)}12%,83%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-5px)}}
+.ntb-show-result{position:absolute;z-index:6;left:3%;right:3%;top:8%;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:10px}
+.ntb-show-result>div{width:25%;text-align:center;text-shadow:0 0 20px rgba(var(--show-rgb),.60);color:var(--show-bright);font-size:clamp(16px,2.4vw,42px);line-height:1.08;font-weight:900;overflow-wrap:anywhere}
+.ntb-show-result small{display:block;color:#e4e9ef;font-size:clamp(10px,1.1vw,18px);font-weight:650;margin-top:8px;text-shadow:0 2px 6px #000}
+@media(max-width:1100px){.ntb-show-stat{bottom:3%;padding:5px 9px}.ntb-show-stat.left{left:1%}.ntb-show-stat.right{right:1%}.ntb-show-result{left:1%;right:1%;top:4%}.ntb-show-result>div{width:23%}.ntb-show-event{padding:5px 12px}}
+@media(max-height:650px){.ntb-show-event{top:0;font-size:15px}.ntb-show-stat{bottom:0;font-size:11px}.ntb-show-result{top:0}}
+@media(prefers-reduced-motion:reduce){.ntb-show-halo::before,.ntb-show-halo::after,.ntb-show-particle,.ntb-show-wave.run::before,.ntb-show-wave.run::after,.ntb-show-event.run,.ntb-root .ntb-center-card:not(.ntb-resolving),.ntb-root .ntb-design-ray{animation:none}}
+
+`;
     document.head.appendChild(style);
   }
 
@@ -616,8 +695,13 @@ window.init3DBoard = function (container) {
     </div>
 
     <div class="ntb-center-stage">
+      <div class="ntb-stage-lighting" aria-hidden="true"><div class="ntb-show-floor"></div><div class="ntb-show-halo"></div></div>
+      <div class="ntb-show-event" hidden></div>
+      <div class="ntb-show-result" hidden><div></div><div></div></div>
+      <div class="ntb-show-stat left"><b>0 / 10</b> Karten</div>
+      <div class="ntb-show-stat right"><b>0</b> richtige in Folge</div>
       <div class="ntb-eq-side" id="ntb-eq-left"></div>
-      <div class="ntb-center-card-wrap">
+      <div class="ntb-center-card-wrap"><div class="ntb-show-wave" aria-hidden="true"></div>
         <div class="ntb-center-card hidden-state" id="ntb-center-card"></div>
       </div>
       <div class="ntb-eq-side" id="ntb-eq-right"></div>
@@ -640,8 +724,48 @@ window.init3DBoard = function (container) {
   const centerCardEl = root.querySelector("#ntb-center-card");
   const timelineRowEl = root.querySelector("#ntb-timeline-row");
 
+  const showEvent = root.querySelector(".ntb-show-event");
+  const showResult = root.querySelector(".ntb-show-result");
+  const showScore = root.querySelector(".ntb-show-stat.left b");
+  const showStreak = root.querySelector(".ntb-show-stat.right b");
+  const showWave = root.querySelector(".ntb-show-wave");
+  const lightLayer = root.querySelector(".ntb-stage-lighting");
+  for (let i=0;i<24;i++) {
+    const dot=document.createElement("i"); dot.className="ntb-show-particle";
+    dot.style.left=`${7+(i*37%86)}%`; dot.style.top=`${8+(i*23%79)}%`;
+    dot.style.animationDelay=`-${i%7}s`; lightLayer.appendChild(dot);
+  }
+  let showEventTimer, entryAnimation, lastShowTurn, lastShowPhase;
+  let streakByPlayer = {};
+  function playerKey() { return playerProfiles[currentActivePlayerIndex]?.id ?? String(currentActivePlayerIndex); }
+  function tone(value) { root.dataset.showTone=value || (currentPhase==="tiebreak"?"tie":"guess"); }
+  function banner(text) {
+    clearTimeout(showEventTimer); showEvent.hidden=false; showEvent.textContent=text;
+    showEvent.classList.remove("run"); void showEvent.offsetWidth; showEvent.classList.add("run");
+    showEventTimer=setTimeout(()=>{showEvent.hidden=true;},2200);
+  }
+  function stats(score, streak) {
+    const profile=playerProfiles[currentActivePlayerIndex] || {};
+    const n=score ?? profile.score ?? allCards.filter(c=>Number(c.playerIndex ?? c.sideIndex ?? 0)===currentActivePlayerIndex).length;
+    showScore.textContent=`${n} / ${maxGoalCards}`;
+    showStreak.textContent=String(streak ?? streakByPlayer[playerKey()] ?? 0);
+  }
+  function entrance() {
+    entryAnimation?.cancel();
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches && centerCardEl.animate) {
+      entryAnimation=centerCardEl.animate([
+        {opacity:0,transform:"scale(.96)",clipPath:"inset(0 0 100% 0)",filter:"brightness(2.2)",offset:0},
+        {opacity:0,transform:"scale(.96)",clipPath:"inset(0 0 100% 0)",filter:"brightness(2.2)",offset:.12},
+        {opacity:1,transform:"scale(.98)",clipPath:"inset(0 0 72% 0)",filter:"brightness(1.6)",offset:.33},
+        {opacity:1,transform:"scale(1.015)",clipPath:"inset(0 0 0 0)",filter:"brightness(1.15)",offset:.72},
+        {opacity:1,transform:"scale(1)",clipPath:"inset(0 0 0 0)",filter:"brightness(1)"}
+      ],{duration:820,easing:"cubic-bezier(.22,.62,.22,1)"});
+      showWave.classList.remove("run"); void showWave.offsetWidth; showWave.classList.add("run");
+    }
+  }
+
   // Equalizer-Balken erzeugen
-  const barsPerSide = 18;
+  const barsPerSide = 32;
   const leftBars = [];
   const rightBars = [];
   for (let i = 0; i < barsPerSide; i++) {
@@ -768,6 +892,7 @@ window.init3DBoard = function (container) {
       centerCardEl.classList.add("hidden-state");
       return;
     }
+    const entering = centerCardEl.classList.contains("hidden-state");
     centerCardEl.classList.remove("hidden-state");
     const html = `<div class="ntb-card-back-vinyl">
       <span class="ntb-card-back-q">?</span>
@@ -775,6 +900,7 @@ window.init3DBoard = function (container) {
     if (!centerCardEl.querySelector(".ntb-card-back-vinyl")) {
       centerCardEl.innerHTML = html;
     }
+    if (entering) entrance();
   }
 
   // Stabile Farbpalette; unabhängig von Jahr, Spieler und Cover-Verfügbarkeit.
@@ -816,10 +942,23 @@ window.init3DBoard = function (container) {
     centerCardEl.innerHTML = `
       <div class="ntb-center-revealed" style="${cardColorStyle(card)}">
         <div class="ntb-rev-year">${escapeHtml(card.year || "")}</div>
-        <div class="ntb-rev-artist">${escapeHtml(card.artist || "")}</div>
+        <div class="ntb-rev-artist"><span>${escapeHtml(card.artist || "")}</span></div>
         ${cardCoverHtml(card,"ntb-rev-cover")}
-        <div class="ntb-rev-title">${escapeHtml(card.title || "")}</div>
+        <div class="ntb-rev-title"><span>${escapeHtml(card.title || "")}</span></div>
       </div>`;
+  }
+
+  function fitRevealedCenterText() {
+    for (const el of centerCardEl.querySelectorAll(".ntb-rev-artist,.ntb-rev-title")) {
+      const span = el.firstElementChild;
+      if (!span) continue;
+      span.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(span).fontSize);
+      while (size > 8 && (span.scrollHeight > el.clientHeight + 1 || span.scrollWidth > el.clientWidth + 1)) {
+        size -= .5;
+        span.style.fontSize = `${size}px`;
+      }
+    }
   }
 
   function buildTimelineCardHtml(card, isInserted = false, isMystery = false) {
@@ -1117,10 +1256,20 @@ window.init3DBoard = function (container) {
     currentPhase = state.phase || "normal";
     currentTiebreakRound = Number(state.tiebreakRound) || 1;
     maxGoalCards = Number(state.targetCards) || 10;
+    streakByPlayer = state.streaks && typeof state.streaks === "object" ? {...state.streaks} : streakByPlayer;
+    const showTurn = state.turnKey ?? `${currentRound}/${currentActivePlayerIndex}/${currentTiebreakRound}`;
+    if (!isResolving) {
+      tone(); stats();
+      const score=Number(playerProfiles[currentActivePlayerIndex]?.score ?? 0);
+      if (currentPhase === "tiebreak" && lastShowPhase !== "tiebreak") banner("STECHRUNDE BEGINNT");
+      else if (showTurn !== lastShowTurn && currentPhase === "normal" && score === maxGoalCards-1) banner("MATCH POINT");
+    }
+    lastShowTurn=showTurn; lastShowPhase=currentPhase;
     renderTopBar();
   };
 
   window.clearBoardGuess = function () {
+    entryAnimation?.cancel(); showResult.hidden=true; tone();
     placedInsertIndex = null;
     placedCardData = null;
     placedCardRevealed = false;
@@ -1289,9 +1438,10 @@ window.init3DBoard = function (container) {
     const finalCard = revealedCardData || placedCardData || currentGuessCard || {};
     const slot = placedInsertIndex;
     const stage = centerCardEl.closest(".ntb-center-stage");
-    const startSize = centerCardEl.getBoundingClientRect().width;
-    const availableWidth = stage.clientWidth - eqLeftEl.offsetWidth - eqRightEl.offsetWidth - 68;
-    const availableHeight = stage.clientHeight - 28;
+    entryAnimation?.cancel();
+    const startSize = centerCardEl.offsetWidth;
+    const availableWidth = stage.clientWidth - 2 * Math.min(120, stage.clientWidth * .12) - 2 * parseFloat(getComputedStyle(stage).columnGap || "0");
+    const availableHeight = stage.clientHeight - 58;
     const targetSize = Math.max(startSize, Math.min(startSize * 1.85, availableWidth, availableHeight));
     const preview = timelineRowEl.querySelector(".ntb-tcard.mystery");
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -1303,7 +1453,15 @@ window.init3DBoard = function (container) {
     currentGuessCard = finalCard;
     guessCardVisible = true;
     renderCenterCard();
+    entryAnimation?.cancel();
+    showWave.classList.remove("run");
     isResolving = true;
+    showEvent.hidden=true; clearTimeout(showEventTimer);
+    const scores=Array.from({length:currentPlayerCount},(_,i)=>allCards.filter(c=>Number(c.playerIndex ?? c.sideIndex ?? 0)===i).length);
+    const beforeScore=scores[currentActivePlayerIndex] || 0;
+    const otherBest=Math.max(-1,...scores.filter((_,i)=>i!==currentActivePlayerIndex));
+    const newLeader=isCorrect && currentPlayerCount>1 && beforeScore<=otherBest && beforeScore+1>otherBest;
+    const nextStreak=isCorrect ? Number(streakByPlayer[playerKey()] || 0)+1 : 0;
     centerCardEl.classList.add("ntb-resolving");
     // Startgröße fixieren, dann den echten Layout-Platz vergrößern.
     centerCardEl.style.width = `${startSize}px`;
@@ -1340,13 +1498,24 @@ window.init3DBoard = function (container) {
       ], { duration: 375, easing: "ease-in", fill: "forwards" });
       await wait(375);
       renderRevealedCenter(finalCard);
+      fitRevealedCenterText();
       if (flip) flip.cancel();
       flip = play(centerCardEl, [
         { transform: "rotateY(-90deg)" }, { transform: "rotateY(0deg)" }
       ], { duration: 375, easing: "ease-out" });
       await wait(375);
+      fitRevealedCenterText();
       centerCardEl.classList.add(isCorrect ? "ntb-correct" : "ntb-wrong");
+      tone(isCorrect ? "correct" : "wrong");
+      stats(beforeScore+(isCorrect?1:0),nextStreak);
+      const resultLeft=showResult.children[0], resultRight=showResult.children[1];
+      resultLeft.textContent=isCorrect?"RICHTIG!":"FALSCH!";
+      const sub=document.createElement("small"); sub.textContent=isCorrect?"+1 Karte":"Keine neue Karte"; resultLeft.appendChild(sub);
+      const remaining=maxGoalCards-beforeScore-(isCorrect?1:0);
+      resultRight.textContent=newLeader?"NEUE FÜHRUNG":isCorrect && currentPhase!=="tiebreak" && remaining===0?"ZIEL ERREICHT":isCorrect && currentPhase!=="tiebreak" && remaining>0?`${remaining} bis zum Ziel`:"";
+      showResult.hidden=false;
       await wait(1900);
+      showResult.hidden=true;
 
       // Beide Effekte beginnen im selben Bild: Mitte verschwindet,
       // und die Karte materialisiert sich an der gewählten Stelle.
@@ -1413,6 +1582,8 @@ window.init3DBoard = function (container) {
       centerCardEl.style.height = "";
       centerCardEl.style.opacity = "";
       isResolving = false;
+      streakByPlayer[playerKey()]=nextStreak;
+      showResult.hidden=true; tone();
       renderAll();
       if (typeof onComplete === "function") onComplete();
     });
@@ -1541,6 +1712,7 @@ window.init3DBoard = function (container) {
 
   currentResizeHandler = function () {
     renderAll();
+    if (isResolving) fitRevealedCenterText();
   };
   window.addEventListener("resize", currentResizeHandler);
 
@@ -1551,5 +1723,3 @@ window.init3DBoard = function (container) {
     resize: () => renderAll()
   };
 };
-
-
