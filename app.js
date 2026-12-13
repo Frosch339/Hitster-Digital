@@ -947,7 +947,9 @@ function renderTabletGame() {
     players: playersWithScore,
     roundNumber: lobby.round_number || 1,
     gameCode: lobby.code || "",
-    targetCards: lobby.game_state?.target_cards || 10
+    targetCards: lobby.game_state?.target_cards || 10,
+    phase: lobby.game_state?.phase || "normal",
+    tiebreakRound: lobby.game_state?.tiebreak_round || 1
   });
   const boardSyncKey = JSON.stringify([playerIndex, displayCards]);
   if (threeBoard.dataset.lastBoardSyncKey !== boardSyncKey || turnChanged) {
