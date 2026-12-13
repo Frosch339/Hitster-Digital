@@ -1,75 +1,50 @@
 <!doctype html>
-<html lang="de">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hitster – Spotify-Fenster direkt öffnen</title>
-<style>
-:root{color-scheme:dark;font:17px system-ui,sans-serif;background:#10131c;color:#f7f7fb}*{box-sizing:border-box}body{margin:0;padding:24px}main{max-width:640px;margin:auto;background:#1b2030;border:1px solid #343b50;border-radius:22px;padding:24px}h1{font-size:1.55rem}p{line-height:1.5}button,a.action{display:block;width:100%;margin:12px 0;padding:15px;border-radius:12px;border:1px solid #65718d;font:inherit;font-weight:650;text-align:center;background:#26344a;color:#fff;text-decoration:none}a.action{background:#b8f36b;color:#10131c;border:0;-webkit-touch-callout:default;user-select:auto}button:disabled{opacity:.42}#status{padding:14px;background:#111827;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}#count{font-size:1.8rem;font-weight:bold;color:#b8f36b;text-align:center}small{color:#b4bfd2}[hidden]{display:none!important}
-</style>
-</head>
-<body><main>
-<div id="controller" hidden>
-<small>HITSTER DIGITAL · TECHNIKTEST</small><h1>Spotify direkt im neuen Fenster</h1>
-<p>1. Halte den grünen Link gedrückt und wähle in Chrome <strong>In neuem Fenster öffnen</strong>. Nicht einfach antippen.</p>
-<a class="action" id="bridge-link" rel="opener">Spotify-Fenster vorbereiten</a>
-<p>2. Wechsle zurück zu dieser Testseite. Falls noch nicht verbunden, tippe auf „Fenster verbinden“.</p>
-<button id="connect">Fenster verbinden</button>
-<p>3. Lade den ersten Song nach 10 Sekunden. Bleibe auf dieser Seite und berühre das iPad nicht.</p>
-<button id="probe" disabled>Fensterverbindung prüfen (ohne Spotify)</button>
-<button id="first" disabled>Billie Jean in 10 Sekunden laden</button>
-<p>4. Teste den automatischen Wechsel. Bleibe auf dieser Seite.</p>
-<button id="second" disabled>Anderen Song in 10 Sekunden laden</button>
-<button id="cancel" disabled>Countdown abbrechen</button>
-<div id="count" aria-live="polite"></div>
-<div id="status" role="status">Noch kein Fenster verbunden.</div>
-<p><small>Dieser Test verwendet nur Spotify-Links. Er kann die echte Wiedergabe nicht überprüfen und verwendet weder Supabase noch Spotify-Web-API.</small></p>
-</div>
-<div id="bridge" hidden><small>HITSTER DIGITAL · ZWEITES FENSTER</small><h1>Spotify-Fenster vorbereitet</h1><p>Dieses Fenster offen lassen und zur ursprünglichen Testseite zurückwechseln. Dort wird der erste Song geladen.</p><div id="bridge-status" role="status"></div></div>
-</main>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hitster – Fenster-Test 3</title>
+<style>:root{color-scheme:dark;font:17px system-ui,sans-serif;background:#10131c;color:#f7f7fb}*{box-sizing:border-box}body{margin:0;padding:24px}main{max-width:640px;margin:auto;background:#1b2030;border:1px solid #343b50;border-radius:22px;padding:24px}h1{font-size:1.55rem}p{line-height:1.5}button,a{display:block;width:100%;margin:12px 0;padding:15px;border-radius:12px;border:1px solid #65718d;font:inherit;font-weight:650;text-align:center;background:#26344a;color:#fff;text-decoration:none}a,button.primary{background:#b8f36b;color:#10131c}button:disabled{opacity:.42}pre{padding:14px;background:#111827;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px system-ui} [hidden]{display:none!important}</style></head>
+<body><main><small>HITSTER DIGITAL · TECHNIKTEST 3</small>
+<section id="controller" hidden><h1>Fenster unabhängig verbinden</h1><p>Grünen Link gedrückt halten und „In neuem Fenster öffnen“ wählen. Im zweiten Fenster anschließend den Spotify-Knopf antippen.</p><a id="link" target="_blank" rel="noopener">Musik-Hilfsseite öffnen</a><button id="ping">Verbindung prüfen</button><button id="one" disabled>Billie Jean in 10 Sekunden laden</button><button id="two" disabled>Anderen Song in 10 Sekunden laden</button><p id="count" aria-live="polite"></p></section>
+<section id="helper" hidden><h1>Musik-Hilfsseite</h1><p>Spotify über diesen Knopf öffnen. Spotify soll im zweiten Chrome-Fenster bleiben. Dort gegebenenfalls anmelden und einmal Musik starten. Diese Hilfsseite nicht schließen. Danach zurück zum ersten Chrome-Fenster wechseln.</p><button id="open" class="primary">Spotify öffnen</button></section>
+<pre id="status" role="status">Initialisierung …</pre><p>Keine Spotify-Web-API. Der Test bestätigt nur den Empfang und die Übergabe eines Links, nicht die tatsächliche Wiedergabe.</p></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
-const bridgeId=params.get('bridge');
-const nameFor=id=>'hitsterContextTest_'+id;
+const raw=params.get('helper');
+const isHelper=raw!==null;
+const id=isHelper?raw:(crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));
 const tracks=['https://open.spotify.com/track/5ChkMS8OtdzJeqyybCc9R5','https://open.spotify.com/track/6dOtVTDdiauQNBQEDOtlAB'];
-if(bridgeId && /^[a-z0-9-]+$/i.test(bridgeId)){
-  $('bridge').hidden=false;
-  window.name=nameFor(bridgeId);
-  window.hitsterContextTestId=bridgeId;
-  let hasOpener=false;
-  try{if(window.opener && !window.opener.closed){window.opener.postMessage({type:'hitster-context-ready',id:bridgeId},location.origin);hasOpener=true;}}catch(e){}
-  window.addEventListener('hashchange',()=>{if(location.hash==='#verbindungstest')$('bridge-status').textContent='Testsignal empfangen. Die erste Seite kann dieses Fenster ändern.';});
-  $('bridge-status').textContent=location.hash==='#verbindungstest'?'Testsignal empfangen. Die erste Seite kann dieses Fenster ändern.':hasOpener?'Verbindungsnachricht gesendet.':'Chrome hat keine direkte Verbindung zur ersten Seite bereitgestellt. Dort kann „Fenster verbinden“ getestet werden.';
-}else{
-  $('controller').hidden=false;
-  const id=crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2);
-  const target=nameFor(id);
-  const link=new URL(location.href);link.search='';link.hash='';link.searchParams.set('bridge',id);
-  $('bridge-link').href=link.href;$('bridge-link').target=target;
-  let receiver=null,started=false,timer=null,ticker=null;
-  const status=msg=>$('status').textContent=msg;
-  const live=()=>{try{return !!receiver && !receiver.closed;}catch(e){return false;}};
-  function update(){const busy=timer!==null;$('connect').disabled=busy||started;$('probe').disabled=busy||started||!live();$('first').disabled=busy||!live()||started;$('second').disabled=busy||!started||!live();$('cancel').disabled=!busy;}
-  function attach(candidate){try{if(!candidate || candidate.closed || candidate===window || candidate.hitsterContextTestId!==id)return false;receiver=candidate;status('Das vorbereitete Fenster ist verbunden. Jetzt Billie Jean laden.');update();return true;}catch(e){return false;}}
-  window.addEventListener('message',e=>{if(!started && e.origin===location.origin && e.data?.type==='hitster-context-ready' && e.data.id===id)attach(e.source);});
-  $('connect').onclick=()=>{
-    if(live()){status('Das Fenster ist bereits verbunden.');return;}
-    let candidate;
-    try{candidate=window.open('',target);if(attach(candidate))return;
-      if(candidate && candidate!==window && candidate.location.href==='about:blank')candidate.close();
-      status(candidate?'Das vorbereitete Fenster konnte nicht gefunden werden. Chrome hat möglicherweise ein neues leeres Fenster geöffnet; dieses wurde soweit möglich geschlossen.':'Chrome hat die Fensterverbindung blockiert.');
-    }catch(e){status('Fenster nicht erreichbar: '+e.message);}
-    update();
+const log=s=>{$('status').textContent=(new Date().toLocaleTimeString()+' '+s+'\n'+$('status').textContent).slice(0,3500);};
+function init(){
+ if(!/^[a-z0-9-]+$/i.test(id)||!('BroadcastChannel' in window)){log('BroadcastChannel fehlt oder ungültiger Testcode.');return;}
+ const channel=new BroadcastChannel('hitster-context-v3-'+id);
+ const send=(type,extra={})=>channel.postMessage({type,...extra});
+ if(isHelper){
+  $('helper').hidden=false;
+  let spotify=null;
+  const live=()=>{try{return !!spotify&&!spotify.closed;}catch{return false;}};
+  const report=()=>send('ready',{opened:live()});
+  $('open').onclick=()=>{try{if(!live())spotify=window.open('https://open.spotify.com/','hitsterSpotifyV3_'+id);log(live()?'Spotify-Fensterverweis vorhanden.':'Spotify konnte nicht geöffnet werden.');}catch(e){log('Öffnen fehlgeschlagen: '+e.message);}report();};
+  channel.onmessage=({data:m})=>{
+   if(m?.type==='ping'){report();return;}
+   if(m?.type!=='track'||!Number.isInteger(m.index)||!tracks[m.index])return;
+   if(!live()){send('ack',{request:m.request,ok:false,reason:'Spotify-Fenster nicht erreichbar.'});return;}
+   try{spotify.location.href=tracks[m.index];log('Songlink übergeben.');send('ack',{request:m.request,ok:true});}catch(e){send('ack',{request:m.request,ok:false,reason:e.message});}
   };
-  function navigate(url){if(!live())throw new Error('Das Fenster ist nicht mehr erreichbar.');receiver.location.href=url;}
-  $('probe').onclick=()=>{try{if(!live())throw new Error('Fenster nicht erreichbar.');const u=new URL(link.href);u.hash='verbindungstest';receiver.location.href=u.href;status('Testsignal gesendet. Prüfe, ob im zweiten Fenster Testsignal empfangen steht.');}catch(e){status('Verbindungstest fehlgeschlagen: '+e.message);}};
-  $('first').onclick=()=>{if(timer!==null||!live()||started)return;const end=Date.now()+10000;$('count').textContent='10 s';status('Erster Link wird ohne direkte Berührung geladen. Bitte hier bleiben.');ticker=setInterval(()=>{$('count').textContent=Math.max(0,Math.ceil((end-Date.now())/1000))+' s';},150);timer=setTimeout(()=>{stopTimer();try{navigate(tracks[0]);started=true;$('count').textContent='Link übergeben';status('Erster Spotify-Link übergeben. Prüfe das zweite Fenster und ob die Spotify-App geöffnet wurde.');}catch(e){$('count').textContent='Fehler';status('Linkwechsel fehlgeschlagen: '+e.message);}update();},10000);update();};
-  function stopTimer(){clearTimeout(timer);clearInterval(ticker);timer=null;ticker=null;update();}
-  $('second').onclick=()=>{if(timer!==null||!live()||!started)return;const end=Date.now()+10000;$('count').textContent='10 s';status('Automatischer Linkwechsel vorbereitet. Bitte hier bleiben.');ticker=setInterval(()=>{$('count').textContent=Math.max(0,Math.ceil((end-Date.now())/1000))+' s';},150);timer=setTimeout(()=>{stopTimer();try{navigate(tracks[1]);$('count').textContent='Link gewechselt';status('Zweiter Spotify-Link übergeben. Prüfe, ob der Song im selben Fenster selbstständig startet.');}catch(e){$('count').textContent='Fehler';status('Linkwechsel fehlgeschlagen: '+e.message);}update();},10000);update();};
-  $('cancel').onclick=()=>{stopTimer();$('count').textContent='';status('Countdown abgebrochen.');};
-  window.addEventListener('focus',update);
-  update();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)report();});
+  log('Hilfsseite bereit.');report();
+ }else{
+  $('controller').hidden=false;
+  const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('helper',id);$('link').href=url.href;
+  let opened=false,busy=false,pending=null,sequence=0;
+  const update=()=>{$('one').disabled=busy||!opened;$('two').disabled=busy||!opened;};
+  channel.onmessage=({data:m})=>{
+   if(m?.type==='ready'){opened=!!m.opened;log(opened?'Hilfsseite verbunden; Spotify-Fensterverweis gemeldet.':'Hilfsseite verbunden; Spotify noch nicht geöffnet.');update();}
+   if(m?.type==='ack'&&pending&&m.request===pending.request){clearTimeout(pending.timeout);pending=null;busy=false;log(m.ok?'Hilfsseite hat Songlink übergeben. Wiedergabe separat prüfen.':'Fehler: '+m.reason);update();}
+  };
+  $('ping').onclick=()=>{send('ping');log('Verbindungsanfrage gesendet.');};
+  function schedule(index){if(busy||!opened)return;busy=true;update();const end=Date.now()+10000;const count=()=>{$('count').textContent=Math.max(0,Math.ceil((end-Date.now())/1000))+' s';};count();const ticker=setInterval(count,200);setTimeout(()=>{clearInterval(ticker);$('count').textContent='Songbefehl gesendet';const request=++sequence;pending={request,timeout:setTimeout(()=>{pending=null;busy=false;log('Keine Empfangsbestätigung innerhalb von 15 Sekunden. Hilfsseite eventuell im Hintergrund angehalten.');update();},15000)};send('track',{index,request});},10000);}
+  $('one').onclick=()=>schedule(0);$('two').onclick=()=>schedule(1);window.addEventListener('focus',()=>send('ping'));log('Erste Seite bereit. Hilfsseite über den grünen Link öffnen.');update();
+ }
 }
+init();
 </script></body></html>
