@@ -771,8 +771,15 @@ function renderTabletGame() {
         <div class="arena-finished">
           <h1>Spiel beendet!</h1>
           <p>Vielen Dank fürs Mitspielen.</p>
+          <button type="button" id="new-game-same-window">Neues Spiel erstellen</button>
+          <p class="hinweis">Die Spielzentrale bleibt geöffnet. Alle Spieler treten der neuen Lobby bei.</p>
         </div>
       </div>`;
+    document.querySelector("#new-game-same-window").addEventListener("click", () => {
+      if (currentView !== "tablet-game" || currentLobby?.status !== "finished") return;
+      showStartseite(); // Alte Verbindung trennen, ohne die Seite neu zu laden.
+      createGame();
+    }, { once: true });
     return;
   }
   if (!activePlayer || !players.length) return;
