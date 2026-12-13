@@ -15,7 +15,7 @@
     return token && Number(read('spotify_token_expires_at')) > Date.now() + margin ? token : null;
   }
   function hasValidLogin() { return Boolean(validAccessToken() || read('spotify_refresh_token')); }
-  function mode() { const saved = read(MODE_KEY); return ['app', 'browser', 'window', 'receiver'].includes(saved) ? saved : 'app'; }
+  function mode() { const saved = read(MODE_KEY); return ['app', 'browser', 'window', 'receiver', 'helper'].includes(saved) ? saved : 'app'; }
   let blockedUntil = 0;
   function limitUntil() {
     const stored = read(LIMIT_KEY);
@@ -182,9 +182,11 @@
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="browser"><span><strong>Browser</strong><small>Wiedergabe auf dem Gerät mit geöffnetem Browserplayer</small></span></label>
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="window"><span><strong>Spotify Web Player (Fenster)</strong><small>Normale Spotify-Links im separaten Browserfenster; keine eigenen Spotify-Web-API-Aufrufe.</small></span></label>
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="receiver"><span><strong>Spotify – Web-App mit Musikempfänger</strong><small>Für das iPad: Vollbild-Web-App und separater Chrome-Musikempfänger auf demselben Gerät.</small></span></label>
+        <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="helper"><span><strong>Spotify – iPad mit zwei Chrome-Fenstern</strong><small>Getestete Musik-Hilfsseite, ohne Verschieben eines Tabs und ohne eigene Web-API.</small></span></label>
         <div data-hm="window" hidden>
           <p class="hm-feedback" data-hm="window-status" role="status" aria-live="polite">Noch kein Fenster angefordert.</p>
           <button type="button" class="hm-link" data-hm="window-reopen">Spotify-Fenster erneut öffnen</button>
+          <p class="hm-note" data-hm="helper-note" hidden>Auf dem iPad in der Chrome-Lobby den Link „Musik-Hilfsseite öffnen“ gedrückt halten, „In neuem Fenster öffnen“ wählen und dort den Musik-Tab vorbereiten. Nach der Vorbereitung zur Lobby zurückkehren und Vollbild aktivieren. Beide Fenster und den Musik-Tab offen lassen.</p>
           <p class="hm-note" data-hm="receiver-note" hidden>Am iPad Chrome separat öffnen: <strong>frosch339.github.io/Hitster-Digital/musikempfaenger.html</strong>. Dort den Lobby-Code eingeben, Spotify öffnen und in ein eigenes Chrome-Fenster verschieben. Danach zur Web-App wechseln. Beide Chrome-Fenster geöffnet lassen. Keine eigene Spotify-Web-API; Hintergrundbetrieb noch nicht garantiert.</p>
           <p class="hm-note" data-hm="board-note">Das Fenster wird auf der Spielzentrale (PC oder Tablet) angefordert. Falls der Browser es blockiert, dort einmal auf „Spotify-Fenster öffnen“ tippen. Bei Bedarf dort bei Spotify anmelden und zum Spiel zurückkehren. Die Anmeldung und tatsächliche Wiedergabe können wir nicht überprüfen. Autoplay ist nicht garantiert; die Spotify-Nutzungsbedingungen gelten weiterhin.</p>
         </div>
@@ -235,8 +237,9 @@
     function update() {
       if (!alive()) return;
       const connected = hasValidLogin();
-      const windowMode = ['window','receiver'].includes(mode());
+      const windowMode = ['window','receiver','helper'].includes(mode());
       el('receiver-note').hidden = mode() !== 'receiver';
+      el('helper-note').hidden = mode() !== 'helper';
       el('board-note').hidden = mode() !== 'window';
       el('status').hidden = windowMode;
       el('login').hidden = windowMode;
@@ -323,13 +326,13 @@
       }
     };
     function showRemoteStatus(state) {
-      if (!alive() || !['window','receiver'].includes(mode()) || !state || (state.target || 'window') !== mode()) return;
+      if (!alive() || !['window','receiver','helper'].includes(mode()) || !state || (state.target || 'window') !== mode()) return;
       if (remoteRequestId && state.request_id !== remoteRequestId) return;
       if (state.action !== 'open') return;
       const messages = {
-        pending: mode() === 'receiver' ? 'Warte auf den Musikempfänger in Chrome …' : 'Fenster auf der Spielzentrale angefordert …',
+        pending: mode() === 'helper' ? 'Warte auf die Musik-Hilfsseite am iPad …' : mode() === 'receiver' ? 'Warte auf den Musikempfänger in Chrome …' : 'Fenster auf der Spielzentrale angefordert …',
         open: '✓ Fenster erreichbar. Spotify-Anmeldung und Ton bitte selbst prüfen.',
-        blocked: mode() === 'receiver' ? 'Bitte im Chrome-Musikempfänger auf Spotify-Fenster öffnen tippen.' : 'Fenster blockiert oder nicht erreichbar. Bitte auf der Spielzentrale manuell öffnen.',
+        blocked: mode() === 'helper' ? 'Hilfsseite oder Musik-Tab nicht erreichbar. Bitte am iPad vorbereiten.' : mode() === 'receiver' ? 'Bitte im Chrome-Musikempfänger auf Spotify-Fenster öffnen tippen.' : 'Fenster blockiert oder nicht erreichbar. Bitte auf der Spielzentrale manuell öffnen.',
         closed: 'Fenster geschlossen oder nicht mehr erreichbar. Bitte erneut öffnen.'
       };
       el('window-status').textContent = messages[state.status] || messages.pending;
@@ -357,11 +360,11 @@
       if (!radio.checked) return;
       const oldMode = mode();
       write(MODE_KEY, radio.value);
-      if (['window','receiver'].includes(radio.value)) {
+      if (['window','receiver','helper'].includes(radio.value)) {
         testMode = 'off'; el('auto').value = 'off';
         if (timer !== null) clearTimeout(timer); timer = null;
         sendRemote('open');
-      } else if (['window','receiver'].includes(oldMode)) { sendRemote('close', oldMode); }
+      } else if (['window','receiver','helper'].includes(oldMode)) { sendRemote('close', oldMode); }
       update();
     }));
     mount.remoteStatus = showRemoteStatus;
@@ -379,7 +382,7 @@
     document.addEventListener('visibilitychange', refresh);
     mount.cleanup = cleanup;
     renderDevices();
-    if (['window','receiver'].includes(mode())) sendRemote('open');
+    if (['window','receiver','helper'].includes(mode())) sendRemote('open');
   }
   // Testmodus nur für die ausdrücklich gewählte Lobby und diesen Browser-Tab.
   let armedCode = '';
@@ -417,7 +420,7 @@
   }
   function syncGame(lobby, player) {
     if (!lobby || !player || !lobby.players?.some(p => p.id === player.id && p.isHost)) return;
-    if (['window','receiver'].includes(lobby.game_state?.music_playback)) return;
+    if (['window','receiver','helper'].includes(lobby.game_state?.music_playback)) return;
     if (!armedCode || String(lobby.code) !== armedCode || testMode === 'off' || mode() !== 'app') return;
     const session = String(lobby.game_state?.round_session || lobby.id || lobby.code);
     if (appSession !== session) {
@@ -476,6 +479,115 @@
   }
   // Separates Spotify-Fenster ausschließlich auf der Spielzentrale.
   // Kein SDK, kein Zugriff auf den Spotify-Seiteninhalt und keine Web-API.
+
+  // Lokaler Chrome-Kanal: nur normale Spotify-Links, keine API oder Zugangsdaten.
+  const helperState = {channel:null, id:null, peer:null, ready:false, seen:0,
+    lobby:null, timer:null, session:null, turn:null, latest:null, finished:false,
+    pending:null, ui:null, command:null, lastAck:null};
+  function helperSend(type, extra={}) {
+    helperState.channel?.postMessage({type, peer:helperState.peer, ...extra});
+  }
+  function helperStatus() {
+    const h=helperState, ui=h.ui;
+    if (!ui?.container.isConnected) return;
+    const cmd=h.command;
+    const ready=h.ready && Date.now()-h.seen<15000;
+    ui.status.textContent=ready?'✓ Musik-Tab vorbereitet. Spotify-Anmeldung und Ton bitte selbst prüfen.':h.peer?'Musik-Tab wird vorbereitet oder ist nicht erreichbar.':'Hilfsseite noch nicht verbunden. Link gedrückt halten und in neuem Fenster öffnen.';
+    if (!cmd || cmd.action!=='open') return;
+    const value=ready?'open':cmd.status==='open'?'closed':'pending';
+    const key=cmd.request_id+':'+value;
+    if (value==='pending'||h.lastAck===key||cmd.status===value) return;
+    h.lastAck=key;
+    Promise.resolve(ui.ack?.(cmd.request_id,value)).catch(()=>{if(h.lastAck===key)h.lastAck=null;});
+  }
+  function helperChannel() {
+    const h=helperState;
+    if(h.channel) return true;
+    if(!('BroadcastChannel' in window)) return false;
+    h.id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+    h.channel=new BroadcastChannel('hitster-music-helper-'+h.id);
+    h.channel.onmessage=({data:m})=>{
+      if(!m||typeof m.peer!=='string')return;
+      if(m.type==='ready'){
+        if(h.peer&&h.peer!==m.peer&&Date.now()-h.seen<15000)return;
+        h.peer=m.peer;h.seen=Date.now();h.ready=Boolean(m.opened&&m.prepared);
+        helperStatus();
+      }else if(m.type==='ack'&&m.peer===h.peer&&h.pending?.id===m.request){
+        clearTimeout(h.pending.timeout);h.pending=null;
+        if(!m.ok)webNotice('Musik-Hilfsseite: '+(m.reason||'Songlink konnte nicht übergeben werden.'));
+        else document.getElementById('hm-window-notice')?.remove();
+      }
+    };
+    return true;
+  }
+  function mountHelperLobby(container, code, ack) {
+    const h=helperState;
+    if(h.ui) {clearInterval(h.ui.monitor);h.ui=null;}
+    if(!helperChannel())return;
+    if(h.lobby!==code){h.lobby=code;h.command=null;h.lastAck=null;}
+    clearTimeout(h.timer);h.timer=null;h.session=null;h.turn=null;h.latest=null;h.finished=false;
+    const panel=document.createElement('section');panel.className='hm-panel';panel.hidden=true;
+    panel.innerHTML=`<h2>♫ iPad – Musik-Hilfsseite</h2><p class="hm-note">Link gedrückt halten, „In neuem Fenster öffnen“ auswählen. Dort Musik-Tab vorbereiten. Danach zurück zur Lobby und Vollbild aktivieren.</p><a class="hm-link" data-helper-link target="_blank" rel="noopener">Musik-Hilfsseite öffnen</a><p class="hm-feedback" data-helper-status role="status">Noch nicht verbunden.</p><button class="hm-link" type="button" data-helper-ping>Verbindung prüfen</button>`;
+    container.appendChild(panel);
+    const url=new URL('musik-hilfsseite.html',location.href);url.searchParams.set('helper',h.id);
+    panel.querySelector('[data-helper-link]').href=url.href;
+    const ping=()=>{helperSend('ping',{prepare:true});helperStatus();};
+    panel.querySelector('[data-helper-ping]').onclick=ping;
+    h.ui={container:panel,ack,status:panel.querySelector('[data-helper-status]'),monitor:setInterval(()=>{
+      if(!panel.isConnected){clearInterval(h.ui?.monitor);h.ui=null;return;}
+      if(!panel.hidden)ping();
+    },2000)};
+  }
+  function syncHelperLobby(lobby){
+    const h=helperState;
+    if(!h.ui||!h.ui.container.isConnected||lobby?.status!=='waiting'||String(lobby.code)!==h.lobby)return;
+    const cmd=lobby.game_state?.music_window;
+    h.ui.container.hidden=cmd?.target!=='helper'||cmd.action!=='open';
+    if(cmd?.target!=='helper'||cmd.action!=='open'){
+      if(h.command){helperSend('park');h.ready=false;}
+      h.command=null;h.lastAck=null;return;
+    }
+    const changed=h.command?.request_id!==cmd.request_id;
+    if(changed)h.lastAck=null;
+    h.command=cmd;
+    if(changed)helperSend('ping',{prepare:true});
+    helperStatus();
+  }
+  function syncHelperGame(lobby){
+    const h=helperState;
+    if(h.ui){clearInterval(h.ui.monitor);h.ui=null;}
+    if(lobby?.game_state?.music_playback!=='helper')return;
+    if(!helperChannel())return;
+    const code=String(lobby.code||''),session=String(lobby.game_state?.round_session||lobby.id||code);
+    if(h.session!==session){clearTimeout(h.timer);h.timer=null;h.session=session;h.turn=null;h.latest=null;h.finished=false;}
+    h.lobby=code;
+    if(lobby.status==='finished'){
+      if(h.finished)return;
+      h.finished=true;clearTimeout(h.timer);
+      h.timer=setTimeout(()=>{if(h.session===session&&h.finished){helperSend('park');h.ready=false;}},lobby.current_card?.revealed?4250:0);
+      return;
+    }
+    const card=lobby.current_card;
+    if(lobby.status!=='started'||!card?.song)return;
+    const key=JSON.stringify([session,lobby.round_number||1,lobby.current_player_index||0,card.song.id??card.song.spotifyId??null]);
+    h.latest={key,revealed:Boolean(card.revealed)};
+    if(card.revealed){clearTimeout(h.timer);h.timer=null;return;}
+    if(h.turn===key)return;
+    const first=h.turn===null;h.turn=key;clearTimeout(h.timer);
+    h.timer=setTimeout(()=>{
+      h.timer=null;
+      if(h.session!==session||h.finished||h.latest?.key!==key||h.latest.revealed)return;
+      try{
+        if(!h.peer||!h.ready)throw new Error('Musik-Hilfsseite nicht vorbereitet.');
+        const uri=trackUri(String(card.song.spotifyId||''));
+        if(h.pending)clearTimeout(h.pending.timeout);
+        const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36);
+        h.pending={id,timeout:setTimeout(()=>{if(h.pending?.id===id){h.pending=null;webNotice('Keine Rückmeldung der Musik-Hilfsseite. Bitte Chrome-Fenster prüfen.');}},15000)};
+        helperSend('track',{track:uri.slice(14),request:id});
+      }catch(error){webNotice(error.message||String(error));}
+    },first?1500:750);
+  }
+
   let webWindow = null;
   let webCode = '';
   let webSession = null;
@@ -607,13 +719,15 @@
     }, 1000);
     function cleanup() { clearInterval(monitor); if (webLobby?.sync === sync) webLobby = null; }
     webLobby = { sync, cleanup };
+    if (!remote.receiver) mountHelperLobby(container, code, remote.ack);
   }
   function syncWindowLobby(lobby, isBoard) {
-    if (isBoard) webLobby?.sync(lobby);
+    if (isBoard) { webLobby?.sync(lobby); syncHelperLobby(lobby); }
     else mount.remoteStatus?.(lobby?.game_state?.music_window);
   }
   function syncWindowGame(lobby) {
     if (webLobby) webLobby.cleanup();
+    syncHelperGame(lobby);
     if (!lobby || lobby.game_state?.music_playback !== 'window') return;
     const code = String(lobby.code || '');
     switchWebLobby(code);
