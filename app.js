@@ -950,6 +950,7 @@ async function startGame(code, targetCards = 10, gameMode = DEFAULT_GAME_MODE) {
           target_cards: targetCards,
           game_mode: gameMode,
           round_session: createId(),
+          intro_pending: true,
           music_playback: playbackMode,
           phase: "normal",
           correct_streaks: {},
@@ -1006,7 +1007,7 @@ function renderTabletGame() {
   const lobby = currentLobby;
   if (!lobby) return;
 
-  window.HitsterMusicSettings?.syncWindowGame(lobby);
+  if (!lobby.game_state?.intro_pending) window.HitsterMusicSettings?.syncWindowGame(lobby);
 
   const players = lobby.players || [];
   const timelines = lobby.timelines || {};
@@ -1023,6 +1024,16 @@ function renderTabletGame() {
 
   if (lobby.status === "finished" && (!threeBoard || !currentCard?.revealed ||
       threeBoard.dataset.lastRevealKey === turnKey)) {
+    if (threeBoard && typeof window.playBoardFinale === "function" && threeBoard.dataset.finaleDone !== "1") {
+      if (threeBoard.dataset.finaleRunning === "1") return;
+      threeBoard.dataset.finaleRunning = "1";
+      const session=resultSession(lobby), ranking=resultRanking(lobby), winners=ranking.filter(p=>p.cards===ranking[0]?.cards);
+      window.playBoardFinale(winners,ranking[0]?.cards || 0).catch(console.error).finally(()=>{
+        if(currentView!=="tablet-game" || !threeBoard.isConnected || currentLobby?.status!=="finished" || resultSession(currentLobby)!==session)return;
+        threeBoard.dataset.finaleDone="1"; renderTabletGame();
+      });
+      return;
+    }
     renderGameResults(lobby);
     return;
   }
@@ -1046,28 +1057,40 @@ function renderTabletGame() {
     });
   });
 
-  // Startkarten werden nur einmal verteilt; bei späterem Wiedereinstieg
-  // direkt den aktuellen Spielstand anzeigen.
-  if (threeBoard.dataset.startDealDone !== "1") {
-    const freshGame = lobby.status === "started" && (lobby.round_number || 1) === 1 &&
-      playerIndex === 0 && currentCard && !currentCard.revealed &&
-      currentCard.position === null && players.every(p => (timelines[p.id] || []).length === 1);
-    if (freshGame && typeof window.dealStartingCardsFromCenter === "function") {
-      threeBoard.dataset.startDealDone = "0";
-      window.setBoardCards([], -1, players.length);
-      const starterQueue = [{
-        ...timelines[activePlayer.id][0],
-        playerIndex: playerIndex,
-        sideIndex: playerIndex
-      }];
-      window.dealStartingCardsFromCenter(starterQueue, players.length, () => {
-        threeBoard.dataset.startDealDone = "1";
-        renderTabletGame();
-      });
-      return;
+  // Die Startfreigabe ist Teil des gemeinsamen Spielzustands. Bei einem
+  // Neuladen während der Verteilung wird sie wiederholt, danach nicht mehr.
+  if (lobby.game_state?.intro_pending) {
+    if (threeBoard.dataset.startDealDone === "1") return;
+    threeBoard.dataset.startDealDone = "0";
+    const session=resultSession(lobby);
+    const starters=cardsForBoard.filter(c=>c.timelineIndex===0);
+    const state={playerCount:players.length,activePlayerIndex:playerIndex,players:players.map(p=>({...p,score:1,cardsCount:1})),roundNumber:1,targetCards:lobby.game_state?.target_cards||10,phase:"normal",streaks:{},turnKey,modeLabel:GAME_MODES[getLobbyGameMode(lobby)].label};
+    const ready=()=>currentView==="tablet-game" && threeBoard.isConnected && currentLobby?.status==="started" && resultSession(currentLobby)===session;
+    async function releaseIntro(){
+      if(!ready())return;
+      try {
+        const {data:latest,error:readError}=await db.from("game_lobbies").select("*").eq("code",lobby.code).single();
+        if(readError)throw readError;
+        if(!ready() || latest.status!=="started" || resultSession(latest)!==session)return;
+        if(latest.game_state?.intro_pending){
+          const {data,error}=await db.from("game_lobbies").update({game_state:{...latest.game_state,intro_pending:false}}).eq("id",latest.id).eq("status","started").eq("game_state",JSON.stringify(latest.game_state)).select("*");
+          if(error)throw error;
+          if(!data?.length)throw new Error("Startfreigabe geändert – bitte erneut versuchen.");
+          if(!ready())return;
+          // Realtime kann bereits einen neueren Spielzug geliefert haben.
+          if(currentLobby.game_state?.intro_pending)currentLobby=data[0];
+        }else if(currentLobby.game_state?.intro_pending)currentLobby=latest;
+        threeBoard.dataset.startDealDone="1";threeBoard.querySelector(".intro-retry")?.remove();renderTabletGame();
+      }catch(error){
+        console.error("Startfreigabe:",error);if(!ready())return;
+        const retry=document.createElement("button");retry.className="intro-retry";retry.textContent="Verbindung prüfen · Spielstart erneut versuchen";retry.style.cssText="position:absolute;z-index:100;bottom:15%;left:50%;transform:translateX(-50%);padding:16px;background:#102538;color:white;border:1px solid #65fba9;border-radius:12px";
+        threeBoard.querySelector(".intro-retry")?.remove();threeBoard.appendChild(retry);retry.onclick=()=>{retry.remove();releaseIntro();};
+      }
     }
-    threeBoard.dataset.startDealDone = "1";
+    Promise.resolve().then(()=>window.playBoardIntro?.(starters,state)).catch(error=>console.error("Spielbeginn:",error)).then(releaseIntro);
+    return;
   }
+  threeBoard.dataset.startDealDone="1";
 
   const revealPending = Boolean(currentCard?.revealed && threeBoard.dataset.lastRevealKey !== turnKey);
   // Die Datenbank enthält die gewonnene Karte bereits. Vor dem Teleport
@@ -1153,7 +1176,7 @@ function ensureResultStyles() {
   const style = document.createElement("style");
   style.id = "hitster-result-styles";
   style.textContent = `
-    .hr-screen{position:relative;isolation:isolate;width:100%;height:100dvh;min-height:0;box-sizing:border-box;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:clamp(16px,3vw,40px);gap:clamp(10px,1.8vh,22px);color:#f7f7fb;text-align:center;background:radial-gradient(ellipse at 50% 0%,#343c70 0%,transparent 55%),radial-gradient(ellipse at 95% 100%,#1d4b49 0%,transparent 48%),linear-gradient(135deg,#10131c,#171c35);font-family:Arial,Helvetica,sans-serif}
+    .hr-screen{position:relative;isolation:isolate;width:100%;height:100dvh;min-height:0;box-sizing:border-box;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:clamp(16px,3vw,40px);gap:clamp(10px,1.8vh,22px);color:#f7f7fb;text-align:center;background:radial-gradient(ellipse at 50% 10%,#38351f,#0a1422 66%);font-family:Arial,Helvetica,sans-serif}
     .hr-screen *{box-sizing:border-box}.hr-kicker{font-size:clamp(11px,1.4vw,16px);letter-spacing:.25em;color:#b8f36b;font-weight:800;margin:0}.hr-title{font-size:clamp(30px,5vw,62px);line-height:1.04;margin:0;text-shadow:0 6px 24px #0006;animation:hr-in .7s both}.hr-winner{font-size:clamp(19px,2.7vw,34px);font-weight:800;color:#f8df9b;margin:0;animation:hr-in .65s .3s both;overflow-wrap:anywhere;max-width:100%}.hr-list{width:min(960px,100%);display:flex;flex-direction:column;gap:clamp(6px,1vh,12px);margin:0 auto}.hr-row{position:relative;display:grid;grid-template-columns:clamp(35px,5vw,64px) minmax(0,1fr) clamp(72px,12vw,125px);gap:clamp(8px,2vw,24px);align-items:center;padding:clamp(8px,1.35vh,16px) clamp(12px,2vw,24px);border:1px solid #536080;background:#20283eea;border-radius:16px;text-align:left;animation:hr-in .65s var(--delay) both}.hr-row.hr-first{border-color:#f6db86;background:linear-gradient(110deg,#3b382e,#293443);box-shadow:0 0 25px #e6c46b25}.hr-rank{font-size:clamp(19px,3vw,36px);font-weight:900;color:#b7c1d9;text-align:center}.hr-first .hr-rank{color:#f8df9b}.hr-name{font-size:clamp(14px,2vw,24px);font-weight:800;overflow-wrap:anywhere;margin-bottom:6px}.hr-bar{height:clamp(6px,1vh,12px);border-radius:20px;background:#0e1426;overflow:hidden}.hr-fill{display:block;width:var(--score);height:100%;transform-origin:left;border-radius:20px;background:linear-gradient(90deg,#4fa89a,#b8f36b);animation:hr-grow 1.15s calc(var(--delay) + .25s) both}.hr-first .hr-fill{background:linear-gradient(90deg,#e1a949,#ffe6a5)}.hr-score{text-align:right;font-size:clamp(18px,3vw,34px);font-weight:900;line-height:1}.hr-score small{display:block;font-size:clamp(10px,1.2vw,13px);font-weight:400;color:#bbc4d7;margin-top:4px}.hr-footer{color:#c3cbe0;font-size:clamp(12px,1.6vw,16px);margin:0 0 6px}.hr-phone-actions{display:grid;gap:12px;margin:20px 0}.hr-phone-actions button{width:100%}.hr-phone-note{color:#b8f36b;font-size:14px;min-height:2em}.hr-screen.hr-many .hr-row{padding-block:7px;gap:10px}.hr-screen.hr-many .hr-title{font-size:clamp(26px,4vw,48px)}.hr-screen.hr-many .hr-winner{font-size:clamp(16px,2.5vw,28px)}
     @keyframes hr-in{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes hr-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
     @media(prefers-reduced-motion:reduce){.hr-screen *{animation:none!important}}
@@ -1355,6 +1378,10 @@ function renderPhoneGame() {
   if (!activePlayer) return;
 
   ensurePhoneDesign();
+  if (lobby.game_state?.intro_pending) {
+    app.innerHTML=`<div class="hp hp-playing">${phoneHeader("SPIELBEGINN",false)}<div class="hp-content"><div class="hp-status wait" role="status"><div class="hp-disc" aria-hidden="true">♫</div><div><div class="hp-kicker">Mach dich bereit</div><h2>Startkarten werden verteilt</h2><p>Schau auf die Spielzentrale. Gleich geht es los!</p></div></div></div><footer class="hp-foot"><p><span class="hp-pulse"></span> &nbsp; Warte auf den Spielbeginn</p></footer></div>`;
+    return;
+  }
   const oldStrip=app.querySelector('.hp-timeline');
   const oldKey=oldStrip?.dataset.turnKey, oldPosition=oldStrip?.dataset.position;
   const oldLeft=oldStrip?.scrollLeft||0, oldTop=oldStrip?.scrollTop||0;
@@ -1415,7 +1442,7 @@ function attachPhoneGameEvents(lobby) {
 }
 
 async function placeCardAt(position) {
-  if (!currentLobby || !currentPlayer) return;
+  if (!currentLobby || !currentPlayer || currentLobby.game_state?.intro_pending) return;
 
   const lobby = currentLobby;
   const players = lobby.players || [];
@@ -1459,6 +1486,7 @@ async function resolveCard() {
 
   try {
     const lobby = await loadLobby(currentLobby.code);
+    if (lobby.game_state?.intro_pending) return;
     const players = lobby.players || [];
     const playerIndex = lobby.current_player_index || 0;
     const activePlayer = players[playerIndex];
