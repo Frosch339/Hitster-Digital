@@ -178,11 +178,12 @@
         <p class="hm-status" data-hm="status" role="status"></p>
         <a class="hm-link" href="spotify.html" target="_blank" rel="noopener" data-hm="login">Mit Spotify verbinden</a>
         <p class="hm-label">Wiedergabeart</p>
+        <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="window"><span><strong>PC / Laptop</strong><small>Spotify Web Player öffnet sich auf der Spielzentrale automatisch in einem separaten Fenster. Keine eigenen Spotify-Web-API-Aufrufe.</small></span></label>
+        <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="helper"><span><strong>iPad</strong><small>Chrome mit Musik-Hilfsseite im zweiten Fenster. Kein manuelles Verschieben von Tabs und keine eigenen Spotify-Web-API-Aufrufe.</small></span></label>
+        <p class="hm-label">Weitere Wiedergabearten (Test)</p>
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="app"><span><strong>Spotify-App</strong><small>Handy des Spielleiters / Bluetooth-Box</small></span></label>
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="browser"><span><strong>Browser</strong><small>Wiedergabe auf dem Gerät mit geöffnetem Browserplayer</small></span></label>
-        <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="window"><span><strong>Spotify Web Player (Fenster)</strong><small>Normale Spotify-Links im separaten Browserfenster; keine eigenen Spotify-Web-API-Aufrufe.</small></span></label>
         <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="receiver"><span><strong>Spotify – Web-App mit Musikempfänger</strong><small>Für das iPad: Vollbild-Web-App und separater Chrome-Musikempfänger auf demselben Gerät.</small></span></label>
-        <label class="hm-choice"><input type="radio" name="hitster-music-mode" value="helper"><span><strong>Spotify – iPad mit zwei Chrome-Fenstern</strong><small>Getestete Musik-Hilfsseite, ohne Verschieben eines Tabs und ohne eigene Web-API.</small></span></label>
         <div data-hm="window" hidden>
           <p class="hm-feedback" data-hm="window-status" role="status" aria-live="polite">Noch kein Fenster angefordert.</p>
           <button type="button" class="hm-link" data-hm="window-reopen">Spotify-Fenster erneut öffnen</button>
