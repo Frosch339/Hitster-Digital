@@ -15,8 +15,9 @@
 <a class="action" id="bridge-link" rel="opener">Spotify-Fenster vorbereiten</a>
 <p>2. Wechsle zurück zu dieser Testseite. Falls noch nicht verbunden, tippe auf „Fenster verbinden“.</p>
 <button id="connect">Fenster verbinden</button>
-<p>3. Lade den ersten Song. Starte ihn gegebenenfalls im Spotify-Fenster und kehre hierher zurück.</p>
-<button id="first" disabled>Billie Jean laden</button>
+<p>3. Lade den ersten Song nach 10 Sekunden. Bleibe auf dieser Seite und berühre das iPad nicht.</p>
+<button id="probe" disabled>Fensterverbindung prüfen (ohne Spotify)</button>
+<button id="first" disabled>Billie Jean in 10 Sekunden laden</button>
 <p>4. Teste den automatischen Wechsel. Bleibe auf dieser Seite.</p>
 <button id="second" disabled>Anderen Song in 10 Sekunden laden</button>
 <button id="cancel" disabled>Countdown abbrechen</button>
@@ -39,7 +40,8 @@ if(bridgeId && /^[a-z0-9-]+$/i.test(bridgeId)){
   window.hitsterContextTestId=bridgeId;
   let hasOpener=false;
   try{if(window.opener && !window.opener.closed){window.opener.postMessage({type:'hitster-context-ready',id:bridgeId},location.origin);hasOpener=true;}}catch(e){}
-  $('bridge-status').textContent=hasOpener?'Verbindungsnachricht gesendet.':'Chrome hat keine direkte Verbindung zur ersten Seite bereitgestellt. Dort kann „Fenster verbinden“ getestet werden.';
+  window.addEventListener('hashchange',()=>{if(location.hash==='#verbindungstest')$('bridge-status').textContent='Testsignal empfangen. Die erste Seite kann dieses Fenster ändern.';});
+  $('bridge-status').textContent=location.hash==='#verbindungstest'?'Testsignal empfangen. Die erste Seite kann dieses Fenster ändern.':hasOpener?'Verbindungsnachricht gesendet.':'Chrome hat keine direkte Verbindung zur ersten Seite bereitgestellt. Dort kann „Fenster verbinden“ getestet werden.';
 }else{
   $('controller').hidden=false;
   const id=crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -49,7 +51,7 @@ if(bridgeId && /^[a-z0-9-]+$/i.test(bridgeId)){
   let receiver=null,started=false,timer=null,ticker=null;
   const status=msg=>$('status').textContent=msg;
   const live=()=>{try{return !!receiver && !receiver.closed;}catch(e){return false;}};
-  function update(){const busy=timer!==null;$('connect').disabled=busy||started;$('first').disabled=busy||!live();$('second').disabled=busy||!started||!live();$('cancel').disabled=!busy;}
+  function update(){const busy=timer!==null;$('connect').disabled=busy||started;$('probe').disabled=busy||started||!live();$('first').disabled=busy||!live()||started;$('second').disabled=busy||!started||!live();$('cancel').disabled=!busy;}
   function attach(candidate){try{if(!candidate || candidate.closed || candidate===window || candidate.hitsterContextTestId!==id)return false;receiver=candidate;status('Das vorbereitete Fenster ist verbunden. Jetzt Billie Jean laden.');update();return true;}catch(e){return false;}}
   window.addEventListener('message',e=>{if(!started && e.origin===location.origin && e.data?.type==='hitster-context-ready' && e.data.id===id)attach(e.source);});
   $('connect').onclick=()=>{
@@ -62,7 +64,8 @@ if(bridgeId && /^[a-z0-9-]+$/i.test(bridgeId)){
     update();
   };
   function navigate(url){if(!live())throw new Error('Das Fenster ist nicht mehr erreichbar.');receiver.location.href=url;}
-  $('first').onclick=()=>{try{navigate(tracks[0]);started=true;status('Erster Spotify-Link übergeben. Musik im Spotify-Fenster prüfen und hierher zurückkehren.');}catch(e){status(e.message);}update();};
+  $('probe').onclick=()=>{try{if(!live())throw new Error('Fenster nicht erreichbar.');const u=new URL(link.href);u.hash='verbindungstest';receiver.location.href=u.href;status('Testsignal gesendet. Prüfe, ob im zweiten Fenster Testsignal empfangen steht.');}catch(e){status('Verbindungstest fehlgeschlagen: '+e.message);}};
+  $('first').onclick=()=>{if(timer!==null||!live()||started)return;const end=Date.now()+10000;$('count').textContent='10 s';status('Erster Link wird ohne direkte Berührung geladen. Bitte hier bleiben.');ticker=setInterval(()=>{$('count').textContent=Math.max(0,Math.ceil((end-Date.now())/1000))+' s';},150);timer=setTimeout(()=>{stopTimer();try{navigate(tracks[0]);started=true;$('count').textContent='Link übergeben';status('Erster Spotify-Link übergeben. Prüfe das zweite Fenster und ob die Spotify-App geöffnet wurde.');}catch(e){$('count').textContent='Fehler';status('Linkwechsel fehlgeschlagen: '+e.message);}update();},10000);update();};
   function stopTimer(){clearTimeout(timer);clearInterval(ticker);timer=null;ticker=null;update();}
   $('second').onclick=()=>{if(timer!==null||!live()||!started)return;const end=Date.now()+10000;$('count').textContent='10 s';status('Automatischer Linkwechsel vorbereitet. Bitte hier bleiben.');ticker=setInterval(()=>{$('count').textContent=Math.max(0,Math.ceil((end-Date.now())/1000))+' s';},150);timer=setTimeout(()=>{stopTimer();try{navigate(tracks[1]);$('count').textContent='Link gewechselt';status('Zweiter Spotify-Link übergeben. Prüfe, ob der Song im selben Fenster selbstständig startet.');}catch(e){$('count').textContent='Fehler';status('Linkwechsel fehlgeschlagen: '+e.message);}update();},10000);update();};
   $('cancel').onclick=()=>{stopTimer();$('count').textContent='';status('Countdown abgebrochen.');};
