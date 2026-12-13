@@ -308,7 +308,7 @@
     el('auto').onchange = () => {
       if (armedCode !== code) {
         if (timer !== null) clearTimeout(timer);
-        timer = null; lastTurnKey = null; latest = null; finishScheduled = false; playingDevice = null;
+        timer = null; lastTurnKey = null; latest = null; finishScheduled = false; playingDevice = null; appSession = null;
         gameMessage = ''; gameError = false;
       }
       armedCode = code;
@@ -386,6 +386,7 @@
   let queue = Promise.resolve();
   let playingDevice = null;
   let finishScheduled = false;
+  let appSession = null;
   let gameMessage = '';
   let gameError = false;
 
@@ -414,9 +415,15 @@
     if (!lobby || !player || !lobby.players?.some(p => p.id === player.id && p.isHost)) return;
     if (lobby.game_state?.music_playback === 'window') return;
     if (!armedCode || String(lobby.code) !== armedCode || testMode === 'off' || mode() !== 'app') return;
+    const session = String(lobby.game_state?.round_session || lobby.id || lobby.code);
+    if (appSession !== session) {
+      appSession = session;
+      clearTimeout(timer); timer = null; lastTurnKey = null; latest = null;
+      finishScheduled = false; playingDevice = null; gameMessage = ''; gameError = false;
+    }
     const card = lobby.current_card;
     const song = card?.song;
-    const key = JSON.stringify([lobby.id || lobby.code, lobby.round_number || 1,
+    const key = JSON.stringify([session, lobby.round_number || 1,
       lobby.current_player_index || 0, song?.id ?? song?.spotifyId ?? null]);
     latest = { key, status: lobby.status, revealed: Boolean(card?.revealed) };
     if (gameMessage) paintGameStatus();
@@ -427,7 +434,7 @@
       finishScheduled = true;
       const finishedCode = armedCode;
       setTimeout(() => enqueue(async () => {
-        if (armedCode !== finishedCode || latest?.status !== 'finished') return;
+        if (armedCode !== finishedCode || appSession !== session || latest?.status !== 'finished') return;
         if (testMode === 'spotify' && playingDevice) {
           await request('/pause?device_id=' + encodeURIComponent(playingDevice), 'PUT');
           playingDevice = null;
@@ -451,7 +458,7 @@
     timer = setTimeout(() => {
       timer = null;
       enqueue(async () => {
-        if (armedCode !== expectedCode || latest?.key !== key || latest?.status !== 'started' || latest.revealed) return;
+        if (armedCode !== expectedCode || appSession !== session || latest?.key !== key || latest?.status !== 'started' || latest.revealed) return;
         const uri = trackUri(String(spotifyId || '')); // Keine Suche und kein Fallback auf die Spotify-Such-API.
         if (testMode === 'simulation') { report('♫ Simulation: neuer Song erkannt. Keine Spotify-Abfrage.'); return; }
         if (testMode !== 'spotify') return;
@@ -467,6 +474,7 @@
   // Kein SDK, kein Zugriff auf den Spotify-Seiteninhalt und keine Web-API.
   let webWindow = null;
   let webCode = '';
+  let webSession = null;
   let webTurnKey = null;
   let webTimer = null;
   let webLatest = null;
@@ -515,6 +523,7 @@
     resetWebTurn();
     if (!webAvailable()) { webWindow = null; webParked = false; }
     webCode = code;
+    webSession = null;
   }
   let webLobby = null;
   function mountWindowLobby(container, lobbyCode, remote = {}) {
@@ -523,10 +532,11 @@
     ensureStyles();
     const code = String(lobbyCode || '');
     switchWebLobby(code);
+    if (webFinished) { parkWebWindow(); resetWebTurn(); webSession = null; }
     container.innerHTML = `
       <section class="hm-panel" aria-label="Spotify Web Player">
         <h2>♫ Spotify Web Player</h2>
-        <p class="hm-note">Wähle die Fensterlösung am Handy. Das Spotify-Fenster wird automatisch angefordert. Wenn der Browser es blockiert, öffne es hier einmal manuell. Bei Bedarf bei Spotify anmelden und zum Spielbrett zurückkehren. Fenster oder Tab offen lassen. Nach Spielende bleibt das Fenster für das nächste Spiel geöffnet. Auf dem iPad den Spotify-Tab bei Bedarf einmal in ein eigenes Chrome-Fenster verschieben.</p>
+        <p class="hm-note">Wähle die Fensterlösung am Handy. Das Spotify-Fenster wird automatisch angefordert. Wenn der Browser es blockiert, öffne es hier einmal manuell. Bei Bedarf bei Spotify anmelden und zum Spielbrett zurückkehren. Fenster oder Tab offen lassen. Nach Spielende bleibt das Fenster für die nächste Runde geöffnet. Auf dem iPad den Spotify-Tab bei Bedarf einmal in ein eigenes Chrome-Fenster verschieben.</p>
         <button type="button" class="hm-link" data-web-open>Spotify-Fenster öffnen</button>
         <button type="button" class="hm-link" data-web-close>Spotify-Fenster schließen</button>
         <p class="hm-feedback" data-web-status role="status">Noch kein Spotify-Fenster geöffnet.</p>
@@ -603,13 +613,17 @@
     if (!lobby || lobby.game_state?.music_playback !== 'window') return;
     const code = String(lobby.code || '');
     switchWebLobby(code);
+    const session = String(lobby.game_state?.round_session || lobby.id || code);
+    if (webSession !== session) {
+      resetWebTurn(); webSession = session;
+    }
     if (lobby.status === 'finished') {
       if (webFinished) return; // Realtime-Duplikate dürfen den Stopp-Timer nicht löschen.
       clearTimeout(webTimer); webTimer = null;
       webFinished = true;
       const park = () => {
         webTimer = null;
-        if (webCode !== code || !webFinished) return;
+        if (webCode !== code || webSession !== session || !webFinished) return;
         parkWebWindow();
       };
       webTimer = setTimeout(park, lobby.current_card?.revealed ? 4250 : 0);
@@ -617,7 +631,7 @@
     }
     const card = lobby.current_card;
     if (lobby.status !== 'started' || !card?.song) return;
-    const key = JSON.stringify([lobby.id || code, lobby.round_number || 1, lobby.current_player_index || 0, card.song.id ?? card.song.spotifyId ?? null]);
+    const key = JSON.stringify([session, lobby.round_number || 1, lobby.current_player_index || 0, card.song.id ?? card.song.spotifyId ?? null]);
     webLatest = { key, revealed: Boolean(card.revealed) };
     if (card.revealed) { clearTimeout(webTimer); webTimer = null; return; }
     if (key === webTurnKey) return;
@@ -626,7 +640,7 @@
     clearTimeout(webTimer);
     webTimer = setTimeout(() => {
       webTimer = null;
-      if (webCode !== code || webLatest?.key !== key || webLatest.revealed || webFinished) return;
+      if (webCode !== code || webSession !== session || webLatest?.key !== key || webLatest.revealed || webFinished) return;
       try {
         if (!webAvailable()) throw new Error('Spotify-Fenster nicht erreichbar. Bitte das Fenster in der Lobby der Spielzentrale vor dem Spielstart öffnen.');
         const uri = trackUri(String(card.song.spotifyId || ''));
