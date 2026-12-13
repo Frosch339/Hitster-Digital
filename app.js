@@ -2050,7 +2050,9 @@ function initializeApp() {
   } else if (joinCode) {
     openJoinLink(joinCode);
   } else {
-    showStartseite();
+    // Hauptadresse: direkt eine neue Lobby erstellen.
+    // Host- und Beitrittslinks bleiben unverändert.
+    createGame();
   }
 }
 
