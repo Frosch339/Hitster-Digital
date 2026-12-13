@@ -422,6 +422,91 @@ for (const event of ["fullscreenerror", "webkitfullscreenerror"]) {
 // TABLET – LOBBY
 // ==========================================
 
+// Separates Lobby-Design; wird nur in der Spielzentrale angewendet.
+function ensureHostLobbyDesign() {
+  if (document.getElementById("hitster-neon-lobby-style")) return;
+  const style = document.createElement("style");
+  style.id = "hitster-neon-lobby-style";
+  style.textContent = `
+/* Neon-Lobby: nur die Spielzentrale, kein Eingriff in Spiel- oder Handyansicht. */
+body:has(#app.lobby-screen) {padding:0; background:#080d18;}
+#app.startseite.lobby-screen {position:relative; isolation:isolate; display:flex; flex-direction:column; width:100%; max-width:none; min-height:100vh; min-height:100dvh; margin:0; padding:clamp(16px,2.4vw,36px); border:0; border-radius:0; box-shadow:none; text-align:left; overflow:hidden; background:radial-gradient(ellipse at 50% 32%,#163d3d 0%,#0d1a2a 38%,#080d18 76%); color:#f0f8ff; font-family:'Segoe UI',Arial,sans-serif;}
+#app.lobby-screen .hl-scene {position:absolute; inset:0; z-index:-1; pointer-events:none; overflow:hidden;}
+#app.lobby-screen .hl-scene::before {content:'';position:absolute;inset:-25%;background:repeating-linear-gradient(117deg,transparent 0 145px,#6de4d80b 146px 147px,transparent 148px 248px);transform:rotate(-6deg);mask-image:linear-gradient(180deg,#000,transparent 88%);}
+#app.lobby-screen .hl-poly {position:absolute;inset:0;opacity:.5;animation:hlDrift 13s ease-in-out infinite alternate;}
+#app.lobby-screen .hl-poly.a {background:linear-gradient(140deg,#2c9c8738,transparent 65%);clip-path:polygon(0 0,45% 0,9% 83%);}
+#app.lobby-screen .hl-poly.b {background:linear-gradient(250deg,#408bc64f,transparent 65%);clip-path:polygon(100% 0,66% 0,94% 80%);animation-delay:-5s;}
+#app.lobby-screen .hl-poly.c {background:linear-gradient(0deg,#40d9a333,transparent 70%);clip-path:polygon(0 100%,50% 40%,100% 100%);animation-delay:-9s;}
+#app.lobby-screen .hl-orbit {position:absolute; width:740px;height:740px;left:50%;top:43%;transform:translate(-50%,-50%);border:1px solid #6affc417;border-radius:50%;box-shadow:0 0 0 45px #6affc408,0 0 0 95px #6affc407,0 0 0 150px #6affc405;animation:hlOrbit 9s ease-in-out infinite alternate;}
+#app.lobby-screen .hl-gridfloor {position:absolute;left:-30%;right:-30%;bottom:-45%;height:100%;background:linear-gradient(#5bdfba16 1px,transparent 1px),linear-gradient(90deg,#5bdfba16 1px,transparent 1px);background-size:70px 70px;transform:perspective(430px) rotateX(56deg);mask-image:linear-gradient(0deg,#000,transparent 95%);}
+#app.lobby-screen .hl-header {display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:1550px;width:100%;margin:0 auto 24px;}
+#app.lobby-screen .hl-brand {display:flex;gap:13px;align-items:center;min-width:0;}
+#app.lobby-screen .hl-brand-disc {width:52px;height:52px;border:1px solid #65fba9;border-radius:50%;display:grid;place-items:center;flex:none;color:#b8ffe0;background:repeating-radial-gradient(circle,#11283a 0 3px,#16394b 4px 5px,#11283a 6px 8px);box-shadow:0 0 24px #65fba935;font-size:25px;}
+#app.lobby-screen .hl-brand small {display:block;letter-spacing:3px;color:#75e8b8;font-size:11px;font-weight:800;}
+#app.lobby-screen .hl-brand h1 {font-size:clamp(24px,3vw,39px);line-height:1.04;letter-spacing:-1.3px;font-weight:800;margin:3px 0 0;color:#f5fbff;}
+#app.lobby-screen .hl-wait {display:flex;align-items:center;gap:9px;color:#c5f8df;font-size:12px;letter-spacing:1.2px;font-weight:700;white-space:nowrap;padding:11px 15px;border:1px solid #65fba938;border-radius:99px;background:#10261f9c;}
+#app.lobby-screen .hl-dot {display:inline-block;width:8px;height:8px;border-radius:50%;background:#65fba9;box-shadow:0 0 14px #65fba9;animation:hlPulse 2.4s ease-in-out infinite;flex:none;}
+#app.lobby-screen .lobby-layout {display:grid;grid-template-columns:minmax(246px,.9fr) minmax(210px,1fr) minmax(275px,1.08fr);align-items:stretch;gap:clamp(12px,1.7vw,24px);width:100%;max-width:1550px;margin:auto;}
+#app.lobby-screen .hl-panel {position:relative;min-width:0;padding:clamp(14px,1.5vw,25px);background:linear-gradient(155deg,#16283bd9,#0d1728ed 60%);border:1px solid #79e1c32b;border-radius:22px;box-shadow:0 22px 65px #0005,inset 0 1px 0 #e1fff80a;}
+#app.lobby-screen .hl-panel::before {content:'';position:absolute;top:-1px;left:18%;right:18%;height:1px;background:linear-gradient(90deg,transparent,#65fba9,transparent);box-shadow:0 0 14px #65fba970;pointer-events:none;}
+#app.lobby-screen .hl-kicker {display:flex;align-items:center;gap:8px;color:#7ce6bc;font-weight:800;font-size:10px;letter-spacing:2px;margin:0 0 8px;}
+#app.lobby-screen .hl-num {display:grid;place-items:center;width:24px;height:24px;border:1px solid #65fba94d;border-radius:7px;letter-spacing:0;background:#17382f;color:#a8ffda;}
+#app.lobby-screen .hl-panel h2 {margin:0 0 8px;font-size:clamp(20px,2vw,27px);line-height:1.15;letter-spacing:-.4px;color:#f0f8ff;}
+#app.lobby-screen .hl-copy {font-size:13px;color:#a7bacd;line-height:1.5;margin:0 0 14px;}
+#app.lobby-screen .qr-section {text-align:center;display:flex;flex-direction:column;align-items:center;}
+#app.lobby-screen .qr-section .hl-kicker {align-self:flex-start;}
+#app.lobby-screen .hl-qr-frame {position:relative;padding:11px;border:1px solid #65fba95c;border-radius:21px;background:#122e33;box-shadow:0 0 36px #38d99b18;}
+#app.lobby-screen .hl-qr-frame::before,#app.lobby-screen .hl-qr-frame::after {content:'';position:absolute;pointer-events:none;width:24px;height:24px;border:2px solid #93ffcc;}
+#app.lobby-screen .hl-qr-frame::before {left:-2px;top:-2px;border-right:0;border-bottom:0;border-radius:21px 0 0 0;}
+#app.lobby-screen .hl-qr-frame::after {right:-2px;bottom:-2px;border-left:0;border-top:0;border-radius:0 0 21px 0;}
+#app.lobby-screen #qrcode {margin:0;padding:9px;width:fit-content;max-width:100%;min-width:0;min-height:0;background:#fff;border-radius:10px;}
+#app.lobby-screen #qrcode canvas,#app.lobby-screen #qrcode img {max-width:100%;height:auto;}
+#app.lobby-screen .hl-code-label {font-size:10px;letter-spacing:2px;font-weight:800;color:#9eb4c5;margin:18px 0 5px;}
+#app.lobby-screen .game-code {font-size:clamp(32px,3.8vw,48px);font-weight:800;letter-spacing:5px;font-variant-numeric:tabular-nums;color:#b6ffda;line-height:1.1;text-shadow:0 0 20px #65fba940;}
+#app.lobby-screen .hl-fullscreen {margin-top:auto;padding-top:17px;width:100%;}
+#app.lobby-screen #host-fullscreen-toggle {margin:0;max-width:none;padding:11px 9px;border:1px solid #80d5bd47;border-radius:10px;color:#dcf7ed;background:#16332f;font-size:13px;}
+#app.lobby-screen #host-fullscreen-status {font-size:11px;line-height:1.4;margin:8px 0 0;color:#91a9bc;}
+#app.lobby-screen .players-section {display:flex;flex-direction:column;}
+#app.lobby-screen .hl-playerhead {display:flex;justify-content:space-between;align-items:center;gap:8px;}
+#app.lobby-screen .hl-count {font-size:12px;font-weight:800;padding:6px 9px;color:#acffda;border-radius:8px;background:#1a3a34;border:1px solid #5ae1b333;white-space:nowrap;}
+#app.lobby-screen .player-list {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start;margin:5px 0 12px;}
+#app.lobby-screen .player-item {display:flex;justify-content:flex-start;gap:10px;min-width:0;padding:9px 10px;background:linear-gradient(110deg,var(--hl-tint,#194335),#162234 68%);border:1px solid #c4e9e31b;border-radius:12px;min-height:52px;animation:hlJoin .45s cubic-bezier(.15,.7,.2,1) both;}
+#app.lobby-screen .hl-avatar {width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--hl-accent,#65fba9);color:#091725;font-size:16px;font-weight:900;box-shadow:0 0 12px var(--hl-tint);}
+#app.lobby-screen .hl-playertext {min-width:0;flex:1;display:grid;gap:2px;}
+#app.lobby-screen .hl-name {font-size:15px;line-height:1.15;font-weight:800;overflow-wrap:anywhere;}
+#app.lobby-screen .hl-joined {font-size:10px;color:#a3b8c6;letter-spacing:.3px;}
+#app.lobby-screen .host-label {flex:none;font-size:9px;padding:5px 6px;border-radius:6px;background:#153e32;color:#9effd2;border:1px solid #65fba93c;}
+#app.lobby-screen .hl-playerindex {font-size:11px;color:#a9c5d3;font-weight:600;}
+#app.lobby-screen .hl-empty {display:grid;justify-items:center;text-align:center;padding:30px 8px;gap:10px;border:1px dashed #7cd9c13b;border-radius:15px;background:#0d192780;color:#a7bacd;font-size:13px;}
+#app.lobby-screen .hl-empty strong {color:#eefbf7;font-size:16px;}
+#app.lobby-screen .hl-empty-icon {font-size:28px;color:#8ef6c5;}
+#app.lobby-screen #host-status {margin:auto 0 0;padding-top:12px;border-top:1px solid #b8efdf1b;color:#a4b9c9;font-size:12px;line-height:1.5;}
+#app.lobby-screen .hl-music {display:flex;flex-direction:column;}
+#app.lobby-screen .hl-music-mount {min-width:0;}
+#app.lobby-screen .hl-music-mount .hm-panel {margin:8px 0 0;padding:12px;border-radius:13px;background:#0c1828b8;border-color:#76d4ba2b;}
+#app.lobby-screen .hl-music-mount .hm-panel h2 {font-size:16px;margin:0 0 6px;color:#e0fff1;}
+#app.lobby-screen .hl-music-mount .hm-note {margin:7px 0 0;font-size:11px;line-height:1.4;color:#a5bacd;}
+#app.lobby-screen .hl-music-mount .hm-feedback {margin:9px 0 0;font-size:12px;line-height:1.4;color:#c1e5d7;}
+#app.lobby-screen .hl-music-mount .hm-link {font-size:12px;line-height:1.3;padding:9px 7px;margin:8px 0 0;max-width:none;border-color:#65fba94b;border-radius:9px;color:#b6ffda;background:#16342e;}
+#app.lobby-screen .hl-music-mount [data-web-close] {background:transparent;color:#a5bacd;border-color:#69819c40;}
+#app.lobby-screen .hl-music-mount .hm-panel[hidden] {display:none!important;}
+#app.lobby-screen .hl-footer {max-width:1550px;width:100%;margin:22px auto 0;display:flex;align-items:center;gap:14px;justify-content:space-between;color:#91aabb;font-size:11px;letter-spacing:.7px;}
+#app.lobby-screen .hl-beats {display:flex;gap:4px;align-items:center;height:26px;opacity:.7;}
+#app.lobby-screen .hl-beats i {display:block;width:3px;height:19px;border-radius:8px;background:linear-gradient(#43dff2,#65fba9);box-shadow:0 0 10px #65fba935;transform-origin:center;animation:hlBeat var(--hl-speed,1.8s) ease-in-out infinite alternate;animation-delay:var(--hl-delay,0s);}
+@keyframes hlOrbit {to{transform:translate(-50%,-50%) scale(1.09);opacity:.65}}
+@keyframes hlBeat {from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+@keyframes hlPulse {50%{opacity:.5;box-shadow:0 0 4px #65fba9}}
+@keyframes hlDrift {to{transform:translate(1.6%,-1.2%) scale(1.06);opacity:.85}}
+@keyframes hlJoin {from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@media(min-width:1450px) {#app.lobby-screen .player-list {grid-template-columns:repeat(2,minmax(0,1fr));}#app.lobby-screen .player-item {flex-wrap:wrap;}#app.lobby-screen .hl-playertext{flex-basis:60%;} }
+@media(max-width:850px) {#app.lobby-screen .lobby-layout{grid-template-columns:repeat(2,minmax(0,1fr));}#app.lobby-screen .hl-music{grid-column:1/-1;}#app.lobby-screen .hl-music-mount{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;} }
+@media(max-width:560px) {#app.lobby-screen .lobby-layout{grid-template-columns:minmax(0,1fr);}#app.lobby-screen .hl-music{grid-column:auto;}#app.lobby-screen .hl-header{align-items:flex-start;flex-wrap:wrap;margin-bottom:16px;}#app.lobby-screen .hl-wait{font-size:10px;padding:8px 10px;}#app.lobby-screen .hl-footer{flex-wrap:wrap;}#app.lobby-screen .hl-beats{display:none;} }
+@media(max-height:900px) and (min-width:851px) {#app.startseite.lobby-screen{padding:18px 22px;}#app.lobby-screen .hl-header{margin-bottom:16px;}#app.lobby-screen .hl-footer{margin-top:14px;}#app.lobby-screen .hl-panel{padding:15px;}#app.lobby-screen .player-item{min-height:44px;padding:6px 8px;}#app.lobby-screen .hl-avatar{width:30px;height:30px;}#app.lobby-screen .player-list{gap:6px;} }
+@media(prefers-reduced-motion:reduce) {#app.lobby-screen .hl-poly,#app.lobby-screen .hl-orbit,#app.lobby-screen .hl-dot,#app.lobby-screen .hl-beats i,#app.lobby-screen .player-item{animation:none!important;} }
+`;
+  document.head.appendChild(style);
+}
+
 async function showHostLobby(code) {
   stopRealtime();
   currentView = "host-lobby";
@@ -430,54 +515,66 @@ async function showHostLobby(code) {
   app.classList.add("startseite", "lobby-screen");
   app.classList.remove("game-screen");
 
+  ensureHostLobbyDesign();
   app.innerHTML = `
+    <div class="hl-scene" aria-hidden="true"><div class="hl-poly a"></div><div class="hl-poly b"></div><div class="hl-poly c"></div><div class="hl-orbit"></div><div class="hl-gridfloor"></div></div>
+    <header class="hl-header">
+      <div class="hl-brand"><div class="hl-brand-disc" aria-hidden="true">♫</div><div><small>HITSTER DIGITAL</small><h1>Deine Lobby</h1></div></div>
+      <div class="hl-wait"><span class="hl-dot"></span> WARTET AUF SPIELSTART</div>
+    </header>
     <div class="lobby-layout">
-      <section class="qr-section">
-        <p class="untertitel">SPIELZENTRALE</p>
-        <h1>Deine Lobby</h1>
-
-        <p class="beschreibung">
-          Scanne den QR-Code mit deinem Smartphone,
-          um dem Spiel beizutreten.
-        </p>
-
-        <div id="qrcode"></div>
-
-        <p class="hinweis">ODER GIB DEN SPIELCODE EIN</p>
+      <section class="qr-section hl-panel">
+        <p class="hl-kicker"><span class="hl-num">01</span> BEITRETEN</p>
+        <h2>Scan &amp; Play</h2>
+        <p class="hl-copy">QR-Code mit dem Smartphone scannen.</p>
+        <div class="hl-qr-frame"><div id="qrcode"></div></div>
+        <p class="hl-code-label">ODER SPIELCODE EINGEBEN</p>
         <div class="game-code">${escapeHtml(code)}</div>
-        <button id="host-fullscreen-toggle" class="secondary" type="button" aria-pressed="false" style="margin-top:16px;">Vollbild aktivieren</button>
-        <p id="host-fullscreen-status" class="hinweis" role="status" aria-live="polite" style="margin:8px 0 0;">Vollbild wird geprüft …</p>
+        <div class="hl-fullscreen">
+          <button id="host-fullscreen-toggle" class="secondary" type="button" aria-pressed="false">Vollbild aktivieren</button>
+          <p id="host-fullscreen-status" role="status" aria-live="polite">Vollbild wird geprüft …</p>
+        </div>
       </section>
-
-      <section class="players-section">
-        <p class="untertitel">SPIELRUNDE</p>
-        <h2>Spieler</h2>
-
-        <div id="player-list" class="player-list">
-          <p class="hinweis">Warte auf Spieler ...</p>
-          </div>
-
-        <p id="host-status" class="hinweis">
-          Sobald Spieler beitreten, erscheinen sie hier.
-        </p>
+      <section class="players-section hl-panel">
+        <p class="hl-kicker"><span class="hl-num">02</span> SPIELRUNDE</p>
+        <div class="hl-playerhead"><h2>Mitspieler</h2><span class="hl-count" id="hl-player-count">0 Spieler</span></div>
+        <p class="hl-copy">Wer ist heute dabei?</p>
+        <div id="player-list" class="player-list" aria-live="polite"></div>
+        <p id="host-status" role="status">Warte auf Mitspieler …</p>
+      </section>
+      <section class="hl-music hl-panel">
+        <p class="hl-kicker"><span class="hl-num">03</span> MUSIK</p>
+        <h2>Soundcheck</h2>
+        <p class="hl-copy">Wiedergabeart am Handy des Spielleiters auswählen.</p>
+        <div id="hl-music-mount" class="hl-music-mount"></div>
       </section>
     </div>
+    <footer class="hl-footer"><span>DEIN SMARTPHONE IST DEIN CONTROLLER.</span><div class="hl-beats" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="--hl-speed:${1.05+(i%7)*.21}s;--hl-delay:-${(i*.31)%2}s"></i>`).join("")}</div><span>SPIELSTART AM HANDY</span></footer>
   `;
   document.querySelector("#host-fullscreen-toggle")
     .addEventListener("click", toggleHostFullscreen);
   hostFullscreenMessage = "";
   refreshHostFullscreenButton();
 
-  const musicWindowContainer = document.createElement("div");
-
-  document.querySelector(".players-section")
-    .appendChild(musicWindowContainer);
-
+  const musicWindowContainer = document.querySelector("#hl-music-mount");
   window.HitsterMusicSettings?.mountWindowLobby(
     musicWindowContainer,
     code,
     { ack: (requestId, status) => acknowledgeMusicWindow(code, requestId, status) }
   );
+  // Nur sichtbare Hilfetexte kürzen; Musiksteuerung und alle Statusmeldungen bleiben erhalten.
+  const pcPanel = musicWindowContainer.querySelector('[aria-label="Spotify Web Player"]');
+  if (pcPanel) {
+    pcPanel.querySelector("h2").textContent = "PC / Laptop";
+    const notes = pcPanel.querySelectorAll(".hm-note");
+    if (notes[0]) notes[0].textContent = "Spotify-Fenster am Handy anfordern. Bei einer Blockierung hier öffnen, anmelden und offen lassen.";
+    if (notes[1]) notes[1].textContent = "Ton und Anmeldung selbst prüfen. Das Fenster bleibt für weitere Runden erhalten.";
+  }
+  const helperPanel = musicWindowContainer.querySelector('[data-helper-link]')?.closest('.hm-panel');
+  if (helperPanel) {
+    const note = helperPanel.querySelector('.hm-note');
+    if (note) note.textContent = "Link gedrückt halten, in neuem Fenster öffnen, Musik-Tab vorbereiten und Spotify laden lassen. Danach zurück zur Lobby.";
+  }
   const joinUrl = new URL(location.href);
   joinUrl.search = "";
   joinUrl.searchParams.set("join", code);
@@ -512,31 +609,38 @@ async function showHostLobby(code) {
 function renderHostLobby(players, status) {
   const list = document.querySelector("#player-list");
   const statusText = document.querySelector("#host-status");
-
+  const count = document.querySelector("#hl-player-count");
   if (!list) return;
-
-  if (!players.length) {
-    list.innerHTML = `
-      <p class="hinweis">Noch keine Spieler beigetreten.</p>
-    `;
-  } else {
-    list.innerHTML = players.map((player, index) => `
-      <div class="player-item">
-        <span>${index + 1}. ${escapeHtml(player.name)}</span>
-        ${
-          player.isHost
-            ? '<span class="host-label">SPIELLEITER</span>'
-            : ""
-        }
-      </div>
-    `).join("");
+  const palette = [["#65fba9","#194335"],["#7bdcf5","#17394e"],["#bb9bff","#322b55"],["#f0a2ce","#462c46"],["#f4cd83","#483b2d"]];
+  // Bei Musik-Statusupdates unveränderte Spielerliste nicht erneut animieren.
+  const signature = JSON.stringify(players.map(p => [p.id, p.name, Boolean(p.isHost)]));
+  if (list.dataset.signature !== signature) {
+    const old = new Map(Array.from(list.querySelectorAll("[data-hl-player]")).map(el => [el.dataset.hlPlayer, el]));
+    if (!players.length) {
+      list.innerHTML = `<div class="hl-empty"><span class="hl-empty-icon" aria-hidden="true">♫</span><strong>Die Bühne ist bereit</strong><span>Scanne den QR-Code und sei als Erster dabei.</span></div>`;
+    } else {
+      const fragment = document.createDocumentFragment();
+      players.forEach((player,index) => {
+        const key = String(player.id ?? index);
+        let item = old.get(key);
+        const fresh = !item;
+        if (!item) item = document.createElement("div");
+        item.className = "player-item";
+        item.dataset.hlPlayer = key;
+        const [accent,tint] = palette[index % palette.length];
+        item.style.setProperty("--hl-accent",accent);
+        item.style.setProperty("--hl-tint",tint);
+        const name = String(player.name || "Spieler");
+        item.innerHTML = `<span class="hl-avatar" aria-hidden="true">${escapeHtml(Array.from(name.trim())[0]?.toUpperCase() || "?")}</span><div class="hl-playertext"><span class="hl-name">${escapeHtml(name)}</span><span class="hl-joined">Beigetreten</span></div>${player.isHost ? '<span class="host-label">SPIELLEITER</span>' : `<span class="hl-playerindex">${index+1}</span>`}`;
+        if (!fresh) item.style.animation = "none";
+        fragment.appendChild(item);
+      });
+      list.replaceChildren(fragment);
+    }
+    list.dataset.signature = signature;
   }
-
-  if (statusText) {
-    statusText.textContent =
-      players.length + (players.length === 1 ? " Spieler" : " Spieler") +
-      " in der Lobby";
-  }
+  if (count) count.textContent = `${players.length} Spieler`;
+  if (statusText) statusText.textContent = players.length ? "Der Spielleiter startet die Runde am Smartphone." : "Sobald Spieler beitreten, erscheinen sie hier.";
 }
 
 
