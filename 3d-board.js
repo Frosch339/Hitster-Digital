@@ -520,6 +520,71 @@ window.init3DBoard = function (container) {
         background: #fca5a5;
         box-shadow: 0 0 14px #ef4444;
       }
+/* Nur Gestaltung, keine Eingriffe in Karten oder bestehende Animationen. */
+.ntb-root{isolation:isolate;background:radial-gradient(ellipse at 50% 40%,#1d6c523b,transparent 65%),#080d18}
+.ntb-root .ntb-bg-wave{background:radial-gradient(ellipse at 50% 56%,#32d3991c,transparent 56%),radial-gradient(ellipse at 80% 34%,#22d3ee0e,transparent 50%);overflow:hidden}
+.ntb-design-atmosphere{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.ntb-design-orb{position:absolute;inset:6% 12% 27%;background:radial-gradient(ellipse,#34d39929,transparent 68%);filter:blur(35px);animation:designBreathe 8s ease-in-out infinite alternate}
+.ntb-design-grid{position:absolute;left:-30%;right:-30%;height:100%;top:43%;transform:perspective(450px) rotateX(58deg);transform-origin:top;background-image:linear-gradient(to right,#89f7cd13 1px,transparent 1px),linear-gradient(to bottom,#89f7cd13 1px,transparent 1px);background-size:70px 70px;mask-image:linear-gradient(transparent,#000 20%,#000 55%,transparent 90%)}
+.ntb-design-ray{position:absolute;width:27%;height:84%;top:-22%;background:linear-gradient(to bottom,#5af9ae2a,transparent 87%);clip-path:polygon(47% 0,53% 0,100% 100%,0 100%);transform-origin:50% 0;opacity:.65;animation:designSweep 12s ease-in-out infinite alternate}.ntb-design-ray.left{left:10%;transform:rotate(-30deg)}.ntb-design-ray.right{right:10%;transform:rotate(30deg);animation-direction:alternate-reverse;background:linear-gradient(to bottom,#42d8f52a,transparent 87%)}
+.ntb-design-shards{position:absolute;inset:0;width:100%;height:100%}.ntb-design-shards polygon{stroke:#65fba9;stroke-opacity:.19;stroke-width:1;fill:#3cdc9910;animation:designBreathe 9s infinite alternate}.ntb-design-shards polygon:nth-child(2n){animation-delay:-4s;stroke:#42d8f5;fill:#42d8f50b}
+@keyframes designBreathe{from{opacity:.45}to{opacity:1}}@keyframes designSweep{from{rotate:-7deg}to{rotate:7deg}}
+/* Kopf: bestehende Spielerleiste und Kartenfortschritte bleiben. */
+.ntb-root .ntb-badge-box{background:rgba(12,21,34,.78);border:1px solid #c8f8e326;box-shadow:0 6px 24px #0004;border-radius:13px}
+.ntb-root .ntb-badge-label{font-size:10px;letter-spacing:.15em;text-transform:uppercase;font-weight:700;color:#9eb0c4}
+.ntb-root .ntb-badge-value{font-size:24px;font-weight:900}.ntb-root .ntb-badge-box:last-child{text-align:right}.ntb-root .ntb-badge-box:last-child .ntb-badge-icon{order:2}
+.ntb-root .ntb-top-bar{padding-bottom:10px;border-bottom:1px solid #d8f6ff14}
+/* Equalizer: andere Optik, originale Höhenberechnung und Bewegung bleiben. */
+.ntb-root .ntb-eq-side{gap:clamp(3px,.5vw,7px);mask-image:linear-gradient(90deg,transparent,#000 13% 87%,transparent)}
+.ntb-root .ntb-eq-bar{width:clamp(4px,.45vw,7px);background:linear-gradient(180deg,#38d6e9 0%,#65fba9 52%,#39d999 100%);box-shadow:0 0 11px #4ade8060}
+.ntb-root .ntb-center-stage::before,.ntb-root .ntb-center-stage::after{content:'';position:absolute;left:50%;top:53%;width:clamp(240px,32vw,470px);aspect-ratio:1;border:1px solid #65fba933;border-radius:50%;transform:translate(-50%,-50%) rotateX(65deg);box-shadow:0 0 28px #34d39916,inset 0 0 22px #34d39912;pointer-events:none;z-index:-1}
+.ntb-root .ntb-center-stage::after{width:clamp(270px,39vw,550px);border-style:dashed;opacity:.5;box-shadow:none}
+.ntb-root .ntb-timeline-dock{border:2px solid #52736d80;background:rgba(10,18,32,.84);box-shadow:0 10px 35px #0006,inset 0 1px 0 #d9ffed0d,inset 0 0 24px #4ade800b}
+.ntb-root .ntb-timeline-dock::before{content:'';position:absolute;left:25%;right:25%;top:0;height:2px;background:linear-gradient(90deg,transparent,#65fba9 50%,transparent);box-shadow:0 0 16px #65fba9bb;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.ntb-design-orb,.ntb-design-ray,.ntb-design-shards polygon{animation:none}}
+
+
+/* Freigegebene Kartenaufteilung: Jahreszahl, Interpret, Cover, Titel. */
+.ntb-root {--ntb-card-width:180px;--ntb-cover-size:160px;--ntb-row-size:340px}
+.ntb-root .ntb-timeline-row {justify-content:safe center;height:var(--ntb-row-size);min-height:var(--ntb-row-size);max-height:var(--ntb-row-size);gap:10px;align-items:stretch}
+.ntb-root .ntb-tcard {flex:0 0 var(--ntb-card-width);width:var(--ntb-card-width);min-width:var(--ntb-card-width);max-width:var(--ntb-card-width);min-height:0;padding:8px;gap:4px;border-radius:14px}
+.ntb-root .ntb-tcard:not(.mystery) {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:34px 49px var(--ntb-cover-size) 53px;grid-template-areas:"year" "artist" "cover" "title";align-content:center;align-items:center;justify-items:center;overflow:hidden;background:linear-gradient(155deg,var(--ntb-card-tint,#163b57),#101827 54%,#0d1526);border-color:var(--ntb-card-accent,#43b4ba);}
+.ntb-root .ntb-tcard:not(.mystery).inserted {border-color:#86efac}
+.ntb-root .ntb-tcard-year {grid-area:year;font-size:30px;line-height:1.1;margin:0;color:var(--ntb-card-light,#b8f36b);text-shadow:0 0 12px var(--ntb-card-tint,#163b57)}
+.ntb-root .ntb-tcard-cover {grid-area:cover;width:var(--ntb-cover-size);height:var(--ntb-cover-size);max-width:100%;aspect-ratio:1;margin:0;border:0;border-radius:8px;overflow:hidden;background-size:contain;background-position:center;background-repeat:no-repeat;}
+.ntb-root .ntb-tcard-cover img {width:100%;height:100%;object-fit:contain;display:block}
+.ntb-root .ntb-tcard-artist,.ntb-root .ntb-tcard-title {display:flex;align-items:center;justify-content:center;align-self:stretch;width:100%;min-height:0;margin:0;padding:0;white-space:normal;overflow-wrap:anywhere;line-height:1.18}
+.ntb-root .ntb-tcard-artist {grid-area:artist;font-size:13px;font-weight:600}
+.ntb-root .ntb-tcard-title {grid-area:title;font-size:14px;font-weight:800;border-top:0}
+.ntb-root .ntb-tcard.mystery {gap:12px}
+.ntb-root .ntb-center-revealed {background:linear-gradient(155deg,var(--ntb-card-tint,#163b57),#101827 65%)}
+.ntb-root .ntb-rev-artist,.ntb-root .ntb-rev-title {white-space:normal;overflow-wrap:anywhere;text-overflow:clip;line-height:1.12}
+.ntb-root .ntb-rev-cover {width:96px;height:96px;flex-shrink:0;border-radius:8px;background-size:contain;background-position:center;background-repeat:no-repeat;overflow:hidden;}
+.ntb-root .ntb-rev-cover img {width:100%;height:100%;border:0;border-radius:0;object-fit:contain}
+@media (min-height:950px) and (min-width:1250px){.ntb-root{--ntb-card-width:200px;--ntb-cover-size:180px;--ntb-row-size:360px}}
+@media (max-height:740px){.ntb-root{padding:10px 16px 10px}.ntb-root .ntb-top-bar{gap:9px;padding-bottom:5px}.ntb-root .ntb-timeline-dock{padding:8px 10px}.ntb-root .ntb-center-card{width:clamp(135px,21vh,190px);height:clamp(135px,21vh,190px)}}
+
+
+/* Einreihiger Zeitstrahl: automatisch gefuehrtes Sichtfenster, max. 10 Karten. */
+.ntb-root {--ntb-gap:6px;--ntb-pad:6px;--ntb-inner-gap:4px;--ntb-year-h:30px;--ntb-artist-h:49px;--ntb-title-h:53px;--ntb-year-font:30px;--ntb-artist-font:13px;--ntb-title-font:14px}
+.ntb-root .ntb-timeline-dock{padding:9px 10px 6px}
+.ntb-root .ntb-timeline-row{overflow:hidden;overflow-anchor:none;scroll-behavior:auto;scrollbar-width:none;touch-action:pan-y;flex-wrap:nowrap;justify-content:center;gap:var(--ntb-gap);padding:0;box-sizing:border-box;margin:0 auto}
+.ntb-root .ntb-timeline-row::-webkit-scrollbar{display:none}
+.ntb-root .ntb-timeline-row[data-windowed="true"]{justify-content:flex-start}
+.ntb-root .ntb-tcard{padding:var(--ntb-pad);gap:var(--ntb-inner-gap);border-radius:clamp(7px,1vw,14px)}
+.ntb-root .ntb-tcard:not(.mystery){grid-template-rows:var(--ntb-year-h) var(--ntb-artist-h) var(--ntb-cover-size) var(--ntb-title-h)}
+.ntb-root .ntb-tcard-year{font-size:var(--ntb-year-font)}
+.ntb-root .ntb-tcard-artist{font-size:var(--ntb-artist-font)}
+.ntb-root .ntb-tcard-title{font-size:var(--ntb-title-font)}
+.ntb-root .ntb-tcard-artist span,.ntb-root .ntb-tcard-title span{display:block;width:100%;overflow-wrap:anywhere;white-space:normal}
+.ntb-root .ntb-preview-icon{font-size:clamp(20px,3vw,45px)}
+.ntb-root .ntb-preview-label{font-size:var(--ntb-artist-font);letter-spacing:0}
+.ntb-window-info{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#a6b9c9;padding:5px 4px 0;min-height:18px;font-variant-numeric:tabular-nums}
+.ntb-window-info[hidden]{display:none}
+.ntb-root .ntb-badge-box.ntb-tiebreak{border-color:#e7c56e;background:linear-gradient(145deg,#45351d,#17202d);box-shadow:0 0 22px #e7c56e25}
+.ntb-root .ntb-tiebreak .ntb-badge-label,.ntb-root .ntb-tiebreak .ntb-badge-value,.ntb-root .ntb-tiebreak .ntb-badge-icon{color:#ffe7a7}
+@media(max-width:1150px){.ntb-root{padding-left:12px;padding-right:12px}.ntb-root .ntb-top-bar{gap:8px}.ntb-root .ntb-badge-box{padding:8px 10px;gap:7px}.ntb-root .ntb-badge-value{font-size:20px}.ntb-root .ntb-player-pill{min-width:0;padding:6px 9px;gap:6px}.ntb-root .ntb-avatar{width:28px;height:28px}.ntb-root .ntb-players-strip{gap:6px}.ntb-root .ntb-mini-slot{width:8px;height:10px}.ntb-root .ntb-mini-slots{gap:3px}}
+
        `;
     document.head.appendChild(style);
   }
@@ -528,14 +593,14 @@ window.init3DBoard = function (container) {
   const root = document.createElement("div");
   root.className = "ntb-root";
   root.innerHTML = `
-    <div class="ntb-bg-wave"></div>
+    <div class="ntb-bg-wave"><div class="ntb-design-atmosphere"><div class="ntb-design-orb"></div><div class="ntb-design-grid"></div><div class="ntb-design-ray left"></div><div class="ntb-design-ray right"></div><svg class="ntb-design-shards" viewBox="0 0 1400 800" preserveAspectRatio="none"><polygon points="0,0 330,0 0,270"/><polygon points="0,270 330,0 200,380"/><polygon points="1400,0 1090,0 1400,260"/><polygon points="1400,260 1090,0 1170,410"/><polygon points="0,570 200,380 310,800 0,800"/><polygon points="1400,570 1170,410 1110,800 1400,800"/></svg></div></div>
 
     <div class="ntb-top-bar">
       <div class="ntb-badge-box">
         <div class="ntb-badge-icon">♫</div>
         <div>
           <div class="ntb-badge-label">Runde</div>
-          <div class="ntb-badge-value" id="ntb-round-text">1 / 15</div>
+          <div class="ntb-badge-value" id="ntb-round-text">1</div>
         </div>
       </div>
 
@@ -545,7 +610,7 @@ window.init3DBoard = function (container) {
         <div class="ntb-badge-icon">★</div>
         <div>
           <div class="ntb-badge-label">Ziel</div>
-          <div class="ntb-badge-value" id="ntb-goal-text">Max. 10 Karten</div>
+          <div class="ntb-badge-value" id="ntb-goal-text">10 Karten</div>
         </div>
       </div>
     </div>
@@ -560,6 +625,7 @@ window.init3DBoard = function (container) {
 
     <div class="ntb-timeline-dock">
       <div class="ntb-timeline-row" id="ntb-timeline-row"></div>
+      <div class="ntb-window-info" hidden><span></span><span></span><span></span></div>
     </div>
   `;
   container.appendChild(root);
@@ -567,6 +633,8 @@ window.init3DBoard = function (container) {
   const playersStripEl = root.querySelector("#ntb-players-strip");
   const roundTextEl = root.querySelector("#ntb-round-text");
   const goalTextEl = root.querySelector("#ntb-goal-text");
+  const roundBadge = roundTextEl.closest(".ntb-badge-box");
+  const windowInfo = root.querySelector(".ntb-window-info");
   const eqLeftEl = root.querySelector("#ntb-eq-left");
   const eqRightEl = root.querySelector("#ntb-eq-right");
   const centerCardEl = root.querySelector("#ntb-center-card");
@@ -595,7 +663,9 @@ window.init3DBoard = function (container) {
   let playerProfiles = [];
   let maxGoalCards = 10;
   let currentRound = 1;
-  let totalRounds = 15;
+  let currentPhase = "normal";
+  let currentTiebreakRound = 1;
+  const timelineFocus = new Map();
 
   let currentGuessCard = null;
   let guessCardVisible = false;
@@ -647,8 +717,12 @@ window.init3DBoard = function (container) {
   }
 
   function renderTopBar() {
-    roundTextEl.textContent = `${currentRound} / ${totalRounds}`;
-    goalTextEl.textContent = `Max. ${maxGoalCards} Karten`;
+    const tie = currentPhase === "tiebreak";
+    roundBadge.classList.toggle("ntb-tiebreak", tie);
+    roundBadge.querySelector(".ntb-badge-label").textContent = tie ? "Stechrunde" : "Runde";
+    roundBadge.querySelector(".ntb-badge-icon").textContent = tie ? "★" : "♫";
+    roundTextEl.textContent = String(tie ? currentTiebreakRound : currentRound);
+    goalTextEl.textContent = `${maxGoalCards} Karten`;
 
     const count = Math.max(1, currentPlayerCount);
     const htmlParts = [];
@@ -703,13 +777,47 @@ window.init3DBoard = function (container) {
     }
   }
 
+  // Stabile Farbpalette; unabhängig von Jahr, Spieler und Cover-Verfügbarkeit.
+  const cardPalettes = [
+    ["#163b57", "#43b4ba", "#a5eff2"],
+    ["#53334f", "#ed9b69", "#ffd0b6"],
+    ["#26365d", "#9e94e9", "#d8d0ff"],
+    ["#22483d", "#80bd86", "#c2f4c4"],
+    ["#574233", "#e7c56e", "#ffe7a7"]
+  ];
+  function getCardPalette(card) {
+    const id = Number(card.id);
+    if (card.id != null && Number.isSafeInteger(id)) return cardPalettes[Math.abs(id) % cardPalettes.length];
+    let hash = 0;
+    for (const ch of String(card.spotifyId || `${card.artist || ""}|${card.title || ""}`)) hash = (Math.imul(hash, 31) + ch.charCodeAt(0)) | 0;
+    return cardPalettes[Math.abs(hash) % cardPalettes.length];
+  }
+  function cardColorStyle(card) {
+    const [a,b,c] = getCardPalette(card);
+    return `--ntb-card-tint:${a};--ntb-card-accent:${b};--ntb-card-light:${c}`;
+  }
+  function cardFallback(card) {
+    const [a,b] = getCardPalette(card);
+    const grooves = [33,45,57,69,81,93].map(r => `<circle cx="150" cy="150" r="${r}"/>`).join("");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="g" x2="100%" y2="100%"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="150" cy="150" r="105" fill="#101827" stroke="${b}" stroke-width="2"/><g fill="none" stroke="${b}" opacity=".55">${grooves}</g><circle cx="150" cy="150" r="26" fill="${b}"/><circle cx="150" cy="150" r="5" fill="#101827"/></svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg).replace(/'/g, "%27");
+  }
+  function cardCoverHtml(card, className) {
+    const fallback = cardFallback(card);
+    let image = "";
+    // Nur HTTPS-Cover; bei fehlendem oder nicht erreichbarem Bild bleibt der lokale Ersatz sichtbar.
+    if (typeof card.coverUrl === "string" && /^https:\/\//i.test(card.coverUrl)) {
+      image = `<img src="${escapeHtml(card.coverUrl)}" alt="Albumcover" onerror="this.style.display='none'">`;
+    }
+    return `<div class="${className}" style="background-image:url('${escapeHtml(fallback)}')">${image}</div>`;
+  }
+
   function renderRevealedCenter(card) {
-    const testCover = "https://upload.wikimedia.org/wikipedia/en/5/55/Michael_Jackson_-_Thriller.png";
     centerCardEl.innerHTML = `
-      <div class="ntb-center-revealed">
+      <div class="ntb-center-revealed" style="${cardColorStyle(card)}">
         <div class="ntb-rev-year">${escapeHtml(card.year || "")}</div>
         <div class="ntb-rev-artist">${escapeHtml(card.artist || "")}</div>
-        <img src="${escapeHtml(card.coverUrl || testCover)}" alt="">
+        ${cardCoverHtml(card,"ntb-rev-cover")}
         <div class="ntb-rev-title">${escapeHtml(card.title || "")}</div>
       </div>`;
   }
@@ -723,25 +831,13 @@ window.init3DBoard = function (container) {
         </div>
       `;
     }
-
-    const title = isMystery ? "?" : escapeHtml(card.title || "Unbekannt");
-    const artist = isMystery ? "Einsortiert" : escapeHtml(card.artist || "");
-    const year = isMystery ? "?" : escapeHtml(card.year || "");
-     const testCover = "https://upload.wikimedia.org/wikipedia/en/5/55/Michael_Jackson_-_Thriller.png";
-
-    const coverHtml =
-      !isMystery
-        ? `<img src="${escapeHtml(card.coverUrl || testCover)}" alt="">`
-        : `<span style="font-size:28px;color:#4ade80;font-weight:900;">?</span>`;
-
-     return `
-      <div class="ntb-tcard ${isInserted ? "inserted" : ""} ${isMystery ? "mystery" : ""}">
-         <div class="ntb-tcard-year">${year}</div>
-        <div class="ntb-tcard-artist">${artist}</div>
-        <div class="ntb-tcard-cover">${coverHtml}</div>
-        <div class="ntb-tcard-title">${title}</div>
-      </div>
-    `;
+    return `
+      <div class="ntb-tcard ${isInserted ? "inserted" : ""}" style="${cardColorStyle(card)}">
+        <div class="ntb-tcard-year">${escapeHtml(card.year || "")}</div>
+        <div class="ntb-tcard-artist"><span>${escapeHtml(card.artist || "")}</span></div>
+        ${cardCoverHtml(card,"ntb-tcard-cover")}
+        <div class="ntb-tcard-title"><span>${escapeHtml(card.title || "Unbekannt")}</span></div>
+      </div>`;
   }
 
   // Spielerwechsel: alten Zeitstrahl als visuelle Kopie nach rechts schieben,
@@ -780,6 +876,9 @@ window.init3DBoard = function (container) {
       pointerEvents: "none",
       zIndex: "3"
     });
+    for (const prop of ["--ntb-card-width","--ntb-cover-size","--ntb-row-size","--ntb-gap","--ntb-pad","--ntb-inner-gap","--ntb-year-h","--ntb-artist-h","--ntb-title-h","--ntb-year-font","--ntb-artist-font","--ntb-title-font"]) {
+      copy.style.setProperty(prop,getComputedStyle(timelineRowEl).getPropertyValue(prop));
+    }
     dock.appendChild(copy);
     copy.scrollLeft = timelineRowEl.scrollLeft;
     outgoingTimeline = copy;
@@ -792,7 +891,6 @@ window.init3DBoard = function (container) {
 
   function playTimelinePlayerChange(outgoing) {
     const { copy, dock } = outgoing;
-    timelineRowEl.scrollLeft = 0;
     const rowRect = timelineRowEl.getBoundingClientRect();
     const dockRect = dock.getBoundingClientRect();
     const lastRect = timelineRowEl.lastElementChild.getBoundingClientRect();
@@ -819,6 +917,50 @@ window.init3DBoard = function (container) {
     };
   }
 
+  function layoutTimeline(count, focus) {
+    const dock = timelineRowEl.closest(".ntb-timeline-dock");
+    const ds = getComputedStyle(dock);
+    const rs = getComputedStyle(root);
+    const available = Math.max(100, dock.clientWidth - parseFloat(ds.paddingLeft) - parseFloat(ds.paddingRight));
+    const n = Math.min(10, Math.max(1,count));
+    const gap = 6;
+    const topH = root.querySelector(".ntb-top-bar").offsetHeight;
+    const vertical = root.clientHeight - topH - parseFloat(rs.paddingTop) - parseFloat(rs.paddingBottom) - 205 - 42;
+    const maxH = Math.max(150,Math.min(340,vertical));
+    const w = Math.max(20,Math.floor(Math.min(180,(available-(n-1)*gap)/n, maxH-135)));
+    const pad = w < 105 ? 4 : 8;
+    const innerGap = w < 105 ? 3 : 4;
+    const cover = Math.max(12,w-2*pad-4);
+    const yearH = w < 105 ? 26 : 34;
+    const rowH = Math.min(maxH,Math.max(190,cover+175));
+    const textH = Math.max(24,rowH-cover-yearH-2*pad-3*innerGap-6);
+    const artistH = Math.floor(textH/2);
+    const titleH = textH-artistH;
+    const props = {"--ntb-card-width":w,"--ntb-cover-size":cover,"--ntb-row-size":rowH,"--ntb-gap":gap,"--ntb-pad":pad,"--ntb-inner-gap":innerGap,"--ntb-year-h":yearH,"--ntb-artist-h":artistH,"--ntb-title-h":titleH,"--ntb-year-font":Math.max(15,Math.min(30,w*.25)),"--ntb-artist-font":Math.max(9,Math.min(13,w*.12)),"--ntb-title-font":Math.max(9,Math.min(14,w*.13))};
+    for (const [k,v] of Object.entries(props)) root.style.setProperty(k,`${v}px`);
+    timelineRowEl.dataset.windowed = String(count>10);
+    timelineRowEl.style.width = count>10 ? `${10*w+9*gap}px` : "100%";
+    const start = Math.max(0, Math.min(count-10, Math.max(0,focus-4)));
+    timelineRowEl.scrollLeft = start*(w+gap);
+    windowInfo.hidden = count<=10;
+    windowInfo.children[0].textContent = start ? `← ${start} davor` : "";
+    windowInfo.children[1].textContent = count>10 ? `${start+1}–${Math.min(count,start+10)} von ${count}` : "";
+    windowInfo.children[2].textContent = count-start-10>0 ? `${count-start-10} danach →` : "";
+  }
+
+  function fitTimelineText() {
+    for (const el of timelineRowEl.querySelectorAll(".ntb-tcard-artist,.ntb-tcard-title")) {
+      const span = el.firstElementChild;
+      if (!span) continue;
+      span.style.fontSize = "";
+      let font = parseFloat(getComputedStyle(span).fontSize);
+      while (span.offsetHeight > el.clientHeight + 1 && font > 7.5) {
+        font -= .5;
+        span.style.fontSize = `${font}px`;
+      }
+    }
+  }
+
   function renderTimeline() {
     const activeCards = allCards.filter(
       (c) => Number(c?.playerIndex ?? c?.sideIndex ?? 0) === currentActivePlayerIndex
@@ -830,6 +972,7 @@ window.init3DBoard = function (container) {
       : -1;
 
     const entries = [];
+    const occurrences = new Map();
     for (let i = 0; i <= activeCards.length; i++) {
       if (hasPlaced && i === clampedIdx) {
         entries.push({
@@ -841,13 +984,19 @@ window.init3DBoard = function (container) {
 
       if (i < activeCards.length) {
         const card = activeCards[i];
+        const identity = JSON.stringify([card.spotifyId || "",card.id ?? "",card.artist || "",card.title || "",card.year ?? ""]);
+        const occurrence = occurrences.get(identity) || 0;
+        occurrences.set(identity, occurrence + 1);
         entries.push({
-          key: `card-${currentActivePlayerIndex}-${card.id ?? card.spotifyId ?? i}`,
+          key: `card-${currentActivePlayerIndex}-${identity}-${occurrence}`,
           html: buildTimelineCardHtml(card, false, false),
           preview: false
         });
       }
     }
+
+    if (hasPlaced) timelineFocus.set(currentActivePlayerIndex, clampedIdx);
+    const focus = Math.max(0,Math.min(entries.length-1,timelineFocus.get(currentActivePlayerIndex) ?? 0));
 
     // Nur ein echter Wechsel des aktiven Spielers loest den Uebergang aus.
     const playerChanged = lastTimelinePlayerIndex !== null &&
@@ -875,7 +1024,11 @@ window.init3DBoard = function (container) {
         currentNodes[i].dataset.cardKey === entry.key &&
         currentNodes[i]._ntbHtml === entry.html
       )
-    ) return;
+    ) {
+      layoutTimeline(entries.length,focus);
+      fitTimelineText();
+      return;
+    }
 
     // Bestehende Kartenelemente wiederverwenden statt neu aufzubauen.
     const nextNodes = entries.map((entry) => {
@@ -904,6 +1057,9 @@ window.init3DBoard = function (container) {
         timelineRowEl.insertBefore(node, timelineRowEl.children[i] || null);
       }
     });
+
+    layoutTimeline(entries.length,focus);
+    fitTimelineText();
 
     if (outgoing) {
       playTimelinePlayerChange(outgoing);
@@ -958,6 +1114,8 @@ window.init3DBoard = function (container) {
     currentActivePlayerIndex = Math.max(0, Math.min(currentPlayerCount - 1, Number(state.activePlayerIndex) || 0));
     playerProfiles = Array.isArray(state.players) ? state.players : [];
     currentRound = Number(state.roundNumber) || 1;
+    currentPhase = state.phase || "normal";
+    currentTiebreakRound = Number(state.tiebreakRound) || 1;
     maxGoalCards = Number(state.targetCards) || 10;
     renderTopBar();
   };
@@ -1393,3 +1551,5 @@ window.init3DBoard = function (container) {
     resize: () => renderAll()
   };
 };
+
+
