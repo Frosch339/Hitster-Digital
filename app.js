@@ -14,6 +14,10 @@ let currentPlayer = null;
 let currentView = "home";
 let selectedCard = false;
 const AUTO_NEXT_TURN_DELAY = 250;
+const RESULTS_MIN_MS = 10000;
+let resultsTimer = null;
+let resultsResetBusy = false;
+let resultChoiceBusy = false;
 
 
 // ==========================================
@@ -143,11 +147,11 @@ function subscribeToLobby(code) {
     );
   currentChannel = channel;
   channel.subscribe(async status => {
-    if (status !== "SUBSCRIBED" || currentChannel !== channel || !["host-lobby", "phone-lobby"].includes(currentView)) return;
+    if (status !== "SUBSCRIBED" || currentChannel !== channel || !["host-lobby", "phone-lobby", "tablet-game", "phone-game"].includes(currentView)) return;
     const seen = updatesSeen;
     try {
       const { data, error } = await db.from("game_lobbies").select("*").eq("code", code).single();
-      if (!error && currentChannel === channel && updatesSeen === seen && ["host-lobby", "phone-lobby"].includes(currentView)) {
+      if (!error && currentChannel === channel && updatesSeen === seen && ["host-lobby", "phone-lobby", "tablet-game", "phone-game"].includes(currentView)) {
         currentLobby = data;
         handleLobbyUpdate(code, data);
       }
@@ -193,6 +197,18 @@ function acknowledgeMusicWindow(code, requestId, status) {
 }
 
 function handleLobbyUpdate(code, lobby) {
+  if (lobby.status === "waiting" && currentView === "tablet-game") {
+    clearTimeout(resultsTimer); resultsTimer = null;
+    showHostLobby(code);
+    return;
+  }
+  if (lobby.status === "waiting" && currentView === "phone-game" && currentPlayer) {
+    const player = (lobby.players || []).find(p => p.id === currentPlayer.id);
+    if (!player) { showRemovedPage(); return; }
+    currentPlayer = player;
+    showJoinedPage(code);
+    return;
+  }
   if (lobby.status === "started" || lobby.status === "finished") {
     if (currentPlayer) {
       if (currentView !== "phone-game") {
@@ -328,8 +344,9 @@ function showError(message) {
 async function showHostLobby(code) {
   stopRealtime();
   currentView = "host-lobby";
+  document.body.classList.remove("board-active");
 
-  app.classList.add("lobby-screen");
+  app.classList.add("startseite", "lobby-screen");
   app.classList.remove("game-screen");
 
   app.innerHTML = `
@@ -519,12 +536,13 @@ async function joinGame(code) {
       isHost: players.length === 0
     };
 
+    const previousPlayers = JSON.stringify(players);
     players.push(newPlayer);
 
     const { data: updatedLobby, error } = await db
       .from("game_lobbies")
       .update({ players })
-      .eq("id", lobby.id)
+      .eq("id", lobby.id).eq("status", "waiting").eq("players", previousPlayers)
       .select()
       .single();
 
@@ -555,6 +573,7 @@ async function joinGame(code) {
 function showJoinedPage(code) {
   stopRealtime();
   currentView = "phone-lobby";
+  app.classList.add("startseite");
 
   app.classList.remove("lobby-screen");
   app.classList.remove("game-screen");
@@ -578,7 +597,7 @@ function showJoinedPage(code) {
 
           <select id="target-cards">
             <option value="5">5 Karten</option>
-            <option value="10" selected>10 Karten</option>
+            <option value="10">10 Karten</option>
             <option value="15">15 Karten</option>
             <option value="20">20 Karten</option>
           </select>
@@ -601,6 +620,8 @@ function showJoinedPage(code) {
   `;
 
   if (isHost) {
+    const target = Number(currentLobby?.game_state?.target_cards || 10);
+    document.querySelector("#target-cards").value = String([5,10,15,20].includes(target) ? target : 10);
     window.HitsterMusicSettings?.mount(
       document.querySelector("#music-settings"),
       code,
@@ -643,6 +664,7 @@ async function startGame(code, targetCards = 10) {
   try {
     const lobby = await loadLobby(code);
     const players = lobby.players || [];
+    if (lobby.status !== "waiting" || !players.some(p => p.id === currentPlayer.id && p.isHost)) throw new Error("Die Lobby ist nicht startbereit.");
 
     if (!players.length) {
       throw new Error("Es sind keine Spieler in der Lobby.");
@@ -682,7 +704,7 @@ async function startGame(code, targetCards = 10) {
       correct: null
     };
 
-    const { error } = await db
+    const { data, error } = await db
       .from("game_lobbies")
       .update({
         status: "started",
@@ -695,6 +717,7 @@ async function startGame(code, targetCards = 10) {
         // Neue Spieleinstellungen
         game_state: {
           target_cards: targetCards,
+          round_session: createId(),
           music_playback: playbackMode,
           phase: "normal",
           finishing_players: [],
@@ -703,9 +726,10 @@ async function startGame(code, targetCards = 10) {
           first_target_player: null
         }
       })
-      .eq("code", code);
+      .eq("code", code).eq("status", "waiting").eq("players", JSON.stringify(players)).select("id");
 
     if (error) throw error;
+    if (!data?.length) throw new Error("Die Spielerliste hat sich geändert. Bitte erneut starten.");
 
   } catch (error) {
     console.error(error);
@@ -766,20 +790,7 @@ function renderTabletGame() {
 
   if (lobby.status === "finished" && (!threeBoard || !currentCard?.revealed ||
       threeBoard.dataset.lastRevealKey === turnKey)) {
-    app.innerHTML = `
-      <div class="arena-screen">
-        <div class="arena-finished">
-          <h1>Spiel beendet!</h1>
-          <p>Vielen Dank fürs Mitspielen.</p>
-          <button type="button" id="new-game-same-window">Neues Spiel erstellen</button>
-          <p class="hinweis">Die Spielzentrale bleibt geöffnet. Alle Spieler treten der neuen Lobby bei.</p>
-        </div>
-      </div>`;
-    document.querySelector("#new-game-same-window").addEventListener("click", () => {
-      if (currentView !== "tablet-game" || currentLobby?.status !== "finished") return;
-      showStartseite(); // Alte Verbindung trennen, ohne die Seite neu zu laden.
-      createGame();
-    }, { once: true });
+    renderGameResults(lobby);
     return;
   }
   if (!activePlayer || !players.length) return;
@@ -882,6 +893,185 @@ function renderTabletGame() {
 }
 
 
+
+// ==========================================
+// SPIELENDE – RANGLISTE UND RÜCKKEHR ZUR LOBBY
+// ==========================================
+function resultSession(lobby) {
+  return String(lobby.game_state?.round_session || lobby.id || lobby.code);
+}
+function resultRanking(lobby) {
+  const saved = lobby.game_state?.ranking;
+  const rows = Array.isArray(saved) && saved.length ? saved : (lobby.players || []).map(p => ({player_id:p.id,name:p.name,cards:(lobby.timelines?.[p.id] || []).length}));
+  return rows.map(p => ({...p, cards: Math.max(0, Number(p.cards) || 0)})).sort((a,b) => b.cards-a.cards);
+}
+function resultChoices(lobby) { return lobby.game_state?.result_choices || {}; }
+function resultReturnRequested(lobby) {
+  const players = lobby.players || [];
+  const host = players.find(p => p.isHost) || players[0];
+  return !host || ["again", "leave"].includes(resultChoices(lobby)[host.id]);
+}
+function ensureResultStyles() {
+  if (document.getElementById("hitster-result-styles")) return;
+  const style = document.createElement("style");
+  style.id = "hitster-result-styles";
+  style.textContent = `
+    .hr-screen{position:relative;isolation:isolate;width:100%;height:100dvh;min-height:0;box-sizing:border-box;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:clamp(16px,3vw,40px);gap:clamp(10px,1.8vh,22px);color:#f7f7fb;text-align:center;background:radial-gradient(ellipse at 50% 0%,#343c70 0%,transparent 55%),radial-gradient(ellipse at 95% 100%,#1d4b49 0%,transparent 48%),linear-gradient(135deg,#10131c,#171c35);font-family:Arial,Helvetica,sans-serif}
+    .hr-screen *{box-sizing:border-box}.hr-kicker{font-size:clamp(11px,1.4vw,16px);letter-spacing:.25em;color:#b8f36b;font-weight:800;margin:0}.hr-title{font-size:clamp(30px,5vw,62px);line-height:1.04;margin:0;text-shadow:0 6px 24px #0006;animation:hr-in .7s both}.hr-winner{font-size:clamp(19px,2.7vw,34px);font-weight:800;color:#f8df9b;margin:0;animation:hr-in .65s .3s both;overflow-wrap:anywhere;max-width:100%}.hr-list{width:min(960px,100%);display:flex;flex-direction:column;gap:clamp(6px,1vh,12px);margin:0 auto}.hr-row{position:relative;display:grid;grid-template-columns:clamp(35px,5vw,64px) minmax(0,1fr) clamp(72px,12vw,125px);gap:clamp(8px,2vw,24px);align-items:center;padding:clamp(8px,1.35vh,16px) clamp(12px,2vw,24px);border:1px solid #536080;background:#20283eea;border-radius:16px;text-align:left;animation:hr-in .65s var(--delay) both}.hr-row.hr-first{border-color:#f6db86;background:linear-gradient(110deg,#3b382e,#293443);box-shadow:0 0 25px #e6c46b25}.hr-rank{font-size:clamp(19px,3vw,36px);font-weight:900;color:#b7c1d9;text-align:center}.hr-first .hr-rank{color:#f8df9b}.hr-name{font-size:clamp(14px,2vw,24px);font-weight:800;overflow-wrap:anywhere;margin-bottom:6px}.hr-bar{height:clamp(6px,1vh,12px);border-radius:20px;background:#0e1426;overflow:hidden}.hr-fill{display:block;width:var(--score);height:100%;transform-origin:left;border-radius:20px;background:linear-gradient(90deg,#4fa89a,#b8f36b);animation:hr-grow 1.15s calc(var(--delay) + .25s) both}.hr-first .hr-fill{background:linear-gradient(90deg,#e1a949,#ffe6a5)}.hr-score{text-align:right;font-size:clamp(18px,3vw,34px);font-weight:900;line-height:1}.hr-score small{display:block;font-size:clamp(10px,1.2vw,13px);font-weight:400;color:#bbc4d7;margin-top:4px}.hr-footer{color:#c3cbe0;font-size:clamp(12px,1.6vw,16px);margin:0 0 6px}.hr-phone-actions{display:grid;gap:12px;margin:20px 0}.hr-phone-actions button{width:100%}.hr-phone-note{color:#b8f36b;font-size:14px;min-height:2em}.hr-screen.hr-many .hr-row{padding-block:7px;gap:10px}.hr-screen.hr-many .hr-title{font-size:clamp(26px,4vw,48px)}.hr-screen.hr-many .hr-winner{font-size:clamp(16px,2.5vw,28px)}
+    @keyframes hr-in{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes hr-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+    @media(prefers-reduced-motion:reduce){.hr-screen *{animation:none!important}}
+  `;
+  document.head.appendChild(style);
+}
+function renderGameResults(lobby) {
+  ensureResultStyles();
+  const session = resultSession(lobby);
+  let screen = document.querySelector("#hitster-results");
+  const ranking = resultRanking(lobby);
+  if (!screen || screen.dataset.session !== session) {
+    const winners = ranking.filter(p => p.cards === ranking[0]?.cards);
+    const max = Math.max(1, Number(lobby.game_state?.target_cards) || 0, ...ranking.map(p => p.cards));
+    const winnerText = winners.length > 1 ? "Gleichstand: " + winners.map(p => p.name).join(" & ") : winners.length ? winners[0].name + " gewinnt!" : "Spiel beendet!";
+    app.innerHTML = `<section id="hitster-results" class="hr-screen ${ranking.length > 5 ? "hr-many" : ""}" aria-label="Endergebnis">
+      <p class="hr-kicker">HITSTER DIGITAL · ENDERGEBNIS</p>
+      <h1 class="hr-title">Spiel beendet!</h1>
+      <p class="hr-winner">${escapeHtml(winnerText)}</p>
+      <div class="hr-list">${ranking.map((p,i) => {
+        const rank = ranking.findIndex(q => q.cards === p.cards) + 1;
+        return `<div class="hr-row ${rank === 1 ? "hr-first" : ""}" style="--delay:${(0.7+i*.22).toFixed(2)}s;--score:${Math.min(100,p.cards/max*100).toFixed(2)}%"><span class="hr-rank">${rank}.</span><div><div class="hr-name">${escapeHtml(p.name)}</div><div class="hr-bar"><span class="hr-fill"></span></div></div><div class="hr-score"><span data-result-score="${p.cards}">${p.cards}</span><small>${p.cards === 1 ? "Karte" : "Karten"}</small></div></div>`;
+      }).join("")}</div>
+      <p class="hr-footer" id="hr-footer" role="status"></p>
+    </section>`;
+    screen = document.querySelector("#hitster-results");
+    screen.dataset.session = session;
+    screen.dataset.shownAt = String(Date.now());
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      screen.querySelectorAll("[data-result-score]").forEach((el,i) => {
+        const end = Number(el.dataset.resultScore);
+        el.textContent = "0";
+        setTimeout(() => {
+          const began = performance.now();
+          function tick(now) {
+            if (!el.isConnected) return;
+            const progress = Math.min(1,(now-began)/1150);
+            el.textContent = String(Math.round(end*(1-Math.pow(1-progress,3))));
+            if (progress < 1) requestAnimationFrame(tick);
+          }
+          requestAnimationFrame(tick);
+        }, 950+i*220);
+      });
+    }
+  }
+  const footer = screen.querySelector("#hr-footer");
+  const choices = resultChoices(lobby);
+  const ready = (lobby.players || []).filter(p => choices[p.id] === "again").length;
+  const leaving = (lobby.players || []).filter(p => choices[p.id] === "leave").length;
+  const requested = resultReturnRequested(lobby);
+  const delay = Math.max(0, RESULTS_MIN_MS - (Date.now()-Number(screen.dataset.shownAt)));
+  footer.textContent = requested ? `Zurück zur Lobby${delay > 0 ? " nach der Auswertung" : " …"}` : `${ready} möchten weiterspielen${leaving ? " · "+leaving+" verlassen die Lobby" : ""} · Der Spielleiter entscheidet am Handy.`;
+  if (requested && !resultsTimer && !resultsResetBusy) {
+    resultsTimer = setTimeout(() => {
+      resultsTimer = null;
+      if (currentView === "tablet-game" && currentLobby?.status === "finished" && resultSession(currentLobby) === session && document.querySelector("#hitster-results") === screen) returnToSameLobby(lobby.code, session);
+    }, delay);
+  }
+}
+async function returnToSameLobby(code, session) {
+  if (resultsResetBusy) return;
+  resultsResetBusy = true;
+  let retry = false;
+  try {
+    for (let attempt=0;attempt<6;attempt++) {
+      if (currentView !== "tablet-game" || currentLobby?.status !== "finished" || resultSession(currentLobby) !== session) return;
+      const {data:lobby,error:readError} = await db.from("game_lobbies").select("*").eq("code",code).single();
+      if (readError) throw readError;
+      if (lobby.status !== "finished" || resultSession(lobby) !== session) { currentLobby=lobby; handleLobbyUpdate(code,lobby); return; }
+      if (!resultReturnRequested(lobby)) return;
+      const choices = resultChoices(lobby);
+      let players = (lobby.players || []).filter(p => choices[p.id] !== "leave");
+      if (players.length && !players.some(p => p.isHost)) players = players.map((p,i) => ({...p,isHost:i===0}));
+      const {data,error} = await db.from("game_lobbies").update({status:"waiting",players,timelines:{},current_card:null,game_deck:[],round_number:1,current_player_index:0,game_state:{target_cards:lobby.game_state?.target_cards || 10}})
+        .eq("id",lobby.id).eq("status","finished").eq("game_state",JSON.stringify(lobby.game_state)).eq("players",JSON.stringify(lobby.players)).select("*");
+      if (error) throw error;
+      if (data?.length) {
+        if (currentView === "tablet-game" && currentLobby?.status === "finished" && resultSession(currentLobby) === session) { currentLobby=data[0]; handleLobbyUpdate(code,data[0]); }
+        return;
+      }
+    }
+    retry = true;
+  } catch(error) { console.error(error); retry=true; }
+  finally {
+    resultsResetBusy=false;
+    if (retry && currentView === "tablet-game" && currentLobby?.status === "finished" && resultSession(currentLobby) === session) {
+      const footer=document.querySelector("#hr-footer");
+      if (footer) footer.textContent="Lobby-Verbindung wird erneut versucht …";
+      clearTimeout(resultsTimer);
+      resultsTimer=setTimeout(()=>{resultsTimer=null;returnToSameLobby(code,session);},2000);
+    }
+  }
+}
+function renderPhoneResults(lobby) {
+  ensureResultStyles();
+  const me=currentPlayer;
+  const choice=resultChoices(lobby)[me.id];
+  const ranking=resultRanking(lobby);
+  const myResult=ranking.find(p=>p.player_id===me.id);
+  const rank=myResult ? ranking.findIndex(p=>p.cards===myResult.cards)+1 : null;
+  const host=Boolean((lobby.players || []).find(p=>p.id===me.id)?.isHost);
+  const session=resultSession(lobby);
+  let panel=document.querySelector("#hr-phone");
+  if (!panel || panel.dataset.session!==session) {
+    app.innerHTML=`<div class="phone-game" id="hr-phone"><div class="logo">♫</div><p class="untertitel">HITSTER DIGITAL</p><h1>Spiel beendet!</h1><p class="beschreibung">${rank!==null ? `${rank}. Platz · ${myResult.cards} ${myResult.cards===1?"Karte":"Karten"}` : "Vielen Dank fürs Mitspielen!"}</p><p class="hinweis">Die Rangliste erscheint auf der Spielzentrale.</p><div class="hr-phone-actions"><button id="hr-again" type="button">Neue Runde</button><button id="hr-leave" type="button" class="secondary">Lobby verlassen</button></div><p class="hr-phone-note" id="hr-phone-note" role="status"></p></div>`;
+    panel=document.querySelector("#hr-phone"); panel.dataset.session=session;
+    panel.querySelector("#hr-again").onclick=()=>saveResultChoice(lobby.code,session,"again");
+    panel.querySelector("#hr-leave").onclick=()=>saveResultChoice(lobby.code,session,"leave");
+  }
+  panel.querySelector("#hr-again").disabled=resultChoiceBusy || choice==="again";
+  panel.querySelector("#hr-leave").disabled=resultChoiceBusy;
+  panel.querySelector("#hr-phone-note").textContent=choice==="again" ? (host?"Neue Runde angefordert. Die Übersicht wird noch angezeigt.":"Du bist dabei! Warte auf den Spielleiter.") : (host?"Mit „Neue Runde“ kehren alle verbleibenden Spieler nach der Auswertung zur Lobby zurück.":"Du kannst weiterspielen oder die Lobby verlassen.");
+}
+async function saveResultChoice(code,session,choice) {
+  if (resultChoiceBusy || !currentPlayer || !["again","leave"].includes(choice)) return;
+  const playerId=currentPlayer.id;
+  resultChoiceBusy=true;
+  const panel=document.querySelector("#hr-phone");
+  if (panel) panel.querySelectorAll("button").forEach(b=>b.disabled=true);
+  let failure="";
+  try {
+    for (let attempt=0;attempt<6;attempt++) {
+      const {data:lobby,error:readError}=await db.from("game_lobbies").select("*").eq("code",code).single();
+      if (readError) throw readError;
+      if (lobby.status!=="finished" || resultSession(lobby)!==session) {
+        if (lobby.status==="waiting" && currentPlayer?.id===playerId) {
+          currentLobby=lobby;handleLobbyUpdate(code,lobby);
+          if (choice==="leave" && currentPlayer?.id===playerId) await leaveLobby(code);
+        }
+        return;
+      }
+      if (!lobby.players?.some(p=>p.id===playerId)) return;
+      const state={...lobby.game_state,result_choices:{...resultChoices(lobby),[playerId]:choice}};
+      const {data,error}=await db.from("game_lobbies").update({game_state:state}).eq("id",lobby.id).eq("status","finished").eq("game_state",JSON.stringify(lobby.game_state)).select("*");
+      if (error) throw error;
+      if (!data?.length) continue;
+      if (choice==="leave" && currentPlayer?.id===playerId) {
+        const url=new URL(location.href);url.search="";history.replaceState({},"",url);showRemovedPage();
+      } else if (currentView==="phone-game" && currentLobby?.status==="finished" && resultSession(currentLobby)===session) {
+        // Realtime bleibt maßgeblich; die lokale Entscheidung sofort anzeigen.
+        currentLobby={...currentLobby,game_state:{...currentLobby.game_state,result_choices:{...resultChoices(currentLobby),[playerId]:choice}}};
+      }
+      return;
+    }
+    throw new Error("Gleichzeitige Änderungen. Bitte erneut versuchen.");
+  } catch(error) {console.error(error);failure=error.message || String(error);}
+  finally {
+    resultChoiceBusy=false;
+    if (currentView==="phone-game" && currentLobby?.status==="finished" && currentPlayer) {
+      renderPhoneResults(currentLobby);
+      if (failure) {const note=document.querySelector("#hr-phone-note");if(note)note.textContent=failure;}
+    }
+  }
+}
+
 // ==========================================
 // SMARTPHONE – SPIELANSICHT
 // ==========================================
@@ -920,20 +1110,8 @@ function renderPhoneGame() {
   const currentCard = lobby.current_card;
 
   if (lobby.status === "finished") {
-    app.innerHTML = `
-      <div class="phone-game">
-        <div class="logo">♫</div>
-        <p class="untertitel">HITSTER DIGITAL</p>
-       <h1>Spiel beendet!</h1>
-        <p class="beschreibung">Vielen Dank fürs Mitspielen!</p>
-      </div>
-    `;
-
-    window.HitsterMusicSettings?.syncGame(
-      lobby,
-      currentPlayer
-    );
-
+    renderPhoneResults(lobby);
+    window.HitsterMusicSettings?.syncGame(lobby, currentPlayer);
     return;
   }
 
@@ -1570,6 +1748,7 @@ async function leaveLobby(code) {
 
   try {
     const lobby = await loadLobby(code);
+    if (lobby.status !== "waiting") throw new Error("Die neue Runde hat bereits begonnen.");
 
     let players = (lobby.players || []).filter(
       player => player.id !== currentPlayer.id
@@ -1582,12 +1761,13 @@ async function leaveLobby(code) {
       }));
     }
 
-    const { error } = await db
+    const { data, error } = await db
       .from("game_lobbies")
       .update({ players })
-      .eq("id", lobby.id);
+      .eq("id", lobby.id).eq("status", "waiting").eq("players", JSON.stringify(lobby.players || [])).select("id");
 
     if (error) throw error;
+    if (!data?.length) throw new Error("Die Lobby wurde gerade geändert. Bitte erneut versuchen.");
 
     const url = new URL(location.href);
     url.search = "";
@@ -1597,7 +1777,7 @@ async function leaveLobby(code) {
 
   } catch (error) {
     console.error(error);
-    alert("Die Lobby konnte nicht verlassen werden.");
+    alert("Die Lobby konnte nicht verlassen werden: " + error.message);
   }
 }
 
@@ -1612,6 +1792,7 @@ function showRemovedPage() {
   currentPlayer = null;
   currentLobby = null;
   currentView = "removed";
+  app.classList.add("startseite");
 
  document.body.classList.remove("board-active");
   app.classList.remove("lobby-screen");
@@ -1645,10 +1826,11 @@ async function openJoinLink(code) {
       player => player.id === playerId
     );
 
-    if (
-      existingPlayer &&
-      (lobby.status === "started" || lobby.status === "finished")
-    ) {
+    if (existingPlayer && lobby.status === "waiting") {
+      currentPlayer = existingPlayer;
+      showJoinedPage(code);
+    } else if (existingPlayer && (lobby.status === "started" || lobby.status === "finished")) {
+      if (lobby.status === "finished" && resultChoices(lobby)[existingPlayer.id] === "leave") { showRemovedPage(); return; }
       currentPlayer = existingPlayer;
       showPhoneGameScreen(code);
     } else {
