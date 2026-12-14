@@ -415,50 +415,61 @@ window.init3DBoard = function (container) {
         margin-bottom: 4px;
       }
 
-      /* Holografische Vorschau der ausgewählten Position */
+      /* Black & Copper – eigene Kartenrückseite für die gewählte Position. */
       .ntb-tcard.mystery {
-        position: relative;
-        overflow: hidden;
-        justify-content: center;
-        gap: 12px;
-        border: 1.5px solid #86efac;
-        color: #86efac;
-        background:
-          repeating-linear-gradient(0deg, rgba(74, 222, 128, 0.08) 0 1px, transparent 1px 5px),
-          linear-gradient(145deg, rgba(74, 222, 128, 0.15), rgba(74, 222, 128, 0.025));
-        box-shadow: inset 0 0 25px rgba(74, 222, 128, 0.2), 0 0 16px rgba(74, 222, 128, 0.25);
+        position: relative; overflow: hidden; isolation: isolate;
+        justify-content: center; gap: 12px;
+        border: 1.5px solid #dc8c59;
+        color: #ffca9e;
+        background: linear-gradient(145deg,#272125 0%,#090b10 54%,#181a20 100%);
+        box-shadow: inset 0 0 20px #dc8c5919, 0 0 12px #dc8c5933;
+        transition: border-color 1.5s ease, color 1.5s ease;
       }
-
+      .ntb-preview-art {position:absolute;inset:0;pointer-events:none;transition:opacity 1.4s ease;}
+      .ntb-preview-frame {position:absolute;inset:5px;border:1px solid #dc8c5955;border-radius:inherit;}
+      .ntb-preview-disc,.ntb-preview-charge-disc {
+        position:absolute;left:50%;top:47%;width:82%;aspect-ratio:1;
+        transform:translate(-50%,-50%);border-radius:50%;
+      }
+      .ntb-preview-disc {
+        border:1px solid #dc8c59;
+        background:repeating-radial-gradient(circle,#080b11 0 3px,#dc8c596b 4px 5px,#101218 6px 9px);
+        box-shadow:0 0 15px #dc8c593f;
+      }
+      .ntb-preview-ring {position:absolute;inset:0;border:1px solid #dc8c5933;border-top:2px solid #ffca9e;border-bottom-color:#dc8c59;border-radius:50%;animation:ntbCopperSpin 9s linear infinite;}
+      .ntb-preview-ring:nth-child(2){inset:12%;animation-direction:reverse;animation-duration:7s;}
+      .ntb-preview-ring:nth-child(3){inset:24%;animation-duration:6s;}
       .ntb-preview-icon {
-        font-size: clamp(32px, 4vw, 58px);
-        line-height: 1;
-        font-weight: 900;
-        text-shadow: 0 0 18px rgba(74, 222, 128, 0.8);
+        position:absolute;left:50%;top:47%;width:32%;aspect-ratio:1;
+        display:grid;place-items:center;transform:translate(-50%,-50%);
+        border-radius:50%;color:#191317;
+        background:radial-gradient(circle at 35% 25%,#ffddb7,#dc8c59 65%,#99603f);
+        font-size:clamp(10px,calc(var(--ntb-card-width) * .22),36px);line-height:1;font-weight:900;
+        box-shadow:0 0 12px #dc8c5966;animation:ntbCopperPulse 4.5s ease-in-out infinite;
       }
-
-      .ntb-preview-label {
-        font-size: 11px;
-        font-weight: 800;
-        letter-spacing: 1.2px;
+      .ntb-preview-brand,.ntb-preview-label {
+        position:absolute;left:2px;right:2px;text-align:center;
+        color:inherit;font-weight:800;font-size:clamp(7px,calc(var(--ntb-card-width) * .085),13px);line-height:1.15;
       }
-
-      .ntb-tcard.mystery::after {
-        content: "";
-        position: absolute;
-        left: 0;
-        right: 0;
-        top: 0;
-        height: 2px;
-        background: #86efac;
-        box-shadow: 0 0 14px #4ade80;
-        pointer-events: none;
-        animation: ntbPreviewScan 2.4s linear infinite;
+      .ntb-preview-brand{top:12%;letter-spacing:.14em;}
+      .ntb-preview-label{bottom:11%;letter-spacing:.06em;z-index:2;}
+      .ntb-preview-shine{position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 40%,#ffe8d51a 49%,transparent 58%);animation:ntbCopperShine 8s ease-in-out infinite;}
+      .ntb-preview-charge {
+        position:absolute;inset:0;opacity:0;border-radius:inherit;pointer-events:none;
+        background:radial-gradient(ellipse at 50% 70%,#d4fff052,transparent 73%),linear-gradient(155deg,#1d343b,#101827 70%);
+        transition:opacity 1.8s ease;
       }
-
-      @keyframes ntbPreviewScan {
-        from { top: 0; }
-        to { top: 100%; }
-      }
+      .ntb-preview-charge-disc{width:88%;border:1px solid #d5fff1a0;box-shadow:0 0 18px #9df9db66;}
+      .ntb-preview-charge .ntb-preview-ring{border-color:#baffdf44;border-top-color:#effff9;border-bottom-color:#baffdf;animation-duration:5s;}
+      .ntb-preview-charge .ntb-preview-ring:nth-child(2){animation-duration:4s;}
+      .ntb-preview-charge .ntb-preview-ring:nth-child(3){animation-duration:3s;}
+      .ntb-tcard.mystery.ntb-preview-charging {border-color:#d5fff1;color:#e6fff6;}
+      .ntb-preview-charging .ntb-preview-art{opacity:0;}
+      .ntb-preview-charging .ntb-preview-charge{opacity:1;}
+      @keyframes ntbCopperSpin{to{transform:rotate(360deg);}}
+      @keyframes ntbCopperPulse{0%,100%{transform:translate(-50%,-50%) scale(.97)}50%{transform:translate(-50%,-50%) scale(1.04)}}
+      @keyframes ntbCopperShine{0%,15%{transform:translateX(-65%)}85%,100%{transform:translateX(65%)}}
+      @media(prefers-reduced-motion:reduce){.ntb-preview-art *,.ntb-preview-charge *{animation:none!important}.ntb-preview-art,.ntb-preview-charge,.ntb-tcard.mystery{transition:none!important}}
 
       /* Auflösung: die Karte wächst tatsächlich im Flex-Layout.
          Dadurch weichen die Equalizer synchron nach außen. */
@@ -516,10 +527,12 @@ window.init3DBoard = function (container) {
         background: rgba(239,68,68,.12);
         box-shadow: inset 0 0 24px rgba(239,68,68,.3);
       }
-      .ntb-tcard.mystery.ntb-preview-wrong::after {
-        background: #fca5a5;
-        box-shadow: 0 0 14px #ef4444;
+      .ntb-tcard.mystery.ntb-preview-wrong .ntb-preview-charge {
+        opacity:0;
+        transition:opacity 250ms ease;
       }
+      .ntb-tcard.mystery.ntb-preview-wrong {transition:border-color 250ms ease,color 250ms ease;}
+
 /* Nur Gestaltung, keine Eingriffe in Karten oder bestehende Animationen. */
 .ntb-root{isolation:isolate;background:radial-gradient(ellipse at 50% 40%,#1d6c523b,transparent 65%),#080d18}
 .ntb-root .ntb-bg-wave{background:radial-gradient(ellipse at 50% 56%,#32d3991c,transparent 56%),radial-gradient(ellipse at 80% 34%,#22d3ee0e,transparent 50%);overflow:hidden}
@@ -589,8 +602,8 @@ window.init3DBoard = function (container) {
 .ntb-root .ntb-tcard-artist{font-size:var(--ntb-artist-font)}
 .ntb-root .ntb-tcard-title{font-size:var(--ntb-title-font)}
 .ntb-root .ntb-tcard-artist span,.ntb-root .ntb-tcard-title span{display:block;width:100%;overflow-wrap:anywhere;white-space:normal}
-.ntb-root .ntb-preview-icon{font-size:clamp(20px,3vw,45px)}
-.ntb-root .ntb-preview-label{font-size:var(--ntb-artist-font);letter-spacing:0}
+.ntb-root .ntb-preview-icon{font-size:clamp(10px,calc(var(--ntb-card-width) * .22),36px)}
+.ntb-root .ntb-preview-label{font-size:clamp(7px,calc(var(--ntb-card-width) * .085),13px);letter-spacing:.03em}
 .ntb-window-info{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#a6b9c9;padding:5px 4px 0;min-height:18px;font-variant-numeric:tabular-nums}
 .ntb-window-info[hidden]{display:none}
 .ntb-root .ntb-badge-box.ntb-tiebreak{border-color:#e7c56e;background:linear-gradient(145deg,#45351d,#17202d);box-shadow:0 0 22px #e7c56e25}
@@ -1055,7 +1068,14 @@ window.init3DBoard = function (container) {
     if (isMystery) {
       return `
         <div class="ntb-tcard mystery">
-          <div class="ntb-preview-icon">♫</div>
+          <div class="ntb-preview-art" aria-hidden="true">
+            <div class="ntb-preview-frame"></div>
+            <div class="ntb-preview-shine"></div>
+            <div class="ntb-preview-brand">HITSTER</div>
+            <div class="ntb-preview-disc"><span class="ntb-preview-ring"></span><span class="ntb-preview-ring"></span></div>
+            <div class="ntb-preview-icon">♫</div>
+          </div>
+          <div class="ntb-preview-charge" aria-hidden="true"><div class="ntb-preview-charge-disc"><span class="ntb-preview-ring"></span><span class="ntb-preview-ring"></span><span class="ntb-preview-ring"></span></div></div>
           <div class="ntb-preview-label">VORSCHAU</div>
         </div>
       `;
@@ -1647,6 +1667,12 @@ window.init3DBoard = function (container) {
     }
 
     async function reveal() {
+      // Gleicher Energieaufbau bei beiden Ergebnissen, parallel zur bestehenden Auflösung.
+      if (preview) {
+        preview.classList.add("ntb-preview-charging");
+        const label = preview.querySelector(".ntb-preview-label");
+        if (label) label.textContent = "AUFLÖSUNG";
+      }
       let flip = play(centerCardEl, [
         { transform: "rotateY(0deg)" }, { transform: "rotateY(90deg)" }
       ], { duration: 375, easing: "ease-in", fill: "forwards" });
