@@ -868,7 +868,9 @@
         webTimer = null;
         if (webCode !== code || webSession !== session || !webFinished) return;
         parkWebWindow();
-        audioStop();
+        // Nach der Siegerehrung bleibt der aktivierte Audio Helper für
+        // "Neue Runde" in derselben Lobby verbunden. Nur Lautstärke zurücksetzen.
+        audioRestore();
       };
       webTimer = setTimeout(park, lobby.current_card?.revealed ? 4250 : 0);
       return;
