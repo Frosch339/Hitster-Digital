@@ -1054,25 +1054,35 @@ window.init3DBoard = function (container) {
       </div>`;
   }
 
-  // Spielerwechsel: alten Zeitstrahl als visuelle Kopie nach rechts schieben,
-  // waehrend der echte Zeitstrahl gleichzeitig von links einfaehrt.
+  // Spielerwechsel: ruhiges Hologramm ohne seitliche Bewegung und ohne Gitter.
+  // Die alte Reihe bleibt als visuelle Kopie erhalten, bis sie sich auflöst.
   let lastTimelinePlayerIndex = null;
-  let timelinePlayerSlide = null;
+  let timelineTransitionAnimations = [];
   let outgoingTimeline = null;
+  let outgoingTimelineInfo = null;
+
+  function finishTimelineTransition() {
+    const running = timelineTransitionAnimations;
+    timelineTransitionAnimations = [];
+    running.forEach(animation => animation.cancel());
+    outgoingTimeline?.remove();
+    outgoingTimelineInfo?.remove();
+    outgoingTimeline = null;
+    outgoingTimelineInfo = null;
+  }
 
   function captureOutgoingTimeline() {
-    if (timelinePlayerSlide) timelinePlayerSlide.cancel();
-    timelinePlayerSlide = null;
-    if (outgoingTimeline) outgoingTimeline.remove();
-    outgoingTimeline = null;
+    finishTimelineTransition();
 
     const dock = timelineRowEl.closest(".ntb-timeline-dock");
     if (!dock || !timelineRowEl.children.length ||
-        typeof timelineRowEl.animate !== "function") return null;
+        typeof timelineRowEl.animate !== "function" ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
 
     const dockRect = dock.getBoundingClientRect();
     const rowRect = timelineRowEl.getBoundingClientRect();
-    const firstRect = timelineRowEl.firstElementChild.getBoundingClientRect();
+    const oldHeight = dock.offsetHeight;
+    const oldInfo = windowInfo.hidden ? null : windowInfo.cloneNode(true);
     const copy = timelineRowEl.cloneNode(true);
     copy.removeAttribute("id");
     copy.setAttribute("aria-hidden", "true");
@@ -1095,40 +1105,78 @@ window.init3DBoard = function (container) {
     }
     dock.appendChild(copy);
     copy.scrollLeft = timelineRowEl.scrollLeft;
+    if (oldInfo) {
+      const infoRect = windowInfo.getBoundingClientRect();
+      oldInfo.setAttribute("aria-hidden", "true");
+      Object.assign(oldInfo.style, {
+        position: "absolute", left: `${infoRect.left - dockRect.left - dock.clientLeft}px`,
+        top: `${infoRect.top - dockRect.top - dock.clientTop}px`,
+        width: `${infoRect.width}px`, boxSizing: "border-box", zIndex: "3", pointerEvents: "none"
+      });
+      dock.appendChild(oldInfo);
+    }
     outgoingTimeline = copy;
-    return {
-      copy,
-      dock,
-      distance: dockRect.right - Math.max(rowRect.left, firstRect.left)
-    };
+    outgoingTimelineInfo = oldInfo;
+    return { copy, dock, oldHeight, oldInfo };
   }
 
   function playTimelinePlayerChange(outgoing) {
-    const { copy, dock } = outgoing;
-    const rowRect = timelineRowEl.getBoundingClientRect();
-    const dockRect = dock.getBoundingClientRect();
-    const lastRect = timelineRowEl.lastElementChild.getBoundingClientRect();
-    const incomingDistance = Math.min(rowRect.right, lastRect.right) - dockRect.left;
-    const distance = Math.ceil(Math.max(outgoing.distance, incomingDistance)) + 24;
-    const timing = { duration: 750, easing: "cubic-bezier(0.45, 0, 0.25, 1)" };
-
-    const outAnimation = copy.animate([
-      { transform: "translateX(0px)" },
-      { transform: `translateX(${distance}px)` }
-    ], { ...timing, fill: "forwards" });
-    const inAnimation = timelineRowEl.animate([
-      { transform: `translateX(-${distance}px)` },
-      { transform: "translateX(0px)" }
-    ], timing);
-    timelinePlayerSlide = inAnimation;
-
-    outAnimation.onfinish = () => {
-      copy.remove();
-      if (outgoingTimeline === copy) outgoingTimeline = null;
+    const { copy, dock, oldHeight, oldInfo } = outgoing;
+    const newHeight = dock.offsetHeight;
+    const normal = getComputedStyle(dock);
+    const baseBorder = normal.borderColor;
+    const baseShadow = normal.boxShadow;
+    const baseBackground = normal.backgroundColor;
+    const running = [];
+    timelineTransitionAnimations = running;
+    const total = 2700;
+    const animate = (element, frames, duration, delay = 0) => {
+      const animation = element.animate(frames, {
+        duration, delay, fill: "both", easing: "ease-in-out"
+      });
+      running.push(animation);
+      return animation;
     };
-    inAnimation.onfinish = () => {
-      if (timelinePlayerSlide === inAnimation) timelinePlayerSlide = null;
-    };
+
+    // Keine Farbänderung im normalen Spiel: nur kurz weißliches Licht.
+    const dissolve = [
+      { opacity: 1, filter: "brightness(1) saturate(1)", clipPath: "inset(0 0 0 0)" },
+      { opacity: .82, filter: "brightness(1.65) saturate(.15)", clipPath: "inset(0 0 0 0)", offset: .40 },
+      { opacity: 0, filter: "brightness(1.5) saturate(0)", clipPath: "inset(100% 0 0 0)" }
+    ];
+    const materialize = [
+      { opacity: 0, filter: "brightness(1.6) saturate(0)", clipPath: "inset(0 0 100% 0)" },
+      { opacity: .88, filter: "brightness(1.4) saturate(.35)", clipPath: "inset(0 0 35% 0)", offset: .60 },
+      { opacity: 1, filter: "brightness(1) saturate(1)", clipPath: "inset(0 0 0 0)" }
+    ];
+    animate(copy, dissolve, 1050);
+    animate(timelineRowEl, materialize, 1150, 1300);
+    if (oldInfo) animate(oldInfo, [{ opacity: 1 }, { opacity: 0 }], 850);
+    animate(windowInfo, [{ opacity: 0 }, { opacity: 1 }], 700, 1600);
+
+    // Größenwechsel erst während der kurzen holografischen Auflösungsphase.
+    // Die natürliche Kartengröße und das 10-Karten-Sichtfenster bleiben unverändert.
+    if (Math.abs(oldHeight - newHeight) > 1) {
+      animate(dock, [
+        { height: `${oldHeight}px`, offset: 0 },
+        { height: `${oldHeight}px`, offset: 1050 / total },
+        { height: `${newHeight}px`, offset: 1500 / total },
+        { height: `${newHeight}px`, offset: 1 }
+      ], total);
+    }
+
+    // Energieaufbau am vorhandenen Rahmen: sanft dimmen, laden, zurück zum Normalzustand.
+    // Kein zusätzliches Raster, kein Blitz und keine neue Spielerfarbe.
+    animate(dock, [
+      { borderColor: baseBorder, boxShadow: baseShadow, backgroundColor: baseBackground },
+      { borderColor: "rgba(82,115,109,.26)", boxShadow: "0 10px 35px #0006, inset 0 0 24px #4ade8004", backgroundColor: "rgba(10,18,32,.92)", offset: .34 },
+      { borderColor: "rgba(166,255,240,.85)", boxShadow: "0 10px 35px #0006, 0 0 25px #65fba94d, inset 0 0 30px #65fba92b", backgroundColor: "rgba(15,35,39,.91)", offset: .70 },
+      { borderColor: baseBorder, boxShadow: baseShadow, backgroundColor: baseBackground }
+    ], total);
+
+    Promise.allSettled(running.map(animation => animation.finished)).then(() => {
+      if (timelineTransitionAnimations === running) finishTimelineTransition();
+    });
   }
 
   function layoutTimeline(count, focus) {
@@ -1510,6 +1558,7 @@ window.init3DBoard = function (container) {
     isCorrect = true, revealedCardData = null, onComplete = null, finalCards = null
   ) {
     if (isResolving) return;
+    finishTimelineTransition();
     const finalCard = revealedCardData || placedCardData || currentGuessCard || {};
     const slot = placedInsertIndex;
     const stage = centerCardEl.closest(".ntb-center-stage");
@@ -1784,6 +1833,7 @@ window.init3DBoard = function (container) {
   currentAnimFrameId = requestAnimationFrame(animateEqualizer);
 
   currentResizeHandler = function () {
+    finishTimelineTransition();
     renderAll();
     if (isResolving) fitRevealedCenterText();
   };
