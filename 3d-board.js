@@ -544,6 +544,18 @@ window.init3DBoard = function (container) {
 @media(prefers-reduced-motion:reduce){.ntb-design-orb,.ntb-design-ray,.ntb-design-shards polygon{animation:none}}
 
 
+
+/* Zeitstrahl als beleuchtete Projektionsfläche: nur vorhandene Neonfarben. */
+.ntb-root .ntb-timeline-dock{isolation:isolate}
+.ntb-dock-atmosphere,.ntb-dock-wave,.ntb-dock-energy{position:absolute;inset:0;pointer-events:none;border-radius:inherit}
+.ntb-dock-atmosphere{z-index:-1;overflow:hidden;background:radial-gradient(ellipse at 50% 100%,#1d9a8b23,transparent 72%),linear-gradient(180deg,#0d233233,transparent 75%)}
+.ntb-dock-atmosphere::before,.ntb-dock-atmosphere::after{content:'';position:absolute;inset:-25% -15%;background:radial-gradient(ellipse at 32% 65%,#35d9bd29,transparent 54%);animation:ntbDockDrift 12s ease-in-out infinite alternate;transform:translateX(-11%);opacity:.65}
+.ntb-dock-atmosphere::after{background:radial-gradient(ellipse at 67% 30%,#3ad9eb20,transparent 52%);animation-direction:alternate-reverse;animation-duration:16s;opacity:.65}
+@keyframes ntbDockDrift{from{transform:translateX(-11%) scale(1)}to{transform:translateX(11%) scale(1.09)}}
+.ntb-dock-wave{z-index:-1;opacity:0;background:radial-gradient(ellipse at 50% 64%,#8affdd44,transparent 68%),radial-gradient(ellipse at 50% 100%,#42d8f52e,transparent 75%);transform-origin:center;}
+.ntb-dock-energy{z-index:4;opacity:0;border:1px solid #aaffdf;box-shadow:inset 0 0 18px #65fba94d,inset 0 0 46px #42d8f51c}
+@media(prefers-reduced-motion:reduce){.ntb-dock-atmosphere::before,.ntb-dock-atmosphere::after{animation:none}}
+
 /* Freigegebene Kartenaufteilung: Jahreszahl, Interpret, Cover, Titel. */
 .ntb-root {--ntb-card-width:180px;--ntb-cover-size:160px;--ntb-row-size:340px}
 .ntb-root .ntb-timeline-row {justify-content:safe center;height:var(--ntb-row-size);min-height:var(--ntb-row-size);max-height:var(--ntb-row-size);gap:10px;align-items:stretch}
@@ -783,6 +795,9 @@ window.init3DBoard = function (container) {
     </div>
 
     <div class="ntb-timeline-dock">
+      <div class="ntb-dock-atmosphere" aria-hidden="true"></div>
+      <div class="ntb-dock-wave" aria-hidden="true"></div>
+      <div class="ntb-dock-energy" aria-hidden="true"></div>
       <div class="ntb-timeline-row" id="ntb-timeline-row"></div>
       <div class="ntb-window-info" hidden><span></span><span></span><span></span></div>
     </div>
@@ -1125,8 +1140,8 @@ window.init3DBoard = function (container) {
     const newHeight = dock.offsetHeight;
     const normal = getComputedStyle(dock);
     const baseBorder = normal.borderColor;
-    const baseShadow = normal.boxShadow;
-    const baseBackground = normal.backgroundColor;
+    const wave = dock.querySelector(".ntb-dock-wave");
+    const energy = dock.querySelector(".ntb-dock-energy");
     const running = [];
     timelineTransitionAnimations = running;
     const total = 2700;
@@ -1150,7 +1165,7 @@ window.init3DBoard = function (container) {
       { opacity: 1, filter: "brightness(1) saturate(1)", clipPath: "inset(0 0 0 0)" }
     ];
     animate(copy, dissolve, 1050);
-    animate(timelineRowEl, materialize, 1150, 1300);
+    animate(timelineRowEl, materialize, 1250, 1120);
     if (oldInfo) animate(oldInfo, [{ opacity: 1 }, { opacity: 0 }], 850);
     animate(windowInfo, [{ opacity: 0 }, { opacity: 1 }], 700, 1600);
 
@@ -1165,13 +1180,28 @@ window.init3DBoard = function (container) {
       ], total);
     }
 
-    // Energieaufbau am vorhandenen Rahmen: sanft dimmen, laden, zurück zum Normalzustand.
-    // Kein zusätzliches Raster, kein Blitz und keine neue Spielerfarbe.
+    // Rahmen und Hintergrund nutzen feste Lichttexturen. Nur Transparenz und
+    // Transformation werden animiert; keine wechselnden box-shadow-Listen.
     animate(dock, [
-      { borderColor: baseBorder, boxShadow: baseShadow, backgroundColor: baseBackground },
-      { borderColor: "rgba(82,115,109,.26)", boxShadow: "0 10px 35px #0006, inset 0 0 24px #4ade8004", backgroundColor: "rgba(10,18,32,.92)", offset: .34 },
-      { borderColor: "rgba(166,255,240,.85)", boxShadow: "0 10px 35px #0006, 0 0 25px #65fba94d, inset 0 0 30px #65fba92b", backgroundColor: "rgba(15,35,39,.91)", offset: .70 },
-      { borderColor: baseBorder, boxShadow: baseShadow, backgroundColor: baseBackground }
+      { borderColor: baseBorder },
+      { borderColor: "rgba(82,115,109,.26)", offset: .30 },
+      { borderColor: baseBorder, offset: .85 },
+      { borderColor: baseBorder }
+    ], total);
+    if (wave) animate(wave, [
+      { opacity: 0, transform: "scaleX(.22)" },
+      { opacity: .20, transform: "scaleX(.36)", offset: .24 },
+      { opacity: .80, transform: "scaleX(.85)", offset: .47 },
+      { opacity: .64, transform: "scaleX(1.24)", offset: .73 },
+      { opacity: 0, transform: "scaleX(1.55)" }
+    ], total);
+    if (energy) animate(energy, [
+      { opacity: 0 },
+      { opacity: .04, offset: .26 },
+      { opacity: .32, offset: .43 },
+      { opacity: .75, offset: .67 },
+      { opacity: .30, offset: .85 },
+      { opacity: 0 }
     ], total);
 
     Promise.allSettled(running.map(animation => animation.finished)).then(() => {
