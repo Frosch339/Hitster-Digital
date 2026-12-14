@@ -848,16 +848,60 @@ window.init3DBoard = function (container) {
     dot.style.animationDelay=`-${i%7}s`; lightLayer.appendChild(dot);
   }
   let showEventTimer, entryAnimation, lastShowTurn, lastShowPhase;
-  let eqEnvelope = 0, eqCueAt = Infinity, eqEnding = false;
+  // Visuelle Huelle passend zum unveraenderten Audio Helper / music.js.
+  // Zeiten relativ zum neuen Spielzug; Spotify meldet keinen echten Songstart.
+  const EQ_FADE_MS = 1600;
+  const EQ_CENTER_ENTRY_MS = 2200;
+  const EQ_SONG_DELAY_MS = 3150;
+  const EQ_FIRST_SONG_DELAY_MS = 1500;
+  const EQ_REST = .15;
+  const EQ_READY = .25;
+  const EQ_ATTACK_MS = 350;
+  let eqEnvelope = 0, eqPhase = "idle", eqPhaseAt = performance.now();
+  let eqFadeFrom = 0, eqHasSong = false, eqFirstDelay = EQ_FIRST_SONG_DELAY_MS;
   let eqLastFrame = performance.now();
   const eqMotionPreference = matchMedia("(prefers-reduced-motion: reduce)");
-  function cueEqualizer() {
-    eqEnding = false;
-    eqCueAt = performance.now() + 850;
+  const eqEase = value => {
+    const p = Math.max(0, Math.min(1, value));
+    return p * p * (3 - 2 * p);
+  };
+  function beginEqualizerTurn() {
+    eqPhaseAt = performance.now();
+    eqFadeFrom = eqEnvelope;
+    if (isDealingStartCards) {
+      eqPhase = "idle";
+      eqHasSong = false;
+    } else if (eqHasSong) {
+      eqPhase = "switch";
+    } else {
+      eqPhase = "first";
+      eqFirstDelay = EQ_FIRST_SONG_DELAY_MS;
+    }
   }
-  function calmEqualizer() {
-    eqEnding = true;
-    eqCueAt = Infinity;
+  function cueEqualizer() {
+    // Der Auftritt der Mittelkarte darf den bereits laufenden Wechsel nicht neu starten.
+    if (eqPhase === "idle") {
+      eqPhase = "first";
+      eqPhaseAt = performance.now();
+      eqFirstDelay = 850; // kompatibel mit direkten Board-Aufrufen ohne clearBoardGuess
+      eqFadeFrom = eqEnvelope;
+    }
+    eqHasSong = true;
+  }
+  function equalizerIntensity(now) {
+    const elapsed = Math.max(0, now - eqPhaseAt);
+    if (eqPhase === "switch") {
+      if (elapsed < EQ_FADE_MS) return eqFadeFrom + (EQ_REST - eqFadeFrom) * eqEase(elapsed / EQ_FADE_MS);
+      if (elapsed < EQ_CENTER_ENTRY_MS) return EQ_REST;
+      if (elapsed < EQ_SONG_DELAY_MS) return EQ_REST + (EQ_READY - EQ_REST) * eqEase((elapsed - EQ_CENTER_ENTRY_MS) / (EQ_SONG_DELAY_MS - EQ_CENTER_ENTRY_MS));
+      return EQ_READY + (1 - EQ_READY) * eqEase((elapsed - EQ_SONG_DELAY_MS) / EQ_ATTACK_MS);
+    }
+    if (eqPhase === "first") {
+      if (elapsed < eqFirstDelay) return eqFadeFrom + (EQ_READY - eqFadeFrom) * eqEase(elapsed / eqFirstDelay);
+      return EQ_READY + (1 - EQ_READY) * eqEase((elapsed - eqFirstDelay) / EQ_ATTACK_MS);
+    }
+    if (eqPhase === "end") return eqFadeFrom * (1 - eqEase(elapsed / 500));
+    return 0;
   }
   let streakByPlayer = {};
   function playerKey() { return playerProfiles[currentActivePlayerIndex]?.id ?? String(currentActivePlayerIndex); }
@@ -1463,7 +1507,7 @@ window.init3DBoard = function (container) {
   };
 
   window.clearBoardGuess = function () {
-    calmEqualizer();
+    beginEqualizerTurn();
     entryAnimation?.cancel(); showResult.hidden=true; tone();
     placedInsertIndex = null;
     placedCardData = null;
@@ -1716,7 +1760,7 @@ window.init3DBoard = function (container) {
       showResult.hidden=false;
       await wait(1900);
       showResult.hidden=true;
-      calmEqualizer();
+      // Musik laeuft beim Teleport weiter. Fade erst beim naechsten Spielzug.
 
       // Beide Effekte beginnen im selben Bild: Mitte verschwindet,
       // und die Karte materialisiert sich an der gewählten Stelle.
@@ -1761,7 +1805,7 @@ window.init3DBoard = function (container) {
         await wait(850);
       }
       if (isCorrect) await wait(850);
-      // Mitte verstecken, Equalizer zurückfahren lassen, danach freigeben.
+      // Mitte verstecken; der Equalizer bleibt bis zum Musik-Fade aktiv.
       centerCardEl.classList.add("hidden-state");
       centerCardEl.style.opacity = "0";
       if (vanish) vanish.cancel();
@@ -1863,6 +1907,7 @@ window.init3DBoard = function (container) {
   window.playBoardFinale = async function(winners, score) {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     clearTimeout(showEventTimer);showEvent.hidden=true;showResult.hidden=true;tone("tie");
+    eqPhase = "end"; eqPhaseAt = performance.now(); eqFadeFrom = eqEnvelope; eqHasSong = false;
     await sceneWait(reduced?100:750);if(!sceneAlive())return;
     const names = winners.map(w=>w.name || "Spieler");
     scene("end","SPIEL BEENDET",names.length>1?names.join(" & ").toUpperCase()+" GEWINNEN!":names.length?names[0].toUpperCase()+" GEWINNT!":"SPIEL BEENDET!",`${score} ${score===1?"Karte":"Karten"} · Herzlichen Glückwunsch`);
@@ -1874,7 +1919,7 @@ window.init3DBoard = function (container) {
   };
 
   // Equalizer: echte Pegel, falls vorhanden; andernfalls nur Rhythmus-Simulation.
-  // Der gemeinsame Pegel fährt beim Teleport herunter und beim nächsten Song hoch.
+  // Die Huelle folgt dem Fade-out ab Zugwechsel; kein Stillstand zwischen Songs.
   let startTime = performance.now();
   function animateEqualizer(now) {
     if (!root.isConnected) { currentAnimFrameId = null; return; }
@@ -1882,10 +1927,7 @@ window.init3DBoard = function (container) {
     const dt = Math.max(0, Math.min(64, now - eqLastFrame));
     eqLastFrame = now;
     const t = (now - startTime) * .001;
-    const active = guessCardVisible && !eqEnding;
-    const target = !active ? 0 : now < eqCueAt ? .20 : 1;
-    const tau = target < eqEnvelope ? 230 : 340;
-    eqEnvelope += (target - eqEnvelope) * (1 - Math.exp(-dt / tau));
+    eqEnvelope = equalizerIntensity(now);
     const reduced = eqMotionPreference.matches;
     const hasLiveAudio = Boolean(analyser && freqData);
     if (hasLiveAudio) analyser.getByteFrequencyData(freqData);
