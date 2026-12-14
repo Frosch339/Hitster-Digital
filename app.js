@@ -14,8 +14,8 @@ let currentPlayer = null;
 let currentView = "home";
 let selectedCard = false;
 const AUTO_NEXT_TURN_DELAY = 250;
-// 2.7 s Hologramm; die 820 ms Kartenanimation beginnt kurz vor dessen Ende.
-const TURN_CENTER_ENTRY_DELAY = 2200;
+// 2.7 s Hologramm; die 820 ms Kartenanimation überlappt den Zeitstrahlwechsel.
+const TURN_CENTER_ENTRY_DELAY = 900;
 const RESULTS_MIN_MS = 10000;
 let resultsTimer = null;
 let resultsResetBusy = false;

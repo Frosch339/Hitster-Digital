@@ -851,7 +851,7 @@ window.init3DBoard = function (container) {
   // Visuelle Huelle passend zum unveraenderten Audio Helper / music.js.
   // Zeiten relativ zum neuen Spielzug; Spotify meldet keinen echten Songstart.
   const EQ_FADE_MS = 1600;
-  const EQ_CENTER_ENTRY_MS = 2200;
+  const EQ_CENTER_ENTRY_MS = 900;
   const EQ_SONG_DELAY_MS = 3150;
   const EQ_FIRST_SONG_DELAY_MS = 1500;
   const EQ_REST = .15;
@@ -892,8 +892,11 @@ window.init3DBoard = function (container) {
     const elapsed = Math.max(0, now - eqPhaseAt);
     if (eqPhase === "switch") {
       if (elapsed < EQ_FADE_MS) return eqFadeFrom + (EQ_REST - eqFadeFrom) * eqEase(elapsed / EQ_FADE_MS);
-      if (elapsed < EQ_CENTER_ENTRY_MS) return EQ_REST;
-      if (elapsed < EQ_SONG_DELAY_MS) return EQ_REST + (EQ_READY - EQ_REST) * eqEase((elapsed - EQ_CENTER_ENTRY_MS) / (EQ_SONG_DELAY_MS - EQ_CENTER_ENTRY_MS));
+      // Die Mittelkarte erscheint bereits im Fade-out; der Equalizer
+      // darf erst nach dessen Ende wieder etwas an Intensität gewinnen.
+      const readyAt = Math.max(EQ_FADE_MS, EQ_CENTER_ENTRY_MS);
+      if (elapsed < readyAt) return EQ_REST;
+      if (elapsed < EQ_SONG_DELAY_MS) return EQ_REST + (EQ_READY - EQ_REST) * eqEase((elapsed - readyAt) / (EQ_SONG_DELAY_MS - readyAt));
       return EQ_READY + (1 - EQ_READY) * eqEase((elapsed - EQ_SONG_DELAY_MS) / EQ_ATTACK_MS);
     }
     if (eqPhase === "first") {
@@ -1811,7 +1814,7 @@ window.init3DBoard = function (container) {
       if (vanish) vanish.cancel();
       centerCardEl.style.width = "";
       centerCardEl.style.height = "";
-      await wait(750);
+      await wait(150);
     }
 
     reveal().catch(error => console.error("Auflösungsanimation:", error)).finally(() => {
