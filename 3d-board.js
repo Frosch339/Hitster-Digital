@@ -1668,7 +1668,7 @@ window.init3DBoard = function (container) {
     renderAll();
   };
 
-  // 750 ms Drehung, 1900 ms Ergebnis, 850 ms Teleport.
+  // 750 ms Drehung, 3500 ms Ergebnis, 850 ms Teleport.
   // Die endgültige Kartenliste wird erst beim Teleport übernommen.
   window.resolvePlacedCard = function (
     isCorrect = true, revealedCardData = null, onComplete = null, finalCards = null
@@ -1758,7 +1758,7 @@ window.init3DBoard = function (container) {
       const remaining=maxGoalCards-beforeScore-(isCorrect?1:0);
       resultRight.textContent=newLeader?"NEUE FÜHRUNG":isCorrect && currentPhase!=="tiebreak" && remaining===0?"ZIEL ERREICHT":isCorrect && currentPhase!=="tiebreak" && remaining>0?`${remaining} bis zum Ziel`:"";
       showResult.hidden=false;
-      await wait(1900);
+      await wait(3500);
       showResult.hidden=true;
       // Musik laeuft beim Teleport weiter. Fade erst beim naechsten Spielzug.
 
