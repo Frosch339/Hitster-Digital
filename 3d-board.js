@@ -848,6 +848,17 @@ window.init3DBoard = function (container) {
     dot.style.animationDelay=`-${i%7}s`; lightLayer.appendChild(dot);
   }
   let showEventTimer, entryAnimation, lastShowTurn, lastShowPhase;
+  let eqEnvelope = 0, eqCueAt = Infinity, eqEnding = false;
+  let eqLastFrame = performance.now();
+  const eqMotionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+  function cueEqualizer() {
+    eqEnding = false;
+    eqCueAt = performance.now() + 850;
+  }
+  function calmEqualizer() {
+    eqEnding = true;
+    eqCueAt = Infinity;
+  }
   let streakByPlayer = {};
   function playerKey() { return playerProfiles[currentActivePlayerIndex]?.id ?? String(currentActivePlayerIndex); }
   function tone(value) { root.dataset.showTone=value || (currentPhase==="tiebreak"?"tie":"guess"); }
@@ -863,6 +874,7 @@ window.init3DBoard = function (container) {
     showStreak.textContent=String(streak ?? streakByPlayer[playerKey()] ?? 0);
   }
   function entrance() {
+    cueEqualizer();
     entryAnimation?.cancel();
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches && centerCardEl.animate) {
       entryAnimation=centerCardEl.animate([
@@ -878,6 +890,7 @@ window.init3DBoard = function (container) {
 
   // Equalizer-Balken erzeugen
   const barsPerSide = 32;
+  const eqLevels = new Float32Array(barsPerSide);
   const leftBars = [];
   const rightBars = [];
   for (let i = 0; i < barsPerSide; i++) {
@@ -1450,6 +1463,7 @@ window.init3DBoard = function (container) {
   };
 
   window.clearBoardGuess = function () {
+    calmEqualizer();
     entryAnimation?.cancel(); showResult.hidden=true; tone();
     placedInsertIndex = null;
     placedCardData = null;
@@ -1702,6 +1716,7 @@ window.init3DBoard = function (container) {
       showResult.hidden=false;
       await wait(1900);
       showResult.hidden=true;
+      calmEqualizer();
 
       // Beide Effekte beginnen im selben Bild: Mitte verschwindet,
       // und die Karte materialisiert sich an der gewählten Stelle.
@@ -1858,36 +1873,48 @@ window.init3DBoard = function (container) {
     window.playBoardIntro(cardsList,{playerCount,activePlayerIndex:0,players:Array.from({length:playerCount},(_,i)=>playerProfiles[i]||{name:`Spieler ${i+1}`}),roundNumber:1,targetCards:maxGoalCards}).catch(console.error).finally(()=>onComplete?.());
   };
 
-  // Equalizer-Animation (reagiert auf Audio oder sanften Leerlauf)
+  // Equalizer: echte Pegel, falls vorhanden; andernfalls nur Rhythmus-Simulation.
+  // Der gemeinsame Pegel fährt beim Teleport herunter und beim nächsten Song hoch.
   let startTime = performance.now();
   function animateEqualizer(now) {
+    if (!root.isConnected) { currentAnimFrameId = null; return; }
     currentAnimFrameId = requestAnimationFrame(animateEqualizer);
-    const t = (now - startTime) * 0.001;
-
-    let hasLiveAudio = false;
-    if (analyser && freqData) {
-      analyser.getByteFrequencyData(freqData);
-      hasLiveAudio = true;
-    }
+    const dt = Math.max(0, Math.min(64, now - eqLastFrame));
+    eqLastFrame = now;
+    const t = (now - startTime) * .001;
+    const active = guessCardVisible && !eqEnding;
+    const target = !active ? 0 : now < eqCueAt ? .20 : 1;
+    const tau = target < eqEnvelope ? 230 : 340;
+    eqEnvelope += (target - eqEnvelope) * (1 - Math.exp(-dt / tau));
+    const reduced = eqMotionPreference.matches;
+    const hasLiveAudio = Boolean(analyser && freqData);
+    if (hasLiveAudio) analyser.getByteFrequencyData(freqData);
     const hasExternal = externalAudioLevels && now - lastExternalUpdate < 1500;
-
+    // Dezente Bühne statt abruptem Ein- und Ausschalten; Farben bleiben bestehen.
+    lightLayer.style.opacity = String(isDealingStartCards ? 1 : .42 + .58 * eqEnvelope);
+    const beatPhase = (t * 1.85) % 1; // künstlicher Puls, keine Spotify-BPM
+    const kick = Math.exp(-beatPhase * 8);
+    const offbeat = Math.exp(-((beatPhase + .5) % 1) * 11);
     for (let i = 0; i < barsPerSide; i++) {
-      // Zur Mitte hin höher wie in der Vorlage
-      const centerWeight = Math.sin(((i + 0.5) / barsPerSide) * Math.PI);
-      let level = 0.15;
-
+      const x = (i + .5) / barsPerSide;
+      const centerWeight = Math.sin(x * Math.PI);
+      let level;
       if (hasLiveAudio) {
-        const bin = Math.min(Math.floor((i / barsPerSide) * freqData.length * 0.7), freqData.length - 1);
-        level = Math.max(0.12, (freqData[bin] / 255) * (0.45 + 0.65 * centerWeight));
+        const bin = Math.min(Math.floor(x * freqData.length * .7), freqData.length - 1);
+        level = (freqData[bin] / 255) * (.45 + .65 * centerWeight);
       } else if (hasExternal) {
-        const idx = Math.floor((i / barsPerSide) * externalAudioLevels.length);
-        level = Math.max(0.12, (Number(externalAudioLevels[idx]) || 0.2) * (0.45 + 0.65 * centerWeight));
+        const idx = Math.min(externalAudioLevels.length - 1, Math.floor(x * externalAudioLevels.length));
+        level = Math.max(0, Math.min(1, Number(externalAudioLevels[idx]) || 0)) * (.45 + .65 * centerWeight);
       } else {
-        const wave = 0.5 + 0.5 * Math.sin(t * 3.4 + i * 0.55);
-        level = 0.1 + wave * 0.35 * centerWeight;
+        const rhythm = .13 + .47 * kick * (1 - x * .55) + .21 * offbeat * x;
+        const detail = .10 + .14 * Math.sin(t * (6 + x * 7) + i * 1.53) + .07 * Math.sin(t * 3.9 - i * .73);
+        level = Math.max(0, Math.min(1, (rhythm + detail) * (.32 + .68 * centerWeight)));
       }
-
-      const heightPx = Math.round(14 + level * 145);
+      if (reduced) level = .23 * centerWeight;
+      const desired = eqEnvelope * level;
+      const smooth = desired > eqLevels[i] ? 65 : 145;
+      eqLevels[i] += (desired - eqLevels[i]) * (1 - Math.exp(-dt / smooth));
+      const heightPx = Math.round(14 + eqLevels[i] * 145);
       leftBars[i].style.height = `${heightPx}px`;
       rightBars[barsPerSide - 1 - i].style.height = `${heightPx}px`;
     }

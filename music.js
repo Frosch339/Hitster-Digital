@@ -3,6 +3,9 @@
   'use strict';
   const CLIENT_ID = 'fc0ca59e363f454ca125c7dcdf6b723c';
   const TOKEN_MARGIN_MS = 60_000;
+  // 2200 ms bis Kartenaufbau + 820 ms Materialisierung + kurzer Puffer.
+  // Die Verzögerung betrifft den Startbefehl, nicht die tatsächliche Spotify-Wiedergabe.
+  const NEXT_TRACK_DELAY = 3150;
   const MODE_KEY = 'hitster_music_mode';
   const DEVICE_KEY = 'hitster_music_device';
   const LIMIT_KEY = 'hitster_music_rate_limit';
@@ -499,7 +502,7 @@
         playingDevice = device.id;
         if (latest?.key === key && latest.status === 'started') report('♫ Wiedergabebefehl angenommen.');
       });
-    }, first ? 1500 : 750);
+    }, first ? 1500 : NEXT_TRACK_DELAY);
   }
   // Separates Spotify-Fenster ausschließlich auf der Spielzentrale.
   // Kein SDK, kein Zugriff auf den Spotify-Seiteninhalt und keine Web-API.
@@ -609,7 +612,7 @@
         h.pending={id,timeout:setTimeout(()=>{if(h.pending?.id===id){h.pending=null;webNotice('Keine Rückmeldung der Musik-Hilfsseite. Bitte Chrome-Fenster prüfen.');}},15000)};
         helperSend('track',{track:uri.slice(14),request:id});
       }catch(error){webNotice(error.message||String(error));}
-    },first?1500:750);
+    },first?1500:NEXT_TRACK_DELAY);
   }
 
   let webWindow = null;
@@ -790,7 +793,7 @@
         webParked = false;
         document.getElementById('hm-window-notice')?.remove();
       } catch (error) { webNotice(error.message || String(error)); }
-    }, first ? 1500 : 750);
+    }, first ? 1500 : NEXT_TRACK_DELAY);
   }
   function stopReceiver() { resetWebTurn(); webSession = null; parkWebWindow(); }
   window.HitsterMusicSettings = { stopReceiver, mount, syncGame, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };

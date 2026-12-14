@@ -14,6 +14,8 @@ let currentPlayer = null;
 let currentView = "home";
 let selectedCard = false;
 const AUTO_NEXT_TURN_DELAY = 250;
+// 2.7 s Hologramm; die 820 ms Kartenanimation beginnt kurz vor dessen Ende.
+const TURN_CENTER_ENTRY_DELAY = 2200;
 const RESULTS_MIN_MS = 10000;
 let resultsTimer = null;
 let resultsResetBusy = false;
@@ -1020,7 +1022,8 @@ function renderTabletGame() {
   // Während einer Animation den neuesten Zustand in currentLobby behalten.
   // Erst nach dem Teleport wird der nächste Spielzug gezeichnet.
   if (threeBoard?.dataset.revealInProgress === "1" ||
-      threeBoard?.dataset.startDealDone === "0") return;
+      threeBoard?.dataset.startDealDone === "0" ||
+      (threeBoard?.dataset.turnTransitionKey === turnKey && lobby.status === "started")) return;
 
   if (lobby.status === "finished" && (!threeBoard || !currentCard?.revealed ||
       threeBoard.dataset.lastRevealKey === turnKey)) {
@@ -1103,7 +1106,11 @@ function renderTabletGame() {
     return { ...player, name: player.name || "Spieler", score: count, cardsCount: count };
   });
 
-  const turnChanged = threeBoard.dataset.lastTurnKey !== turnKey;
+  const previousTurnKey = threeBoard.dataset.lastTurnKey;
+  const turnChanged = previousTurnKey !== turnKey;
+  const animateTurn = turnChanged && Boolean(previousTurnKey) &&
+    lobby.status === "started" && !currentCard?.revealed && Boolean(currentCard?.song) &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (turnChanged) {
     threeBoard.dataset.lastTurnKey = turnKey;
     delete threeBoard.dataset.lastThreeCardStateKey;
@@ -1128,6 +1135,19 @@ function renderTabletGame() {
   }
 
   if (!currentCard?.song) return;
+  if (animateTurn) {
+    const board = threeBoard;
+    board.dataset.turnTransitionKey = turnKey;
+    setTimeout(() => {
+      if (board.dataset.turnTransitionKey !== turnKey) return;
+      delete board.dataset.turnTransitionKey;
+      if (!board.isConnected || currentView !== "tablet-game" || currentPlayer ||
+          getBoardTurnKey(currentLobby) !== turnKey) return;
+      // Auch frühe Lückenauswahl/Auflösung wird mit dem neuesten Stand gerendert.
+      renderTabletGame();
+    }, TURN_CENTER_ENTRY_DELAY);
+    return;
+  }
   if (revealPending) {
     threeBoard.dataset.revealInProgress = "1";
     window.placeGuessCardInSlot(currentCard.position, currentCard.song);
