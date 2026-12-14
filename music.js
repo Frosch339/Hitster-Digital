@@ -773,13 +773,35 @@
       audioPanel.style.cssText='margin-top:12px;padding-top:10px;border-top:1px solid #ffffff24;display:grid;gap:6px;';
       audioPanel.innerHTML=`<strong>Sanfter Musik-Ausklang (optional)</strong>
         <p style="font-size:12px;color:#aeb5c6;margin:0">Einmalig Windows-Hilfe installieren. Vor Spielstart hier aktivieren. Andere Chrome-Tabs koennen ebenfalls leiser werden.</p>
-        <a class="hm-link" href="Hitster-Audio-Helper.ps1" download>Audio Helper herunterladen</a>
+        <details data-audio-install>
+          <summary style="cursor:pointer;color:#b8f36b;font-size:14px;font-weight:700;padding:8px 0">Erstinstallation auf diesem Laptop</summary>
+          <a class="hm-link" href="Hitster-Audio-Helper.ps1" download>1. Audio Helper herunterladen</a>
+          <p class="hm-note">2. Windows PowerShell über das Startmenü öffnen (keine Administratorrechte nötig). Den folgenden Befehl kopieren, in PowerShell einfügen und Enter drücken. Die heruntergeladene Datei muss unter diesem Namen im Download-Ordner liegen.</p>
+          <textarea class="hm-field" data-audio-install-command readonly rows="4" aria-label="PowerShell-Installationsbefehl" spellcheck="false" style="font:12px/1.5 monospace;box-sizing:border-box;resize:vertical;overflow-wrap:anywhere"></textarea>
+          <button type="button" class="hm-link" data-audio-copy>PowerShell-Befehl kopieren</button>
+          <p class="hm-feedback" data-audio-copy-status role="status" aria-live="polite" style="margin:6px 0"></p>
+          <p class="hm-note">3. Installation mit J und Enter bestätigen. PowerShell schließen. Danach unten auf „Audio Helper starten“ klicken und gegebenenfalls die Browserabfrage erlauben. Nur einmal pro Windows-Benutzer nötig.</p>
+          <p class="hm-note">Falls die Datei anders heißt oder in einem anderen Ordner liegt, muss der Pfad im Befehl angepasst werden. Die Skriptausführungsrichtlinie wird nur für diesen PowerShell-Prozess geändert.</p>
+        </details>
         <button type="button" class="hm-link" data-audio-launch>Audio Helper starten</button>
         <button type="button" class="hm-link" data-audio-stop>Audio Helper beenden</button>
         <p role="status" class="hm-feedback" data-audio-status>Audio Helper nicht verbunden.</p>`;
       status.closest('section').appendChild(audioPanel);
       audioHelper.status=audioPanel.querySelector('[data-audio-status]');
       if(audioHelper.ready)audioLabel('Audio Helper verbunden – Fade-out aktiv.');
+      const installCommand=audioPanel.querySelector('[data-audio-install-command]');
+      const copyStatus=audioPanel.querySelector('[data-audio-copy-status]');
+      installCommand.value=String.raw`powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\Downloads\Hitster-Audio-Helper.ps1"`;
+      audioPanel.querySelector('[data-audio-copy]').onclick=async()=>{
+        try {
+          await navigator.clipboard.writeText(installCommand.value);
+          copyStatus.textContent='Befehl kopiert. Jetzt in PowerShell einfügen.';
+        } catch (_) {
+          installCommand.focus();
+          installCommand.select();
+          copyStatus.textContent='Befehl markiert. Strg+C drücken und in PowerShell einfügen.';
+        }
+      };
       audioPanel.querySelector('[data-audio-launch]').onclick=launchAudioHelper;
       audioPanel.querySelector('[data-audio-stop]').onclick=audioStop;
     }
