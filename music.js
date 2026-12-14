@@ -615,6 +615,86 @@
     },first?1500:NEXT_TRACK_DELAY);
   }
 
+  // Optionaler Windows-Helfer. Nur auf der Spielzentrale, kein Spotify-API-Zugriff.
+  // Lokale Verbindung wird ausschliesslich durch den Nutzer in der Lobby aktiviert.
+  const audioHelper = { token:null, ready:false, fading:false, timer:null, attempt:0, busy:false, status:null };
+  function audioLabel(text) {
+    if (audioHelper.status?.isConnected) audioHelper.status.textContent = text;
+  }
+  async function audioRequest(path, method='GET', secret=audioHelper.token, timeout=1000) {
+    if (!secret) return null;
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),timeout);
+    try {
+      const response=await fetch('http://127.0.0.1:17643/'+path,{
+        method,headers:{'X-Hitster-Token':secret},cache:'no-store',credentials:'omit',
+        redirect:'error',signal:controller.signal
+      });
+      if(!response.ok) return null;
+      return await response.json();
+    } catch(_) { return null; }
+    finally { clearTimeout(timer); }
+  }
+  function audioMonitor(delay=1000) {
+    clearTimeout(audioHelper.timer);
+    if(!audioHelper.token) return;
+    const token=audioHelper.token;
+    audioHelper.timer=setTimeout(async()=>{
+      const result=await audioRequest('status','GET',token,1500);
+      if(audioHelper.token!==token) return;
+      if(result?.ok){
+        audioHelper.ready=true;audioHelper.attempt=0;
+        audioLabel('Audio Helper verbunden – Fade-out aktiv.');
+        audioMonitor(20000);
+      }else{
+        audioHelper.ready=false;
+        if(++audioHelper.attempt>=20){
+          audioLabel('Audio Helper nicht erreichbar. Musik funktioniert weiterhin normal. Erneut starten oder Browserfreigabe pruefen.');
+          return;
+        }
+        audioMonitor(1000);
+      }
+    },delay);
+  }
+  function launchAudioHelper() {
+    if(audioHelper.ready){audioLabel('Audio Helper bereits verbunden.');return;}
+    if(!audioHelper.token){
+      audioHelper.token=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
+    }
+    audioHelper.attempt=0;
+    audioLabel('Audio Helper startet. Externes Programm und lokalen Zugriff bei Nachfrage erlauben.');
+    // Der Protokollaufruf erfolgt direkt durch einen Klick auf der Spielzentrale.
+    // Browser koennen eine Bestaetigung verlangen; kein automatischer Download.
+    location.href='hitster-audio-helper://start/'+audioHelper.token;
+    audioMonitor(750);
+  }
+  function audioFade() {
+    if(!audioHelper.ready||!audioHelper.token||audioHelper.fading) return;
+    const token=audioHelper.token;
+    audioHelper.fading=true;
+    void audioRequest('fade','POST',token).then(result=>{
+      if(audioHelper.token!==token) return;
+      if(!result?.ok){
+        // Bei mehreren/keiner Chrome-Sitzung wird sicherheitshalber nichts veraendert.
+        audioLabel('Fade-out uebersprungen: keine eindeutige aktive Chrome-Audiositzung.');
+      }
+    });
+  }
+  function audioRestore() {
+    if(!audioHelper.fading) return;
+    audioHelper.fading=false;
+    void audioRequest('restore','POST');
+  }
+  function audioStop() {
+    const token=audioHelper.token;
+    clearTimeout(audioHelper.timer);
+    audioHelper.token=null;audioHelper.ready=false;audioHelper.fading=false;audioHelper.attempt=0;
+    if(token)void audioRequest('stop','POST',token);
+    audioLabel('Audio Helper nicht verbunden.');
+  }
+  // Best effort; der lokale Helfer hat zusaetzlich ein eigenes kurzes Restore-Timeout.
+  window.addEventListener('pagehide',audioStop);
+
   let webWindow = null;
   let webCode = '';
   let webSession = null;
@@ -642,6 +722,7 @@
     notice.textContent = message;
   }
   function resetWebTurn() {
+    audioRestore();
     clearTimeout(webTimer);
     webTimer = null; webTurnKey = null; webLatest = null; webFinished = false;
   }
@@ -662,6 +743,7 @@
   }
   function switchWebLobby(code) {
     if (webCode === code) return;
+    if (webCode) audioStop();
     if (webLatest || webFinished) parkWebWindow();
     resetWebTurn();
     if (!webAvailable()) { webWindow = null; webParked = false; }
@@ -686,6 +768,21 @@
         <p class="hm-note">Keine eigenen Spotify-Web-API-Aufrufe. Anmeldung, Ton und Autoplay können nicht ausgelesen werden. Tablets können Spotify in einem neuen Tab öffnen.</p>
       </section>`;
     const status = container.querySelector('[data-web-status]');
+    if (!remote.receiver && /Windows/i.test(navigator.userAgent)) {
+      const audioPanel=document.createElement('div');
+      audioPanel.style.cssText='margin-top:12px;padding-top:10px;border-top:1px solid #ffffff24;display:grid;gap:6px;';
+      audioPanel.innerHTML=`<strong>Sanfter Musik-Ausklang (optional)</strong>
+        <p style="font-size:12px;color:#aeb5c6;margin:0">Einmalig Windows-Hilfe installieren. Vor Spielstart hier aktivieren. Andere Chrome-Tabs koennen ebenfalls leiser werden.</p>
+        <a class="hm-link" href="Hitster-Audio-Helper.ps1" download>Audio Helper herunterladen</a>
+        <button type="button" class="hm-link" data-audio-launch>Audio Helper starten</button>
+        <button type="button" class="hm-link" data-audio-stop>Audio Helper beenden</button>
+        <p role="status" class="hm-feedback" data-audio-status>Audio Helper nicht verbunden.</p>`;
+      status.closest('section').appendChild(audioPanel);
+      audioHelper.status=audioPanel.querySelector('[data-audio-status]');
+      if(audioHelper.ready)audioLabel('Audio Helper verbunden – Fade-out aktiv.');
+      audioPanel.querySelector('[data-audio-launch]').onclick=launchAudioHelper;
+      audioPanel.querySelector('[data-audio-stop]').onclick=audioStop;
+    }
     const alive = () => container.isConnected && webCode === code;
     let command = null, lastHandled = null, lastQueued = null;
     function reportWindow(value, message) {
@@ -716,6 +813,7 @@
     function closeWindow() {
       if (!alive()) return;
       if (webAvailable()) { try { webWindow.close(); } catch (_) {} }
+      audioStop();
       webWindow = null;
       webParked = false;
       wasAvailable = false;
@@ -755,7 +853,7 @@
   function syncWindowGame(lobby) {
     if (webLobby) webLobby.cleanup();
     syncHelperGame(lobby);
-    if (!lobby || lobby.game_state?.music_playback !== 'window') return;
+    if (!lobby || lobby.game_state?.music_playback !== 'window') { if(audioHelper.token)audioStop(); return; }
     const code = String(lobby.code || '');
     switchWebLobby(code);
     const session = String(lobby.game_state?.round_session || lobby.id || code);
@@ -770,6 +868,7 @@
         webTimer = null;
         if (webCode !== code || webSession !== session || !webFinished) return;
         parkWebWindow();
+        audioStop();
       };
       webTimer = setTimeout(park, lobby.current_card?.revealed ? 4250 : 0);
       return;
@@ -778,11 +877,12 @@
     if (lobby.status !== 'started' || !card?.song) return;
     const key = JSON.stringify([session, lobby.round_number || 1, lobby.current_player_index || 0, card.song.id ?? card.song.spotifyId ?? null]);
     webLatest = { key, revealed: Boolean(card.revealed) };
-    if (card.revealed) { clearTimeout(webTimer); webTimer = null; return; }
+    if (card.revealed) { clearTimeout(webTimer); webTimer = null; audioRestore(); return; }
     if (key === webTurnKey) return;
     const first = webTurnKey === null;
     webTurnKey = key;
     clearTimeout(webTimer);
+    if(!first && webAvailable()) audioFade();
     webTimer = setTimeout(() => {
       webTimer = null;
       if (webCode !== code || webSession !== session || webLatest?.key !== key || webLatest.revealed || webFinished) return;
@@ -793,8 +893,9 @@
         webParked = false;
         document.getElementById('hm-window-notice')?.remove();
       } catch (error) { webNotice(error.message || String(error)); }
+      finally { audioRestore(); } // Neuer Song: sofort alte Lautstaerke, kein Fade-in.
     }, first ? 1500 : NEXT_TRACK_DELAY);
   }
-  function stopReceiver() { resetWebTurn(); webSession = null; parkWebWindow(); }
+  function stopReceiver() { resetWebTurn(); webSession = null; parkWebWindow(); audioStop(); }
   window.HitsterMusicSettings = { stopReceiver, mount, syncGame, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };
 })();
