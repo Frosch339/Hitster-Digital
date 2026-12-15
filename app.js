@@ -74,6 +74,51 @@ function getPlayerId() {
   return id;
 }
 
+// Privater Wiederherstellungscode bleibt auf dem Smartphone, niemals in der Lobby.
+const PROFILE_CODE_KEY = 'hitster-profile-code-v1';
+const PROFILE_NAME_KEY = 'hitster-profile-name-v1';
+function profileCode(){return localStorage.getItem(PROFILE_CODE_KEY)||'';}
+function normalizeProfileCode(value){return String(value||'').trim().toLowerCase().replace(/[\s-]/g,'');}
+function newProfileCode(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');}
+async function profileRPC(code, create=false){
+  const {data,error}=await db.rpc('hitster_profile',{p_code:code,p_player_id:create?getPlayerId():null,p_create:create});
+  if(error)throw new Error(error.message);
+  if(!data?.id||!data?.player_id)throw new Error('Profil konnte nicht geladen werden.');
+  return data;
+}
+async function ensureProfile(){
+  let code=profileCode();
+  if(!code){code=newProfileCode();localStorage.setItem(PROFILE_CODE_KEY,code);}
+  const profile=await profileRPC(code,true);
+  localStorage.setItem('hitster-player-id',profile.player_id);
+  return profile;
+}
+function statsFor(lobby,id){return {correct:0,wrong:0,earned:0,skipped:0,...(lobby.game_state?.stats?.[id]||{})};}
+function bumpStat(state,id,key){const old=state.stats?.[id]||{};state.stats={...state.stats,[id]:{...old,[key]:(Number(old[key])||0)+1}};}
+function statTiles(s,overall=false){
+  const c=Number(s.correct)||0,w=Number(s.wrong)||0;
+  const values=[...(overall?[[s.games||0,'Spiele'],[s.wins||0,'Siege']]:[]),[c+w?Math.round(c/(c+w)*100)+' %':'–','Trefferquote'],[c,'Richtig eingeordnet'],[w,'Falsch eingeordnet'],[s.earned||0,'Tokens verdient'],[s.skipped||0,'Songs übersprungen']];
+  return `<div class="hp-stat-grid">${values.map(([v,label])=>`<div><strong>${escapeHtml(v)}</strong><small>${escapeHtml(label)}</small></div>`).join('')}</div>`;
+}
+function profilePanel(){return `<details class="hp-panel hp-profile"><summary>Mein Profil &amp; Gesamtstatistik</summary><div data-profile-total class="hp-note">Öffnen, um die Gesamtstatistik zu laden.</div><button type="button" class="hp-secondary" data-profile-code>Wiederherstellungscode anzeigen</button><div data-profile-secret hidden><p class="hp-note">Privat aufbewahren. Wer diesen Code kennt, kann dein Profil wiederherstellen.</p><input readonly aria-label="Wiederherstellungscode" data-profile-value><button type="button" class="hp-secondary" data-profile-copy>Code kopieren</button></div></details>`;}
+function bindProfilePanel(root){
+  const panel=root.querySelector('.hp-profile');if(!panel)return;
+  const total=panel.querySelector('[data-profile-total]');
+  async function refresh(){try{const code=profileCode();if(!code){total.textContent='Noch kein Profil. Beim nächsten Beitritt wird eines erstellt.';return;}const p=await profileRPC(code);if(panel.isConnected)total.innerHTML=statTiles(p.totals||{},true);}catch(e){if(panel.isConnected)total.textContent='Gesamtstatistik nicht verfügbar: '+e.message;}}
+  panel.addEventListener('toggle',()=>{if(panel.open)refresh();});
+  panel.querySelector('[data-profile-code]').onclick=()=>{const secret=panel.querySelector('[data-profile-secret]');secret.hidden=!secret.hidden;panel.querySelector('[data-profile-value]').value=profileCode().match(/.{1,6}/g)?.join('-')||'';};
+  panel.querySelector('[data-profile-copy]').onclick=async()=>{const field=panel.querySelector('[data-profile-value]');try{await navigator.clipboard.writeText(field.value);panel.querySelector('[data-profile-copy]').textContent='Kopiert ✓';}catch{field.focus();field.select();}};
+}
+function bindJoinProfile(code){
+  const input=app.querySelector('#player-name');input.value=localStorage.getItem(PROFILE_NAME_KEY)||'';
+  app.querySelector('#restore-profile').onclick=async()=>{
+    const field=app.querySelector('#restore-code'), msg=app.querySelector('#restore-message'), btn=app.querySelector('#restore-profile');
+    const secret=normalizeProfileCode(field.value);if(!/^[a-f0-9]{48}$/.test(secret)){msg.textContent='Bitte den vollständigen Wiederherstellungscode eingeben.';return;}
+    if(profileCode()&&profileCode()!==secret&&!confirm('Das auf diesem Browser gespeicherte Profil ersetzen? Sichere vorher seinen Wiederherstellungscode.'))return;
+    btn.disabled=true;try{const p=await profileRPC(secret);localStorage.setItem(PROFILE_CODE_KEY,secret);localStorage.setItem('hitster-player-id',p.player_id);localStorage.setItem(PROFILE_NAME_KEY,p.name||'');field.value='';await openJoinLink(code);const note=app.querySelector('#lobby-message');if(note)note.textContent='Profil wiederhergestellt ✓';}catch(e){msg.textContent=e.message;}finally{btn.disabled=false;}
+  };
+}
+
 function createGameCode() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
@@ -728,6 +773,7 @@ function ensurePhoneDesign(){
   if(document.getElementById("hitster-phone-style")) return;
   const style=document.createElement("style"); style.id="hitster-phone-style";
   style.textContent=`
+.hp-profile summary{cursor:pointer;font-weight:700;color:#ffca9e}.hp-profile[open] summary{margin-bottom:12px}.hp-profile button{margin-top:9px;width:100%}.hp-profile input{width:100%;margin-top:6px;min-width:0}.hp-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}.hp-stat-grid>div{background:#121c2d;border:1px solid #48546a;border-radius:9px;padding:9px;display:grid;gap:3px}.hp-stat-grid strong{color:#ffca9e;font-size:23px}.hp-stat-grid small{font-size:11px;color:#c1cada}.hp-result .hp-content{overflow-y:auto}.hp-result .hp-foot{display:grid;gap:6px}.hp-result .hp-foot button{margin:0}.hp-result .hp-foot .hp-note{margin:0}
 body:has(#app > .hp){margin:0;padding:0;overflow:hidden;background:#0a0c17;}
 #app:has(>.hp){position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:#0a0c17;overflow:hidden;text-align:left;}
 .hp{--mint:#a9f478;--dim:#aeb8d1;position:relative;isolation:isolate;width:min(100%,480px);height:100%;margin:auto;display:flex;flex-direction:column;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#292b67,#131932 46%,#101423 85%);color:#f5f5ff;font-family:Arial,Helvetica,sans-serif;}
@@ -806,8 +852,9 @@ function showJoinPage(code) {
   app.classList.remove("game-screen");
 
   ensurePhoneDesign();
-  app.innerHTML = `<div class="hp hp-join">${phoneHeader('LOBBY · '+escapeHtml(code))}<div class="hp-content"><div class="hp-center"><div class="hp-disc">♫</div><div class="hp-kicker">Die Musik verbindet</div><h1>Du bist dabei!</h1><p class="hp-muted">Gib deinen Namen ein und steig ins Spiel ein.</p></div><div class="hp-panel hp-field"><label for="player-name">Dein Spielername</label><input id="player-name" type="text" placeholder="Dein Name" maxlength="20" autocomplete="nickname"><p id="lobby-message" class="hp-note" role="status"></p></div></div><footer class="hp-foot"><button id="join-game" class="hp-action">Spiel beitreten →</button></footer></div>`;
+  app.innerHTML = `<div class="hp hp-join">${phoneHeader('LOBBY · '+escapeHtml(code))}<div class="hp-content"><div class="hp-center"><div class="hp-disc">♫</div><div class="hp-kicker">Die Musik verbindet</div><h1>Du bist dabei!</h1><p class="hp-muted">Gib deinen Namen ein und steig ins Spiel ein.</p></div><div class="hp-panel hp-field"><label for="player-name">Dein Spielername</label><input id="player-name" type="text" placeholder="Dein Name" maxlength="20" autocomplete="nickname"><p id="lobby-message" class="hp-note" role="status"></p></div><details class="hp-panel hp-profile"><summary>Vorhandenes Profil wiederherstellen</summary><div class="hp-field"><label for="restore-code">Wiederherstellungscode</label><input id="restore-code" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"><button id="restore-profile" class="hp-secondary" type="button">Profil wiederherstellen</button><p id="restore-message" class="hp-note" role="status"></p></div></details></div><footer class="hp-foot"><button id="join-game" class="hp-action">Spiel beitreten →</button></footer></div>`;
 
+  bindJoinProfile(code);
   document.querySelector("#join-game")
     .addEventListener("click", () => joinGame(code));
 
@@ -839,7 +886,9 @@ async function joinGame(code) {
       throw new Error("Das Spiel hat bereits begonnen.");
     }
 
-    const playerId = getPlayerId();
+    const profile = await ensureProfile();
+    const playerId = profile.player_id;
+    localStorage.setItem(PROFILE_NAME_KEY,name);
     const players = lobby.players || [];
 
     const existingPlayer = players.find(
@@ -854,6 +903,7 @@ async function joinGame(code) {
 
     const newPlayer = {
       id: playerId,
+      profile_id: profile.id,
       name,
       isHost: players.length === 0
     };
@@ -907,8 +957,9 @@ function showJoinedPage(code) {
     <div class="hp-content"><div class="hp-hero"><div class="hp-kicker">${isHost?'Du bist Spielleiter':'Du bist verbunden'}</div><h1>Hallo, ${escapeHtml(currentPlayer.name)}!</h1><p>${isHost?'Mach die Runde startklar.':'Warte, bis der Spielleiter startet.'}</p></div>
     <div class="hp-panel"><div class="hp-heading"><h2>Mitspieler</h2><small id="hp-count"></small></div><div class="hp-avatars" id="hp-players" aria-live="polite"></div></div>
     ${isHost?`<div class="hp-panel"><div class="hp-heading"><h2>Spieleinstellungen</h2></div><div class="hp-fields"><div class="hp-field"><label for="game-mode">Spielmodus</label><select id="game-mode" aria-describedby="game-mode-hint">${Object.entries(GAME_MODES).map(([id,mode])=>`<option value="${escapeHtml(id)}">${escapeHtml(id===DEFAULT_GAME_MODE?'Klassisch':mode.label)}</option>`).join('')}</select></div><div class="hp-field"><label for="target-cards">Karten zum Sieg</label><select id="target-cards">${[5,10,15,20].map(n=>`<option value="${n}">${n} Karten</option>`).join('')}</select></div></div><div class="hp-field" style="margin-top:12px"><label><input id="tokens-enabled" type="checkbox" checked style="width:auto;vertical-align:middle;margin-right:6px"> Tokensystem</label><label for="start-tokens">Starttokens pro Spieler</label><select id="start-tokens">${[0,1,2,3].map(n=>`<option value="${n}" ${n===2?'selected':''}>${n}</option>`).join('')}</select></div><p id="game-mode-hint" class="hp-note">Weitere Themen können später ergänzt werden.</p></div><div id="music-settings"></div>`:`<div class="hp-panel"><h2><span class="hp-pulse"></span> &nbsp; Gleich geht’s los</h2><p class="hp-note">Dein Spielleiter bereitet die Runde vor.</p></div>`}
-    <button id="leave-game" class="hp-secondary">Lobby verlassen</button></div><footer class="hp-foot">${isHost?'<button id="start-game" class="hp-action">Spiel starten →</button>':'<p><span class="hp-pulse"></span> &nbsp; Warte auf den Spielleiter</p>'}</footer></div>`;
+    ${profilePanel()}<button id="leave-game" class="hp-secondary">Lobby verlassen</button></div><footer class="hp-foot">${isHost?'<button id="start-game" class="hp-action">Spiel starten →</button>':'<p><span class="hp-pulse"></span> &nbsp; Warte auf den Spielleiter</p>'}</footer></div>`;
   renderPhoneLobbyPlayers(currentLobby?.players || [currentPlayer]);
+  bindProfilePanel(app);
 
   if (isHost) {
     document.querySelector("#game-mode").value = getLobbyGameMode(currentLobby);
@@ -1028,6 +1079,7 @@ async function startGame(code, targetCards = 10, gameMode = DEFAULT_GAME_MODE, t
           tokens_enabled: Boolean(tokensEnabled),
           start_tokens: [0,1,2,3].includes(startTokens)?startTokens:2,
           token_balances: Object.fromEntries(players.map(p=>[p.id,tokensEnabled?([0,1,2,3].includes(startTokens)?startTokens:2):0])),
+          stats: Object.fromEntries(players.map(p=>[p.id,{correct:0,wrong:0,earned:0,skipped:0}])),
           correct_streaks: {},
           finishing_players: [],
           tiebreak_players: [],
@@ -1337,6 +1389,7 @@ function ensureResultStyles() {
     .hr-screen{position:relative;isolation:isolate;width:100%;height:100dvh;min-height:0;box-sizing:border-box;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:clamp(16px,3vw,40px);gap:clamp(10px,1.8vh,22px);color:#f7f7fb;text-align:center;background:radial-gradient(ellipse at 50% 10%,#38351f,#0a1422 66%);font-family:Arial,Helvetica,sans-serif}
     .hr-screen *{box-sizing:border-box}.hr-kicker{font-size:clamp(11px,1.4vw,16px);letter-spacing:.25em;color:#b8f36b;font-weight:800;margin:0}.hr-title{font-size:clamp(30px,5vw,62px);line-height:1.04;margin:0;text-shadow:0 6px 24px #0006;animation:hr-in .7s both}.hr-winner{font-size:clamp(19px,2.7vw,34px);font-weight:800;color:#f8df9b;margin:0;animation:hr-in .65s .3s both;overflow-wrap:anywhere;max-width:100%}.hr-list{width:min(960px,100%);display:flex;flex-direction:column;gap:clamp(6px,1vh,12px);margin:0 auto}.hr-row{position:relative;display:grid;grid-template-columns:clamp(35px,5vw,64px) minmax(0,1fr) clamp(72px,12vw,125px);gap:clamp(8px,2vw,24px);align-items:center;padding:clamp(8px,1.35vh,16px) clamp(12px,2vw,24px);border:1px solid #536080;background:#20283eea;border-radius:16px;text-align:left;animation:hr-in .65s var(--delay) both}.hr-row.hr-first{border-color:#f6db86;background:linear-gradient(110deg,#3b382e,#293443);box-shadow:0 0 25px #e6c46b25}.hr-rank{font-size:clamp(19px,3vw,36px);font-weight:900;color:#b7c1d9;text-align:center}.hr-first .hr-rank{color:#f8df9b}.hr-name{font-size:clamp(14px,2vw,24px);font-weight:800;overflow-wrap:anywhere;margin-bottom:6px}.hr-bar{height:clamp(6px,1vh,12px);border-radius:20px;background:#0e1426;overflow:hidden}.hr-fill{display:block;width:var(--score);height:100%;transform-origin:left;border-radius:20px;background:linear-gradient(90deg,#4fa89a,#b8f36b);animation:hr-grow 1.15s calc(var(--delay) + .25s) both}.hr-first .hr-fill{background:linear-gradient(90deg,#e1a949,#ffe6a5)}.hr-score{text-align:right;font-size:clamp(18px,3vw,34px);font-weight:900;line-height:1}.hr-score small{display:block;font-size:clamp(10px,1.2vw,13px);font-weight:400;color:#bbc4d7;margin-top:4px}.hr-footer{color:#c3cbe0;font-size:clamp(12px,1.6vw,16px);margin:0 0 6px}.hr-phone-actions{display:grid;gap:12px;margin:20px 0}.hr-phone-actions button{width:100%}.hr-phone-note{color:#b8f36b;font-size:14px;min-height:2em}.hr-screen.hr-many .hr-row{padding-block:7px;gap:10px}.hr-screen.hr-many .hr-title{font-size:clamp(26px,4vw,48px)}.hr-screen.hr-many .hr-winner{font-size:clamp(16px,2.5vw,28px)}
     @keyframes hr-in{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes hr-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+    body:has(.hr-podium-screen){margin:0;padding:0;overflow:hidden}#app:has(.hr-podium-screen){position:fixed;inset:0;width:100%;height:100dvh;min-height:0;max-width:none;max-height:none;margin:0;padding:0;overflow:hidden;border:0;border-radius:0;box-shadow:none}.hr-podium-screen{overflow:hidden;padding:clamp(7px,2vh,22px) clamp(10px,4vw,48px);gap:clamp(4px,1.2vh,14px);background:radial-gradient(ellipse at 50% 63%,#593923,#1d1b25 50%,#080d17 85%);height:100dvh;justify-content:center}.hr-head{flex:0 0 auto;z-index:1;max-width:100%;min-width:0}.hr-podium-screen .hr-kicker{color:#cba68b;font-size:clamp(9px,1.4vh,15px)}.hr-podium-screen .hr-title{color:#ffca90;font-size:clamp(23px,6vh,60px);letter-spacing:.13em;margin:4px 0;text-shadow:0 0 25px #e6aa6555}.hr-podium-screen .hr-winner{font-size:clamp(12px,2.7vh,28px);line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.hr-halo{position:absolute;z-index:-1;top:50%;left:50%;width:min(60vw,72vh);aspect-ratio:1;border:1px solid #dda66d55;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 45px #dc8c5933,inset 0 0 40px #dc8c5922;animation:hr-halo 5s ease-in-out infinite alternate}.hr-halo:after{content:'';position:absolute;inset:-9%;border:1px dashed #dda66d44;border-radius:50%}.hr-podium{display:flex;align-items:flex-end;justify-content:center;flex:1 1 0;min-height:0;width:min(760px,100%);gap:clamp(6px,2vw,24px);z-index:1}.hr-place{height:100%;flex:1;min-width:0;max-width:235px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;--accent:#bc8e75;--base:#59403a;--height:27%}.hr-place-1{--accent:#ffca90;--base:#875331;--height:49%}.hr-place-2{--accent:#bccbdb;--base:#394757;--height:36%}.hr-person{display:grid;gap:3px;margin-bottom:clamp(4px,1.5vh,16px);min-height:0;animation:hr-in .7s calc(var(--delay) + .25s) both}.hr-person strong{font-size:clamp(12px,2.6vh,28px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--accent)}.hr-person small{font-size:clamp(10px,1.7vh,16px);color:#c3cbe0}.hr-crown{font-size:clamp(16px,4vh,42px);line-height:1;color:#ffca90;filter:drop-shadow(0 0 9px #dc8c59)}.hr-block{height:var(--height);flex:none;min-height:22px;border:1px solid var(--accent);border-radius:8px 8px 0 0;display:grid;place-items:center;background:linear-gradient(130deg,var(--base),#171c28);box-shadow:0 0 22px #dc8c5922;transform-origin:bottom;animation:hr-rise .8s var(--delay) both}.hr-block b{font-size:clamp(20px,7vh,70px);line-height:1;color:var(--accent)}.hr-rest{width:min(900px,100%);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(3px,.7vh,8px);flex:none;animation:hr-in .6s 2.6s both}.hr-rest-row{display:flex;align-items:center;text-align:left;gap:8px;min-width:0;border:1px solid #685045;background:#201e29;border-radius:6px;padding:clamp(3px,.9vh,10px) 9px;font-size:clamp(10px,1.9vh,16px)}.hr-rest-row b{color:#d7ad8a}.hr-rest-row span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hr-rest-row strong{white-space:nowrap;font-size:.9em}.hr-podium-screen .hr-footer{flex:none;font-size:clamp(9px,1.5vh,14px);line-height:1.15;margin:0;max-width:100%}@keyframes hr-rise{from{transform:scaleY(0);opacity:0}to{transform:scaleY(1);opacity:1}}@keyframes hr-halo{to{box-shadow:0 0 65px #dc8c5966,inset 0 0 50px #dc8c5944}}@media(max-height:400px){.hr-podium-screen .hr-winner{font-size:12px}.hr-person{gap:1px;margin-bottom:3px}.hr-crown{font-size:15px}.hr-rest-row{padding-block:3px}.hr-podium-screen .hr-title{margin:0}}
     @media(prefers-reduced-motion:reduce){.hr-screen *{animation:none!important}}
   `;
   document.head.appendChild(style);
@@ -1350,14 +1403,13 @@ function renderGameResults(lobby) {
     const winners = ranking.filter(p => p.cards === ranking[0]?.cards);
     const max = Math.max(1, Number(lobby.game_state?.target_cards) || 0, ...ranking.map(p => p.cards));
     const winnerText = winners.length > 1 ? "Gleichstand: " + winners.map(p => p.name).join(" & ") : winners.length ? winners[0].name + " gewinnt!" : "Spiel beendet!";
-    app.innerHTML = `<section id="hitster-results" class="hr-screen ${ranking.length > 5 ? "hr-many" : ""}" aria-label="Endergebnis">
-      <p class="hr-kicker">HITSTER DIGITAL · ENDERGEBNIS</p>
-      <h1 class="hr-title">Spiel beendet!</h1>
-      <p class="hr-winner">${escapeHtml(winnerText)}</p>
-      <div class="hr-list">${ranking.map((p,i) => {
-        const rank = ranking.findIndex(q => q.cards === p.cards) + 1;
-        return `<div class="hr-row ${rank === 1 ? "hr-first" : ""}" style="--delay:${(0.7+i*.22).toFixed(2)}s;--score:${Math.min(100,p.cards/max*100).toFixed(2)}%"><span class="hr-rank">${rank}.</span><div><div class="hr-name">${escapeHtml(p.name)}</div><div class="hr-bar"><span class="hr-fill"></span></div></div><div class="hr-score"><span data-result-score="${p.cards}">${p.cards}</span><small>${p.cards === 1 ? "Karte" : "Karten"}</small></div></div>`;
-      }).join("")}</div>
+    const places=ranking.map(p=>({...p,place:ranking.findIndex(q=>q.cards===p.cards)+1}));
+    const podium=places.slice(0,3).sort((a,b)=>{const order={2:0,1:1,3:2};return (order[a.place]??3)-(order[b.place]??3);});
+    const remaining=places.slice(3);
+    app.innerHTML = `<section id="hitster-results" class="hr-screen hr-podium-screen" aria-label="Endergebnis">
+      <div class="hr-halo" aria-hidden="true"></div><header class="hr-head"><p class="hr-kicker">SPIEL BEENDET</p><h1 class="hr-title">${winners.length>1?'Gleichstand':'SIEGER'}</h1><p class="hr-winner">${escapeHtml(winnerText)}</p></header>
+      <div class="hr-podium">${podium.map(p=>`<div class="hr-place hr-place-${Math.min(3,p.place)}" style="--delay:${p.place===1?1.8:p.place===2?1:.2}s"><div class="hr-person">${p.place===1?'<span class="hr-crown" aria-hidden="true">♛</span>':''}<strong>${escapeHtml(p.name)}</strong><small>${p.cards} Karten</small></div><div class="hr-block"><b>${p.place}</b></div></div>`).join('')}</div>
+      ${remaining.length?`<div class="hr-rest">${remaining.map(p=>`<div class="hr-rest-row"><b>${p.place}.</b><span>${escapeHtml(p.name)}</span><strong>${p.cards} Karten</strong></div>`).join('')}</div>`:''}
       <p class="hr-footer" id="hr-footer" role="status"></p>
     </section>`;
     screen = document.querySelector("#hitster-results");
@@ -1439,7 +1491,9 @@ function renderPhoneResults(lobby) {
   const session=resultSession(lobby);
   let panel=document.querySelector("#hr-phone");
   if (!panel || panel.dataset.session!==session) {
-    app.innerHTML=`<div class="phone-game" id="hr-phone"><div class="logo">♫</div><p class="untertitel">HITSTER DIGITAL</p><h1>Spiel beendet!</h1><p class="beschreibung">${rank!==null ? `${rank}. Platz · ${myResult.cards} ${myResult.cards===1?"Karte":"Karten"}` : "Vielen Dank fürs Mitspielen!"}</p><p class="hinweis">Die Rangliste erscheint auf der Spielzentrale.</p><div class="hr-phone-actions"><button id="hr-again" type="button">Neue Runde</button><button id="hr-leave" type="button" class="secondary">Lobby verlassen</button></div><p class="hr-phone-note" id="hr-phone-note" role="status"></p></div>`;
+    ensurePhoneDesign();
+    app.innerHTML=`<div class="hp hp-result" id="hr-phone">${phoneHeader('SPIEL BEENDET')}<div class="hp-content"><div class="hp-hero"><div class="hp-kicker">${rank===1?'Herzlichen Glückwunsch':'Endergebnis'}</div><h1>${rank!==null?rank+'. Platz':'Spiel beendet'}</h1><p>${myResult?.cards||0} Karten · ${escapeHtml(me.name)}</p></div><div class="hp-panel"><h2>Deine Spielstatistik</h2>${statTiles(statsFor(lobby,me.id))}</div>${profilePanel()}</div><footer class="hp-foot"><button id="hr-again" class="hp-action" type="button">Neue Runde</button><button id="hr-leave" class="hp-secondary" type="button">Lobby verlassen</button><p class="hr-phone-note hp-note" id="hr-phone-note" role="status"></p></footer></div>`;
+    bindProfilePanel(app);
     panel=document.querySelector("#hr-phone"); panel.dataset.session=session;
     panel.querySelector("#hr-again").onclick=()=>saveResultChoice(lobby.code,session,"again");
     panel.querySelector("#hr-leave").onclick=()=>saveResultChoice(lobby.code,session,"leave");
@@ -1554,11 +1608,12 @@ async function phoneAction(action){
       }else if(action==='skip'&&active&&tokensOn(lobby)&&card&&!card.revealed&&tokenBalance(lobby,id)>0){
         const deck=[...(lobby.game_deck||[])];if(!deck.length){alert('Keine weiteren Songs vorhanden.');return;}
         state.token_balances={...state.token_balances,[id]:tokenBalance(lobby,id)-1};
+        bumpStat(state,id,"skipped");
         patch={game_state:state,game_deck:deck,current_card:{song:deck.pop(),player_id:id,position:null,revealed:false,correct:null}};
       }else if((action==='yes'||action==='no')&&voteOpen(lobby)&&card.token_vote.eligible.includes(id)&&!Object.prototype.hasOwnProperty.call(card.token_vote.votes,id)){
         const vote={...card.token_vote,votes:{...card.token_vote.votes,[id]:action==='yes'}};
         const need=Math.floor(vote.eligible.length/2)+1, yes=Object.values(vote.votes).filter(Boolean).length, remaining=vote.eligible.length-Object.keys(vote.votes).length;
-        if(yes>=need){vote.status='accepted';state.token_balances={...state.token_balances,[card.player_id]:tokenBalance(lobby,card.player_id)+1};}
+        if(yes>=need){vote.status='accepted';state.token_balances={...state.token_balances,[card.player_id]:tokenBalance(lobby,card.player_id)+1};bumpStat(state,card.player_id,"earned");}
         else if(yes+remaining<need)vote.status='rejected';
         patch={current_card:{...card,token_vote:vote},game_state:state};
       }else return;
@@ -1772,6 +1827,7 @@ async function resolveCard() {
       ...(lobby.game_state || {})
     };
 
+    bumpStat(gameState,currentPlayer.id,correct?"correct":"wrong");
     const previousStreak = Math.max(0,Number(gameState.correct_streaks?.[currentPlayer.id]) || 0);
     gameState.correct_streaks = { ...(gameState.correct_streaks || {}), [currentPlayer.id]: correct ? previousStreak+1 : 0 };
     updatedCard.previous_streak = previousStreak;
