@@ -1141,6 +1141,7 @@ function renderTabletGame() {
 
   if (!currentCard?.song) return;
   if (animateTurn) {
+    window.announceBoardTurn?.();
     const board = threeBoard;
     board.dataset.turnTransitionKey = turnKey;
     setTimeout(() => {
@@ -1704,7 +1705,7 @@ async function holdIPadRevealUntilTrackRequest(board, oldKey, session) {
     const nextKey = getBoardTurnKey(currentLobby);
     if (nextKey !== oldKey && music.helperTrackRequested(currentLobby)) {
       board.dataset.earlyMusicTurnKey = nextKey;
-      return;
+      return true; // Equalizer-Absenkung während des Teleports auslösen.
     }
     if (failed && nextKey === oldKey) return;
     await new Promise(resolve => setTimeout(resolve, 50));

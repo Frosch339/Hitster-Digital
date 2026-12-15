@@ -773,6 +773,37 @@ window.init3DBoard = function (container) {
 @media(max-height:650px){.ntb-show-event{top:0;font-size:15px}.ntb-show-stat{bottom:0;font-size:11px}.ntb-show-result{top:0}}
 @media(prefers-reduced-motion:reduce){.ntb-show-halo::before,.ntb-show-halo::after,.ntb-show-particle,.ntb-show-wave.run::before,.ntb-show-wave.run::after,.ntb-show-event.run,.ntb-root .ntb-center-card:not(.ntb-resolving),.ntb-root .ntb-design-ray{animation:none}}
 
+/* Spielerfokus: Variante 3. Nur visuelle Ebene, keine neuen Wartezeiten. */
+.ntb-root:not(.start-dealing) .ntb-player-pill:not(.active){opacity:.72;background:rgba(12,21,34,.76);transform:none;box-shadow:none}
+.ntb-root:not(.start-dealing) .ntb-player-pill.active{border-color:var(--player-focus-color,#6df5c3);background:#17263a;background:linear-gradient(145deg,color-mix(in srgb,var(--player-focus-color,#6df5c3) 18%,#132034),#132034 85%);box-shadow:0 0 18px color-mix(in srgb,var(--player-focus-color,#6df5c3) 36%,transparent),inset 0 0 12px color-mix(in srgb,var(--player-focus-color,#6df5c3) 10%,transparent);transform:translateY(-2px)}
+.ntb-root:not(.start-dealing) .ntb-player-pill.active .ntb-player-name{color:#fff;text-shadow:0 0 9px color-mix(in srgb,var(--player-focus-color,#6df5c3) 65%,transparent)}
+.ntb-root:not(.start-dealing) .ntb-player-pill.active .ntb-avatar{border-color:var(--player-focus-color,#6df5c3)}
+.ntb-root:not(.start-dealing) .ntb-player-pill.active .ntb-player-pts{color:#e1eaf3}
+.ntb-turn-indicator{display:none;width:7px;height:7px;border-radius:50%;background:var(--player-focus-color,#6df5c3);box-shadow:0 0 9px var(--player-focus-color,#6df5c3);flex:0 0 7px;align-self:center}
+.ntb-root:not(.start-dealing) .ntb-player-pill.active .ntb-turn-indicator{display:inline-block}
+.ntb-turn-focus{position:absolute;z-index:8;top:0;left:50%;transform:translateX(-50%);width:max-content;max-width:85%;max-height:var(--turn-focus-space,72px);overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:2px 18px 4px;gap:3px;pointer-events:none;color:#f8fafc;background:radial-gradient(ellipse,#09131eeb 25%,#09131e90 70%,transparent 100%);border-radius:16px;opacity:0}
+.ntb-turn-focus small{color:#e5edf5;font-size:clamp(10px,1vw,15px);font-weight:750;line-height:1;letter-spacing:.18em}
+.ntb-turn-focus strong{font-size:clamp(25px,3.8vw,52px);font-weight:900;line-height:1.04;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.025em;color:var(--turn-focus-color,#6df5c3);text-shadow:0 0 15px color-mix(in srgb,var(--turn-focus-color,#6df5c3) 50%,transparent),0 2px 8px #000}
+.ntb-turn-focus.compact{flex-direction:row;gap:10px;padding:2px 12px;max-width:90%;border-radius:8px}
+.ntb-turn-focus.side{left:24%;top:3px;max-width:39%;padding:4px 10px 6px}
+.ntb-turn-focus.side strong{font-size:clamp(20px,3vw,34px)}
+.ntb-turn-focus.compact small{font-size:10px;flex-shrink:0;letter-spacing:.09em}
+.ntb-turn-focus.compact strong{font-size:clamp(17px,2.4vw,30px);line-height:1.08}
+.ntb-turn-focus-wave{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;opacity:0;border-radius:16px;background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--turn-focus-color,#6df5c3) 23%,transparent),transparent 58%)}
+.ntb-turn-focus-wave::before{content:"";position:absolute;inset:-22% 10%;border-radius:50%;border:2px solid color-mix(in srgb,var(--turn-focus-color,#6df5c3) 40%,transparent);box-shadow:0 0 45px color-mix(in srgb,var(--turn-focus-color,#6df5c3) 25%,transparent);opacity:0}
+.ntb-turn-focus[hidden],.ntb-turn-focus-wave[hidden]{display:none}
+.ntb-root.turn-focus-running .ntb-turn-focus{animation:ntbTurnName 2.7s ease both}
+.ntb-root.turn-focus-running .ntb-turn-focus-wave{animation:ntbTurnWash 2.7s ease both}
+.ntb-root.turn-focus-running .ntb-turn-focus-wave::before{animation:ntbTurnRipple 2.7s ease-out both}
+.ntb-root.turn-focus-running .ntb-player-pill.active{animation:ntbTurnPill 1.65s ease-out both}
+/* Match-Point/Stechrunden-Banner bleibt sichtbar, getrennt vom Spielernamen. */
+.ntb-root.turn-focus-running .ntb-show-event{top:auto;bottom:0}
+@keyframes ntbTurnName{0%{opacity:0;translate:0 5px}12%,72%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -4px}}
+@keyframes ntbTurnWash{0%,100%{opacity:0}32%{opacity:.95}65%{opacity:.5}}
+@keyframes ntbTurnRipple{0%{opacity:0;transform:scale(.22)}20%{opacity:.85}75%{opacity:.35}100%{opacity:0;transform:scale(1.35)}}
+@keyframes ntbTurnPill{0%{box-shadow:0 0 4px var(--player-focus-color,#6df5c3)}28%{box-shadow:0 0 30px color-mix(in srgb,var(--player-focus-color,#6df5c3) 65%,transparent)}100%{box-shadow:0 0 18px color-mix(in srgb,var(--player-focus-color,#6df5c3) 36%,transparent)}}
+@media(prefers-reduced-motion:reduce){.ntb-root.turn-focus-running .ntb-turn-focus,.ntb-root.turn-focus-running .ntb-turn-focus-wave,.ntb-root.turn-focus-running .ntb-turn-focus-wave::before,.ntb-root.turn-focus-running .ntb-player-pill.active{animation:none}}
+
 `;
     document.head.appendChild(style);
   }
@@ -805,6 +836,8 @@ window.init3DBoard = function (container) {
 
     <div class="ntb-center-stage">
       <div class="ntb-stage-lighting" aria-hidden="true"><div class="ntb-show-floor"></div><div class="ntb-show-halo"></div></div>
+      <div class="ntb-turn-focus-wave" aria-hidden="true" hidden></div>
+      <div class="ntb-turn-focus" role="status" aria-live="polite" hidden><small>DU BIST DRAN</small><strong></strong></div>
       <div class="ntb-show-event" hidden></div>
       <div class="ntb-show-result" hidden><div></div><div></div></div>
       <div class="ntb-show-stat left"><b>0 / 10</b> Karten</div>
@@ -847,7 +880,40 @@ window.init3DBoard = function (container) {
     dot.style.left=`${7+(i*37%86)}%`; dot.style.top=`${8+(i*23%79)}%`;
     dot.style.animationDelay=`-${i%7}s`; lightLayer.appendChild(dot);
   }
+  const sceneColors = ["#6df5c3", "#b7a3ff", "#ffc17d", "#7ecaff", "#f39bce", "#f5db88", "#a4e18a", "#e8a3ff"];
   let showEventTimer, entryAnimation, lastShowTurn, lastShowPhase;
+  let turnFocusTimer = null;
+  const turnFocus = root.querySelector(".ntb-turn-focus");
+  const turnFocusName = turnFocus.querySelector("strong");
+  const turnFocusWave = root.querySelector(".ntb-turn-focus-wave");
+  const centerStage = root.querySelector(".ntb-center-stage");
+  const centerWrap = centerCardEl.closest(".ntb-center-card-wrap");
+  function fitTurnFocus() {
+    if (turnFocus.hidden) return;
+    const free = Math.max(0, (centerStage.clientHeight - centerWrap.offsetHeight) / 2);
+    const side = free < 38;
+    turnFocus.classList.toggle("compact", free < 72 && !side);
+    turnFocus.classList.toggle("side", side);
+    turnFocus.style.setProperty("--turn-focus-space", `${side ? 76 : Math.max(24, free - 3)}px`);
+  }
+  function stopTurnFocus() {
+    clearTimeout(turnFocusTimer); turnFocusTimer = null;
+    root.classList.remove("turn-focus-running");
+    turnFocus.hidden = true;
+    turnFocusWave.hidden = true;
+  }
+  window.announceBoardTurn = function () {
+    stopTurnFocus();
+    if (isDealingStartCards || isResolving || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    root.style.setProperty("--turn-focus-color", sceneColors[currentActivePlayerIndex % sceneColors.length]);
+    turnFocusName.textContent = playerProfiles[currentActivePlayerIndex]?.name || `Spieler ${currentActivePlayerIndex + 1}`;
+    turnFocus.hidden = false;
+    turnFocusWave.hidden = false;
+    fitTurnFocus();
+    void turnFocus.offsetWidth;
+    root.classList.add("turn-focus-running");
+    turnFocusTimer = setTimeout(stopTurnFocus, 2700);
+  };
   // Visuelle Huelle passend zum unveraenderten Audio Helper / music.js.
   // Zeiten relativ zum neuen Spielzug; Spotify meldet keinen echten Songstart.
   const EQ_FADE_MS = 1600;
@@ -875,7 +941,7 @@ window.init3DBoard = function (container) {
       eqHasSong = false;
     } else if (timing?.songAlreadyRequested && eqHasSong) {
       // iPad: neuer Link wurde bereits während der alten Kartenanzeige gesendet.
-      // Kein zweites Absenken nach dem Teleport.
+      // Nach der Restbewegung beim Teleport wieder auf volle Dynamik.
       eqPhase = "direct-ready";
     } else if (eqHasSong) {
       eqPhase = eqDirectTiming ? "direct-switch" : "switch";
@@ -896,6 +962,11 @@ window.init3DBoard = function (container) {
   }
   function equalizerIntensity(now) {
     const elapsed = Math.max(0, now - eqPhaseAt);
+    if (eqPhase === "direct-handoff") {
+      // Nur iPad: nach Übergabe des neuen Links sanft auf Restbewegung absenken.
+      // Bis zum neuen visuellen Zug halten; direct-ready hebt die Intensität wieder an.
+      return eqFadeFrom + (EQ_REST - eqFadeFrom) * eqEase(elapsed / 250);
+    }
     if (eqPhase === "direct-ready") return eqFadeFrom + (1 - eqFadeFrom) * eqEase(elapsed / EQ_ATTACK_MS);
     if (eqPhase === "direct-switch") {
       // Kein Windows-Fade: bis zum Titelbefehl weiterbewegen, dann kurzer
@@ -1057,13 +1128,13 @@ window.init3DBoard = function (container) {
       }
 
       htmlParts.push(`
-        <div class="ntb-player-pill ${isActive ? "active" : ""}">
+        <div class="ntb-player-pill ${isActive ? "active" : ""}" style="--player-focus-color:${sceneColors[p % sceneColors.length]}" ${isActive ? 'aria-current="true"' : ''}>
           <div class="ntb-avatar">
             ${profile.avatarUrl ? `<img src="${escapeHtml(profile.avatarUrl)}" alt="">` : escapeHtml(initial)}
           </div>
           <div class="ntb-player-info">
             <div class="ntb-player-head">
-              <span class="ntb-player-name">${escapeHtml(name)}</span>
+              <span class="ntb-turn-indicator" aria-hidden="true"></span><span class="ntb-player-name">${escapeHtml(name)}</span>
               <span class="ntb-player-pts">${points} Pkt.</span>
             </div>
             <div class="ntb-mini-slots">${miniSlotsHtml}</div>
@@ -1090,6 +1161,7 @@ window.init3DBoard = function (container) {
       centerCardEl.innerHTML = html;
     }
     if (entering) entrance();
+    fitTurnFocus();
   }
 
   // Stabile Farbpalette; unabhängig von Jahr, Spieler und Cover-Verfügbarkeit.
@@ -1527,6 +1599,7 @@ window.init3DBoard = function (container) {
   };
 
   window.clearBoardGuess = function (timing) {
+    stopTurnFocus();
     beginEqualizerTurn(timing);
     entryAnimation?.cancel(); showResult.hidden=true; tone();
     placedInsertIndex = null;
@@ -1695,6 +1768,7 @@ window.init3DBoard = function (container) {
   ) {
     if (isResolving) return;
     finishTimelineTransition();
+    stopTurnFocus();
     const finalCard = revealedCardData || placedCardData || currentGuessCard || {};
     const slot = placedInsertIndex;
     const stage = centerCardEl.closest(".ntb-center-stage");
@@ -1783,7 +1857,13 @@ window.init3DBoard = function (container) {
       // iPad: alte Karte stehen lassen, bis der nächste Songlink übergeben wurde.
       // Windows: kein Hook, der bisherige Fade-out bleibt unverändert.
       if (typeof beforeTeleport === "function") {
-        try { await beforeTeleport(); } catch (error) { console.warn("Musikwechsel vor Teleport:", error); }
+        try {
+          if (await beforeTeleport() === true) {
+            eqFadeFrom = eqEnvelope;
+            eqPhaseAt = performance.now();
+            eqPhase = "direct-handoff";
+          }
+        } catch (error) { console.warn("Musikwechsel vor Teleport:", error); }
       }
 
       // Beide Effekte beginnen im selben Bild: Mitte verschwindet,
@@ -1871,7 +1951,6 @@ window.init3DBoard = function (container) {
     sceneOverlay.innerHTML = `<div class="scene-copy"><div class="scene-kicker">${escapeHtml(kicker)}</div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(sub)}</p></div>`;
     sceneOverlay.hidden = false;
   }
-  const sceneColors = ["#6df5c3", "#b7a3ff", "#ffc17d", "#7ecaff", "#f39bce", "#f5db88", "#a4e18a", "#e8a3ff"];
   window.playBoardIntro = async function (starters, state) {
     if (isDealingStartCards) return;
     isDealingStartCards = true;
@@ -1930,6 +2009,7 @@ window.init3DBoard = function (container) {
   };
   window.playBoardFinale = async function(winners, score) {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    stopTurnFocus();
     clearTimeout(showEventTimer);showEvent.hidden=true;showResult.hidden=true;tone("tie");
     eqPhase = "end"; eqPhaseAt = performance.now(); eqFadeFrom = eqEnvelope; eqHasSong = false;
     await sceneWait(reduced?100:750);if(!sceneAlive())return;
@@ -1990,6 +2070,7 @@ window.init3DBoard = function (container) {
   currentResizeHandler = function () {
     finishTimelineTransition();
     renderAll();
+    fitTurnFocus();
     if (isResolving) fitRevealedCenterText();
   };
   window.addEventListener("resize", currentResizeHandler);
