@@ -390,6 +390,7 @@ function isHostFullscreen() {
 function refreshHostFullscreenButton() {
   const button = document.querySelector("#host-fullscreen-toggle");
   const status = document.querySelector("#host-fullscreen-status");
+  refreshBoardFullscreenButton();
   if (!button || !status) return;
 
   const root = document.documentElement;
@@ -405,6 +406,44 @@ function refreshHostFullscreenButton() {
     "Dieser Browser bietet keinen Vollbildmodus für Webseiten an.");
 }
 
+// Permanenter Vollbildschalter auf der Spielzentrale, unabhaengig vom Board-Rendering.
+function refreshBoardFullscreenButton() {
+  const button = document.getElementById("board-fullscreen-toggle");
+  if (!button) return;
+  const root = document.documentElement;
+  const active = isHostFullscreen();
+  const method = active ? (document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen) :
+    (root.requestFullscreen || root.webkitRequestFullscreen || root.webkitRequestFullScreen);
+  button.hidden = currentView !== "tablet-game" || Boolean(currentPlayer) || typeof method !== "function";
+  button.disabled = hostFullscreenPending;
+  button.setAttribute("aria-label", active ? "Vollbild verlassen" : "Vollbild aktivieren");
+  button.setAttribute("aria-pressed", String(active));
+  button.title = hostFullscreenMessage || (active ? "Vollbild verlassen" : "Vollbild aktivieren");
+  const label = button.querySelector("span");
+  label.textContent = hostFullscreenPending ? "…" : active ? "Verlassen" : "Vollbild";
+  button.classList.toggle("is-fullscreen", active);
+  const status = document.getElementById("board-fullscreen-status");
+  if (status) { status.textContent = hostFullscreenMessage; status.hidden = !hostFullscreenMessage || button.hidden; }
+}
+function ensureBoardFullscreenButton() {
+  if (!document.getElementById("board-fullscreen-toggle")) {
+    const style = document.createElement("style");
+    style.textContent = `
+      #board-fullscreen-toggle {position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(7px,env(safe-area-inset-bottom));z-index:10000;width:auto;max-width:none;min-height:36px;margin:0;padding:7px 10px;display:flex;align-items:center;gap:6px;border:1px solid #6b9b9d70;border-radius:8px;color:#e0f6f2;background:#111e2ce8;box-shadow:0 2px 8px #0005;font:600 11px Arial,sans-serif;cursor:pointer}
+      #board-fullscreen-toggle.is-fullscreen {opacity:.72}
+      #board-fullscreen-toggle:hover,#board-fullscreen-toggle:focus-visible {opacity:1;border-color:#94e7cf}
+      #board-fullscreen-toggle[hidden],#board-fullscreen-status[hidden],body:not(.board-active) #board-fullscreen-toggle,body:not(.board-active) #board-fullscreen-status {display:none!important}
+      #board-fullscreen-status {position:fixed;z-index:10001;right:9px;bottom:50px;max-width:min(310px,85vw);background:#142333;border:1px solid #6b9b9d;color:#eefafa;font:12px/1.4 Arial;padding:9px;border-radius:8px}
+    `;
+    document.head.appendChild(style);
+    const button=document.createElement("button");button.id="board-fullscreen-toggle";button.type="button";
+    button.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg><span>Vollbild</span>';
+    button.addEventListener("click",toggleHostFullscreen);document.body.appendChild(button);
+    const status=document.createElement("div");status.id="board-fullscreen-status";status.setAttribute("role","status");status.hidden=true;document.body.appendChild(status);
+  }
+  refreshBoardFullscreenButton();
+}
+
 function finishHostFullscreenChange(message = "") {
   clearTimeout(hostFullscreenTimer);
   hostFullscreenTimer = null;
@@ -414,7 +453,7 @@ function finishHostFullscreenChange(message = "") {
 }
 
 function toggleHostFullscreen() {
-  if (currentView !== "host-lobby" || currentPlayer || hostFullscreenPending) return;
+  if (!["host-lobby", "tablet-game"].includes(currentView) || currentPlayer || hostFullscreenPending) return;
   const root = document.documentElement;
   const active = isHostFullscreen();
   const method = active ? (document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen) :
@@ -699,6 +738,29 @@ body:has(#app > .hp){margin:0;padding:0;overflow:hidden;background:#0a0c17;}
 @media (max-width:360px){.hp-content{padding-inline:11px}.hp-header{padding-inline:11px}.hp-song{grid-template-columns:52px 44px 1fr;gap:7px}.hp-year{font-size:21px}.hp-artist{font-size:12px}.hp-title{font-size:11px}}
 @media (orientation:landscape) and (min-width:480px){.hp-playing{width:min(100%,1100px)}.hp-playing .hp-header{padding:8px max(14px,env(safe-area-inset-right)) 5px max(14px,env(safe-area-inset-left))}.hp-playing .hp-brand{font-size:11px}.hp-playing .hp-tag{font-size:10px;padding:4px 8px}.hp-playing .hp-content{padding:0 max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left))}.hp-playing .hp-status{padding:5px 9px;margin:0 0 4px;border-radius:10px;gap:8px}.hp-playing .hp-status .hp-disc{width:30px;height:30px;font-size:15px}.hp-playing .hp-status .hp-kicker{font-size:8px}.hp-playing .hp-status h2{font-size:14px;margin:0 0 2px}.hp-playing .hp-status p{font-size:10px}.hp-playing .hp-score{margin:2px 0 3px;font-size:10px}.hp-playing .hp-score strong{font-size:12px}.hp-playing .hp-bar{height:3px;margin:0 0 3px}.hp-playing .hp-timeline{flex-direction:row;align-items:stretch;overflow-x:auto;overflow-y:hidden;padding:5px 3px 7px;gap:4px;scrollbar-color:#647f9a #182139;overscroll-behavior-x:contain;touch-action:pan-x}.hp-playing .hp-song:before{display:none}.hp-playing .hp-song{flex:0 0 116px;min-height:0;display:grid;grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr) auto;gap:3px;padding:5px;text-align:center;border-radius:9px;margin:0;align-items:center}.hp-playing .hp-year{grid-column:1;grid-row:1;font-size:22px;line-height:1}.hp-playing .hp-cover{grid-column:1;grid-row:3;max-height:100%;height:auto;width:auto;max-width:76px;justify-self:center;align-self:center;min-height:0;aspect-ratio:1;min-width:0;width:100%}.hp-playing .hp-details{display:contents}.hp-playing .hp-artist{grid-column:1;grid-row:2;font-size:10px;line-height:1.08}.hp-playing .hp-title{grid-column:1;grid-row:4;font-size:10px;line-height:1.1;margin:0;align-self:end}.hp-playing .hp-slot{flex:0 0 36px;min-height:0;width:36px;flex-direction:column;font-size:0;gap:4px;border-radius:8px;padding:2px}.hp-playing .hp-slot:before,.hp-playing .hp-slot:after{width:1px;height:auto;flex:1;max-height:18px}.hp-playing .hp-slot span{display:none}.hp-playing .hp-slot b{width:30px;height:34px;font-size:19px;flex:none}.hp-playing .hp-slot.placed{min-height:0}.hp-playing .hp-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}.hp-playing .hp-foot p{margin:0;text-align:left;font-size:11px;flex:1}.hp-playing .hp-foot .hp-action{width:auto;min-width:145px;padding:9px 16px;margin:0;font-size:13px}}
 @media (orientation:landscape) and (max-height:370px){.hp-playing .hp-header{padding-block:4px}.hp-playing .hp-status{padding-block:3px}.hp-playing .hp-year{font-size:19px}.hp-playing .hp-cover{max-width:56px}.hp-playing .hp-foot{padding-block:4px}.hp-playing .hp-foot .hp-action{padding-block:7px}}
+/* Kompakte Luecken mit Black-Copper-Einschub. */
+.hp-playing .hp-slot{min-height:28px;height:28px;margin:0;padding:0 7px;gap:10px;border-radius:9px;color:#a6bacf;touch-action:manipulation;overflow:hidden}
+.hp-playing .hp-slot:before,.hp-playing .hp-slot:after{background:linear-gradient(90deg,transparent,#9eafc977);opacity:.85;flex:1;height:1px}
+.hp-playing .hp-slot:after{background:linear-gradient(90deg,#9eafc977,transparent)}
+.hp-playing .hp-slot .hp-gap-mark{width:26px;height:20px;display:grid;place-items:center;flex:none;color:#b1c2d6}
+.hp-gap-mark svg{width:15px;height:15px;display:block}
+.hp-playing .hp-slot:focus-visible{outline-offset:-2px}
+.hp-playing .hp-slot.placed{height:auto;min-height:72px;margin:4px 0;padding:7px 10px;justify-content:flex-start;gap:10px;border:1px solid #dc8c59;background:radial-gradient(ellipse at 9% 50%,#49312c,#211b23 65%,#17151e);color:#ffca9e;box-shadow:inset 0 0 12px #dc8c5919,0 0 11px #dc8c5924;text-align:left}
+.hp-playing .hp-slot.placed:before,.hp-playing .hp-slot.placed:after{display:none}
+.hp-copper-disc{position:relative;display:grid;place-items:center;flex:none;width:47px;height:47px;border:1px solid #dc8c5966;border-radius:9px;background:radial-gradient(circle,#392725,#111017 75%);box-shadow:inset 0 0 8px #dc8c5922}
+.hp-copper-disc:before,.hp-copper-disc:after{content:'';position:absolute;inset:5px;border:1px solid #dc8c5955;border-top-color:#ffca9e;border-radius:50%;animation:hpSpin 9s linear infinite}
+.hp-copper-disc:after{inset:10px;animation-direction:reverse;animation-duration:6s}
+.hp-copper-disc i{font-style:normal;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#211319;background:radial-gradient(circle at 30% 20%,#ffddb7,#dc8c59 70%,#99603f);font-size:15px;font-weight:900;z-index:1}
+.hp-slot-copy{flex:1;display:grid;gap:4px;line-height:1.2;font-size:12px;min-width:0}
+.hp-slot-copy strong{font-size:13px;color:#ffca9e}.hp-slot-copy small{color:#d8b8a7;font-size:11px}
+.hp-slot-confirm{font-size:15px;color:#ffca9e;flex:none}
+@media (orientation:landscape) and (min-width:480px){
+ .hp-playing .hp-slot{flex:0 0 28px;width:28px;height:auto;min-height:0;padding:3px;gap:4px;margin:0}
+ .hp-playing .hp-slot:before,.hp-playing .hp-slot:after{width:1px;height:auto;max-height:22px;background:#9eafc977}
+ .hp-playing .hp-slot .hp-gap-mark{display:grid;width:20px;height:25px;transform:rotate(-90deg)}
+ .hp-playing .hp-slot.placed{flex:0 0 112px;width:112px;height:auto;min-height:0;margin:0;padding:6px 4px;justify-content:center;align-items:center;gap:7px;text-align:center}
+ .hp-playing .hp-slot.placed .hp-copper-disc{display:grid}.hp-playing .hp-slot.placed .hp-slot-copy{display:grid;flex:0 1 auto;font-size:11px}.hp-slot-copy strong{font-size:12px}.hp-playing .hp-slot.placed .hp-slot-confirm{display:block;font-size:12px}
+}
 #app:has(>#hr-phone){overflow:auto;}
 @media(prefers-reduced-motion:reduce){.hp *{animation:none!important;scroll-behavior:auto!important}}
 `;
@@ -1006,6 +1068,7 @@ async function showTabletGameScreen(code) {
 
 function renderTabletGame() {
   document.body.classList.add("board-active");
+  ensureBoardFullscreenButton();
   const lobby = currentLobby;
   if (!lobby) return;
 
@@ -1419,6 +1482,7 @@ function renderPhoneGame() {
   const oldStrip=app.querySelector('.hp-timeline');
   const oldKey=oldStrip?.dataset.turnKey, oldPosition=oldStrip?.dataset.position;
   const oldLeft=oldStrip?.scrollLeft||0, oldTop=oldStrip?.scrollTop||0;
+  const oldRects=Array.from(oldStrip?.querySelectorAll('.hp-song')||[],el=>el.getBoundingClientRect());
   const key=getBoardTurnKey(lobby);
   const revealed=Boolean(currentCard?.revealed);
   const canPlace=Boolean(isMyTurn&&currentCard&&!revealed);
@@ -1431,26 +1495,43 @@ function renderPhoneGame() {
   const title=revealed?(currentCard.correct?'Richtig eingeordnet!':'Leider falsch eingeordnet'):canPlace?'Wo gehört der Song hin?':escapeHtml(activePlayer.name)+' ist am Zug';
   const detail=revealed?`${escapeHtml(currentCard.song.artist)} – ${escapeHtml(currentCard.song.title)} (${escapeHtml(currentCard.song.year)})`:canPlace?'Höre zu und tippe auf eine passende Lücke.':'Deine Karten bleiben sichtbar.';
   const help=selected?(timeline.length===0?'Erste Karte':position===0?'Vor '+timeline[0].year:position===timeline.length?'Nach '+timeline[position-1].year:'Zwischen '+timeline[position-1].year+' und '+timeline[position].year):'Wähle eine Lücke in deiner Zeitleiste.';
+  const phoneSignature=JSON.stringify([key,tag,canPlace,selected,position,statusClass,title,detail,help,target,timeline]);
+  if(oldStrip && oldStrip.dataset.phoneSignature===phoneSignature){window.HitsterMusicSettings?.syncGame(lobby,currentPlayer);return;}
   app.innerHTML=`<div class="hp hp-playing">${phoneHeader(tag,tie)}<div class="hp-content">
     <div class="hp-status ${statusClass}" role="status"><div class="hp-disc" aria-hidden="true">♫</div><div><div class="hp-kicker">${revealed?'Aufgelöst':canPlace?'Du bist dran':'Warte auf deinen Zug'}</div><h2>${title}</h2><p>${detail}</p></div></div>
     <div class="hp-score"><strong>Dein Zeitstrahl</strong><span>${timeline.length} / ${target} Karten</span></div><div class="hp-bar"><i style="width:${Math.min(100,timeline.length/target*100)}%"></i></div>
     <div class="hp-timeline ${canPlace?'':'hp-waitlist'}" data-turn-key="${escapeHtml(key)}" data-position="${selected?position:''}" aria-label="Dein Zeitstrahl">${timeline.map((song,index)=>(canPlace?renderTimelineSlot(index,position,timeline):'')+renderTimelineCard(song,index)).join('')}${canPlace?renderTimelineSlot(timeline.length,position,timeline):''}</div></div>
     <footer class="hp-foot">${canPlace?`<p>${escapeHtml(help)}</p><button id="resolve-card" class="hp-action" ${selected?'':'disabled'}>Auflösen ${selected?'→':''}</button>`:`<p><span class="hp-pulse"></span> &nbsp; ${revealed?'Der nächste Spielzug startet automatisch.':'Warte auf deinen nächsten Zug'}</p>`}</footer></div>`;
   const strip=app.querySelector('.hp-timeline');
+  strip.dataset.phoneSignature=phoneSignature;
   if(oldKey===key){strip.scrollLeft=oldLeft;strip.scrollTop=oldTop;}
   if(selected&&(oldKey!==key||oldPosition!==String(position)))keepPhoneSelectionVisible();
+  if(selected && oldKey===key && oldPosition!==String(position) && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    strip.querySelectorAll('.hp-song').forEach((el,i)=>{
+      const before=oldRects[i], after=el.getBoundingClientRect();
+      if(!before || !el.animate) return;
+      const dx=before.x-after.x+(strip.scrollLeft-oldLeft),dy=before.y-after.y+(strip.scrollTop-oldTop);
+      if(Math.abs(dx)+Math.abs(dy)>1)el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
+    });
+    strip.querySelector('.hp-slot.placed')?.animate?.([{opacity:0,transform:'scale(.96)'},{opacity:1,transform:'scale(1)'}],{duration:280,easing:'ease-out'});
+  }
   attachPhoneGameEvents(lobby);
   window.HitsterMusicSettings?.syncGame(lobby,currentPlayer);
 }
 
 function renderTimelineCard(song,index){
   const cover=typeof song.coverUrl==='string'&&/^https:\/\//i.test(song.coverUrl)?`<img src="${escapeHtml(song.coverUrl)}" alt="" loading="lazy" onerror="this.hidden=true">`:'';
-  return `<article class="hp-song" style="--c:${HP_COLORS[index%5]}"><div class="hp-year">${escapeHtml(song.year)}</div><div class="hp-cover" aria-hidden="true"><i></i>${cover}</div><div class="hp-details"><div class="hp-artist">${escapeHtml(song.artist)}</div><div class="hp-title">${escapeHtml(song.title)}</div></div></article>`;
+  const palettes=[["#163b57","#43b4ba","#a5eff2"],["#53334f","#ed9b69","#ffd0b6"],["#26365d","#9e94e9","#d8d0ff"],["#22483d","#80bd86","#c2f4c4"],["#574233","#e7c56e","#ffe7a7"]];
+  const id=Number(song.id);let hash=0;
+  for(const ch of String(song.spotifyId||`${song.artist||""}|${song.title||""}`)) hash=(Math.imul(hash,31)+ch.charCodeAt(0))|0;
+  const [base,accent,light]=palettes[Math.abs(song.id!=null&&Number.isSafeInteger(id)?id:hash)%5];
+  return `<article class="hp-song" style="--c:${light};border-color:${accent}99;background:linear-gradient(115deg,${base},#181d2b)"><div class="hp-year">${escapeHtml(song.year)}</div><div class="hp-cover" aria-hidden="true"><i></i>${cover}</div><div class="hp-details"><div class="hp-artist">${escapeHtml(song.artist)}</div><div class="hp-title">${escapeHtml(song.title)}</div></div></article>`;
 }
 function renderTimelineSlot(position,selectedPosition,timeline){
   const placed=selectedPosition===position;
   const label=timeline.length===0?'Erste Karte':position===0?'Vor '+timeline[0].year:position===timeline.length?'Nach '+timeline[position-1].year:'Zwischen '+timeline[position-1].year+' und '+timeline[position].year;
-  return `<button type="button" class="timeline-slot hp-slot ${placed?'placed':''}" data-position="${position}" aria-label="${escapeHtml(label)}" aria-pressed="${placed}"><b>${placed?'✓':'+'}</b><span>${placed?'Karte hier einordnen':'Hier einordnen'}</span></button>`;
+  const content=placed?`<span class="hp-copper-disc" aria-hidden="true"><i>♫</i></span><span class="hp-slot-copy"><strong>Unbekannter Song</strong><small>Hier einordnen</small></span><span class="hp-slot-confirm" aria-hidden="true">✓</span>`:`<span class="hp-gap-mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5 5-5"/></svg></span>`;
+  return `<button type="button" class="timeline-slot hp-slot ${placed?'placed':''}" data-position="${position}" aria-label="${escapeHtml(label)}" aria-pressed="${placed}">${content}</button>`;
 }
 
 
