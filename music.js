@@ -3,9 +3,17 @@
   'use strict';
   const CLIENT_ID = 'fc0ca59e363f454ca125c7dcdf6b723c';
   const TOKEN_MARGIN_MS = 60_000;
-  // 2200 ms bis Kartenaufbau + 820 ms Materialisierung + kurzer Puffer.
-  // Die Verzögerung betrifft den Startbefehl, nicht die tatsächliche Spotify-Wiedergabe.
+  // Windows: bisheriger Fade-out und Titelwechsel unverändert.
+  // iPad: direkter Titelwechsel mit Puffer vor der neuen Mittelkarte.
+  // Die Zeit betrifft den Startbefehl, nicht den tatsächlichen Spotify-Wiedergabestart.
   const NEXT_TRACK_DELAY = 3150;
+  const IPAD_TRACK_DELAY = 600;
+  const IPAD_CENTER_DELAY = 1400;
+  function getTurnTiming(playbackMode) {
+    return playbackMode === "helper"
+      ? { directSwitch:true, trackDelay:IPAD_TRACK_DELAY, centerDelay:IPAD_CENTER_DELAY }
+      : { directSwitch:false, trackDelay:NEXT_TRACK_DELAY, centerDelay:900 };
+  }
   const MODE_KEY = 'hitster_music_mode';
   const DEVICE_KEY = 'hitster_music_device';
   const LIMIT_KEY = 'hitster_music_rate_limit';
@@ -612,7 +620,7 @@
         h.pending={id,timeout:setTimeout(()=>{if(h.pending?.id===id){h.pending=null;webNotice('Keine Rückmeldung der Musik-Hilfsseite. Bitte Chrome-Fenster prüfen.');}},15000)};
         helperSend('track',{track:uri.slice(14),request:id});
       }catch(error){webNotice(error.message||String(error));}
-    },first?1500:NEXT_TRACK_DELAY);
+    },first?1500:getTurnTiming("helper").trackDelay);
   }
 
   // Optionaler Windows-Helfer. Nur auf der Spielzentrale, kein Spotify-API-Zugriff.
@@ -921,5 +929,5 @@
     }, first ? 1500 : NEXT_TRACK_DELAY);
   }
   function stopReceiver() { resetWebTurn(); webSession = null; parkWebWindow(); audioStop(); }
-  window.HitsterMusicSettings = { stopReceiver, mount, syncGame, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };
+  window.HitsterMusicSettings = { stopReceiver, mount, syncGame, getTurnTiming, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };
 })();

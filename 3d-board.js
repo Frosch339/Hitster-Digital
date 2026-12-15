@@ -859,20 +859,22 @@ window.init3DBoard = function (container) {
   const EQ_ATTACK_MS = 350;
   let eqEnvelope = 0, eqPhase = "idle", eqPhaseAt = performance.now();
   let eqFadeFrom = 0, eqHasSong = false, eqFirstDelay = EQ_FIRST_SONG_DELAY_MS;
+  let eqDirectTiming = null;
   let eqLastFrame = performance.now();
   const eqMotionPreference = matchMedia("(prefers-reduced-motion: reduce)");
   const eqEase = value => {
     const p = Math.max(0, Math.min(1, value));
     return p * p * (3 - 2 * p);
   };
-  function beginEqualizerTurn() {
+  function beginEqualizerTurn(timing) {
+    eqDirectTiming = timing?.directSwitch ? timing : null;
     eqPhaseAt = performance.now();
     eqFadeFrom = eqEnvelope;
     if (isDealingStartCards) {
       eqPhase = "idle";
       eqHasSong = false;
     } else if (eqHasSong) {
-      eqPhase = "switch";
+      eqPhase = eqDirectTiming ? "direct-switch" : "switch";
     } else {
       eqPhase = "first";
       eqFirstDelay = EQ_FIRST_SONG_DELAY_MS;
@@ -890,6 +892,16 @@ window.init3DBoard = function (container) {
   }
   function equalizerIntensity(now) {
     const elapsed = Math.max(0, now - eqPhaseAt);
+    if (eqPhase === "direct-switch") {
+      // Kein Windows-Fade: bis zum Titelbefehl weiterbewegen, dann kurzer
+      // visueller Wechsel. Nur geschätztes Timing, keine Audiosignalanalyse.
+      const switchAt = eqDirectTiming.trackDelay;
+      const readyAt = eqDirectTiming.centerDelay;
+      const dipMs = 250;
+      if (elapsed < switchAt) return eqFadeFrom + (1 - eqFadeFrom) * eqEase(elapsed / 150);
+      if (elapsed < switchAt + dipMs) return 1 + (EQ_READY - 1) * eqEase((elapsed - switchAt) / dipMs);
+      return EQ_READY + (1 - EQ_READY) * eqEase((elapsed - switchAt - dipMs) / Math.max(1, readyAt - switchAt - dipMs));
+    }
     if (eqPhase === "switch") {
       if (elapsed < EQ_FADE_MS) return eqFadeFrom + (EQ_REST - eqFadeFrom) * eqEase(elapsed / EQ_FADE_MS);
       // Die Mittelkarte erscheint bereits im Fade-out; der Equalizer
@@ -1509,8 +1521,8 @@ window.init3DBoard = function (container) {
     renderTopBar();
   };
 
-  window.clearBoardGuess = function () {
-    beginEqualizerTurn();
+  window.clearBoardGuess = function (timing) {
+    beginEqualizerTurn(timing);
     entryAnimation?.cancel(); showResult.hidden=true; tone();
     placedInsertIndex = null;
     placedCardData = null;

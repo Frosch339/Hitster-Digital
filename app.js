@@ -1106,6 +1106,7 @@ function renderTabletGame() {
     return { ...player, name: player.name || "Spieler", score: count, cardsCount: count };
   });
 
+  const turnTiming = window.HitsterMusicSettings?.getTurnTiming?.(lobby.game_state?.music_playback);
   const previousTurnKey = threeBoard.dataset.lastTurnKey;
   const turnChanged = previousTurnKey !== turnKey;
   const animateTurn = turnChanged && Boolean(previousTurnKey) &&
@@ -1114,7 +1115,7 @@ function renderTabletGame() {
   if (turnChanged) {
     threeBoard.dataset.lastTurnKey = turnKey;
     delete threeBoard.dataset.lastThreeCardStateKey;
-    window.clearBoardGuess();
+    window.clearBoardGuess(turnTiming);
   }
   window.setBoardTurnState({
     playerCount: players.length,
@@ -1145,7 +1146,7 @@ function renderTabletGame() {
           getBoardTurnKey(currentLobby) !== turnKey) return;
       // Auch frühe Lückenauswahl/Auflösung wird mit dem neuesten Stand gerendert.
       renderTabletGame();
-    }, TURN_CENTER_ENTRY_DELAY);
+    }, turnTiming?.centerDelay ?? TURN_CENTER_ENTRY_DELAY);
     return;
   }
   if (revealPending) {
