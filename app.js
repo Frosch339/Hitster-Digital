@@ -430,6 +430,7 @@ function ensureBoardFullscreenButton() {
     const style = document.createElement("style");
     style.textContent = `
       #board-fullscreen-toggle {position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(7px,env(safe-area-inset-bottom));z-index:10000;width:auto;max-width:none;min-height:36px;margin:0;padding:7px 10px;display:flex;align-items:center;gap:6px;border:1px solid #6b9b9d70;border-radius:8px;color:#e0f6f2;background:#111e2ce8;box-shadow:0 2px 8px #0005;font:600 11px Arial,sans-serif;cursor:pointer}
+      .board-pause-overlay{position:absolute;inset:0;z-index:500;display:grid;place-items:center;background:#080e19b8;backdrop-filter:blur(4px);color:#eaf1f7;font-family:Arial,sans-serif;text-align:center}.board-pause-overlay section{max-width:min(440px,86vw);padding:30px;border:1px solid #dc8c59;border-radius:20px;background:#1b2635;box-shadow:0 0 50px #0007}.board-pause-overlay h2{margin:12px 0;font-size:28px}.board-pause-overlay small{display:block;color:#b9c9d7;line-height:1.5}.board-pause-symbol{margin:auto;display:grid;place-items:center;width:68px;height:68px;border:1px solid #dc8c59;border-radius:50%;background:#35272a;color:#ffca9e;font-size:32px}
       #board-fullscreen-toggle.is-fullscreen {opacity:.72}
       #board-fullscreen-toggle:hover,#board-fullscreen-toggle:focus-visible {opacity:1;border-color:#94e7cf}
       #board-fullscreen-toggle[hidden],#board-fullscreen-status[hidden],body:not(.board-active) #board-fullscreen-toggle,body:not(.board-active) #board-fullscreen-status {display:none!important}
@@ -763,6 +764,8 @@ body:has(#app > .hp){margin:0;padding:0;overflow:hidden;background:#0a0c17;}
 }
 #app:has(>#hr-phone){overflow:auto;}
 @media(prefers-reduced-motion:reduce){.hp *{animation:none!important;scroll-behavior:auto!important}}
+
+.hp-header .hp-brand{flex:1;font-size:10px;letter-spacing:.08em}.hp-header:has(.hp-pause-button){gap:6px;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:10px}.hp-token-count,.hp .hp-pause-button{flex:none;padding:7px 9px;border:1px solid #dc8c5966;background:#2e2429;color:#ffca9e;border-radius:8px;font-size:13px;font-weight:800}.hp .hp-pause-button{width:37px;max-width:37px;border-color:#65758c;color:#e5edf8;background:#182335;min-width:37px}.hp-header:has(.hp-pause-button) .hp-brand{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hp-header:has(.hp-pause-button) .hp-tag{flex:none}.hp-token-actions button{width:auto}.hp-pause-pending button{width:auto}.hp-playing .hp-status.compact{min-height:40px;padding:8px 10px;justify-content:center;text-align:center;margin:0 0 7px;border-radius:9px}.hp-status.compact h2{font-size:14px;margin:0;line-height:1.2}.hp-status.compact p{margin-top:3px;font-size:12px}.hp-playing .hp-score{margin-top:6px}.hp-token-actions{flex:none;display:flex;gap:6px;margin:0 0 6px}.hp .hp-token-actions button,.hp-pause-pending button{flex:1;border:1px solid #8e6e60;background:#282128;color:#ffca9e;border-radius:8px;padding:8px 5px;font-size:11px;font-weight:700;line-height:1.2}.hp-token-actions button.requested{background:#4b3329;border-color:#ffca9e}.hp-token-vote{flex:none;display:grid;gap:6px;text-align:center;background:#241d27;border:1px solid #dc8c5988;border-radius:10px;padding:8px;margin-bottom:6px;color:#ffca9e}.hp-token-vote small{color:#d8c8c0;font-size:11px}.hp-token-vote .hp-token-actions{margin:0}.hp-token-vote button[data-game-action=yes]{background:#194330;border-color:#62d89f;color:#b7f9d1}.hp-token-vote button[data-game-action=no]{background:#452731;border-color:#ef8c94;color:#ffbec1}.hp-token-result{flex:none;text-align:center;padding:5px;color:#ffca9e;font-weight:bold;font-size:13px}.hp-pause-overlay{position:absolute;inset:0;z-index:30;background:#0b111cbd;backdrop-filter:blur(5px);display:grid;place-items:center;padding:18px}.hp-pause-overlay section{width:100%;max-width:330px;text-align:center;border:1px solid #dc8c59aa;border-radius:16px;background:#202a38;padding:24px 12px}.hp-pause-overlay h2{margin:10px 0;font-size:20px}.hp-pause-overlay p{font-size:13px;color:#ffca9e}.hp-pause-overlay small{display:block;font-size:12px;color:#b9c9d7;margin:10px 0}.hp-pause-symbol{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:#35262a;color:#ffca9e;border:1px solid #dc8c59;font-size:27px;margin:auto}.hp-pause-pending{position:absolute;z-index:9;bottom:env(safe-area-inset-bottom,0px);left:0;right:0;background:#30251f;color:#ffca9e;text-align:center;font-size:12px;padding:5px}.hp-flash-good:after,.hp-flash-bad:after{content:'';position:absolute;inset:0;z-index:15;pointer-events:none;animation:hpScreenFlash 1.65s ease-out both;box-shadow:inset 0 0 90px 20px var(--flash);border:2px solid var(--flash)}.hp-flash-good{--flash:#4ade80}.hp-flash-bad{--flash:#ef4444}@keyframes hpScreenFlash{0%{opacity:0}15%{opacity:.8}100%{opacity:0}}@media(prefers-reduced-motion:reduce){.hp-flash-good:after,.hp-flash-bad:after{animation-duration:.01ms}}
 `;
   document.head.appendChild(style);
 }
@@ -903,7 +906,7 @@ function showJoinedPage(code) {
   app.innerHTML = `<div class="hp hp-lobby">${phoneHeader('<span class="hp-pulse"></span> &nbsp; LOBBY '+escapeHtml(code))}
     <div class="hp-content"><div class="hp-hero"><div class="hp-kicker">${isHost?'Du bist Spielleiter':'Du bist verbunden'}</div><h1>Hallo, ${escapeHtml(currentPlayer.name)}!</h1><p>${isHost?'Mach die Runde startklar.':'Warte, bis der Spielleiter startet.'}</p></div>
     <div class="hp-panel"><div class="hp-heading"><h2>Mitspieler</h2><small id="hp-count"></small></div><div class="hp-avatars" id="hp-players" aria-live="polite"></div></div>
-    ${isHost?`<div class="hp-panel"><div class="hp-heading"><h2>Spieleinstellungen</h2></div><div class="hp-fields"><div class="hp-field"><label for="game-mode">Spielmodus</label><select id="game-mode" aria-describedby="game-mode-hint">${Object.entries(GAME_MODES).map(([id,mode])=>`<option value="${escapeHtml(id)}">${escapeHtml(id===DEFAULT_GAME_MODE?'Klassisch':mode.label)}</option>`).join('')}</select></div><div class="hp-field"><label for="target-cards">Karten zum Sieg</label><select id="target-cards">${[5,10,15,20].map(n=>`<option value="${n}">${n} Karten</option>`).join('')}</select></div></div><p id="game-mode-hint" class="hp-note">Weitere Themen können später ergänzt werden.</p></div><div id="music-settings"></div>`:`<div class="hp-panel"><h2><span class="hp-pulse"></span> &nbsp; Gleich geht’s los</h2><p class="hp-note">Dein Spielleiter bereitet die Runde vor.</p></div>`}
+    ${isHost?`<div class="hp-panel"><div class="hp-heading"><h2>Spieleinstellungen</h2></div><div class="hp-fields"><div class="hp-field"><label for="game-mode">Spielmodus</label><select id="game-mode" aria-describedby="game-mode-hint">${Object.entries(GAME_MODES).map(([id,mode])=>`<option value="${escapeHtml(id)}">${escapeHtml(id===DEFAULT_GAME_MODE?'Klassisch':mode.label)}</option>`).join('')}</select></div><div class="hp-field"><label for="target-cards">Karten zum Sieg</label><select id="target-cards">${[5,10,15,20].map(n=>`<option value="${n}">${n} Karten</option>`).join('')}</select></div></div><div class="hp-field" style="margin-top:12px"><label><input id="tokens-enabled" type="checkbox" checked style="width:auto;vertical-align:middle;margin-right:6px"> Tokensystem</label><label for="start-tokens">Starttokens pro Spieler</label><select id="start-tokens">${[0,1,2,3].map(n=>`<option value="${n}" ${n===2?'selected':''}>${n}</option>`).join('')}</select></div><p id="game-mode-hint" class="hp-note">Weitere Themen können später ergänzt werden.</p></div><div id="music-settings"></div>`:`<div class="hp-panel"><h2><span class="hp-pulse"></span> &nbsp; Gleich geht’s los</h2><p class="hp-note">Dein Spielleiter bereitet die Runde vor.</p></div>`}
     <button id="leave-game" class="hp-secondary">Lobby verlassen</button></div><footer class="hp-foot">${isHost?'<button id="start-game" class="hp-action">Spiel starten →</button>':'<p><span class="hp-pulse"></span> &nbsp; Warte auf den Spielleiter</p>'}</footer></div>`;
   renderPhoneLobbyPlayers(currentLobby?.players || [currentPlayer]);
 
@@ -917,6 +920,11 @@ function showJoinedPage(code) {
       { send: command => sendMusicWindowRequest(code, command) }
     );
 
+    const tokenToggle=document.querySelector('#tokens-enabled'), tokenStart=document.querySelector('#start-tokens');
+    tokenToggle.checked=currentLobby?.game_state?.tokens_enabled!==false;
+    tokenStart.value=String(currentLobby?.game_state?.start_tokens??2);
+    tokenStart.disabled=!tokenToggle.checked;
+    tokenToggle.onchange=()=>{tokenStart.disabled=!tokenToggle.checked;};
     arrangePhoneMusic();
     document.querySelector("#start-game")
       .addEventListener("click", () => {
@@ -925,7 +933,7 @@ function showJoinedPage(code) {
         );
 
         const gameMode = document.querySelector("#game-mode").value;
-        startGame(code, target, gameMode);
+        startGame(code, target, gameMode, tokenToggle.checked, Number(tokenStart.value));
       });
   }
 
@@ -942,7 +950,7 @@ function showJoinedPage(code) {
 // ==========================================
 
 
-async function startGame(code, targetCards = 10, gameMode = DEFAULT_GAME_MODE) {
+async function startGame(code, targetCards = 10, gameMode = DEFAULT_GAME_MODE, tokensEnabled = true, startTokens = 2) {
   if (!currentPlayer || !currentPlayer.isHost) return;
 
   const button = document.querySelector("#start-game");
@@ -1017,6 +1025,9 @@ async function startGame(code, targetCards = 10, gameMode = DEFAULT_GAME_MODE) {
           intro_pending: true,
           music_playback: playbackMode,
           phase: "normal",
+          tokens_enabled: Boolean(tokensEnabled),
+          start_tokens: [0,1,2,3].includes(startTokens)?startTokens:2,
+          token_balances: Object.fromEntries(players.map(p=>[p.id,tokensEnabled?([0,1,2,3].includes(startTokens)?startTokens:2):0])),
           correct_streaks: {},
           finishing_players: [],
           tiebreak_players: [],
@@ -1066,6 +1077,47 @@ async function showTabletGameScreen(code) {
   }
 }
 
+let boardPauseBusy=false;
+function syncBoardPause(lobby){
+  const board=document.querySelector('#three-board');
+  if(!board)return;
+  const pause=lobby.game_state?.pause;
+  board.classList.toggle('game-paused',Boolean(pause?.active));
+  let overlay=board.querySelector('.board-pause-overlay');
+  if(!pause?.active){overlay?.remove();return;}
+  if(!overlay){overlay=document.createElement('div');overlay.className='board-pause-overlay';board.append(overlay);}
+  const name=escapeHtml(lobby.players.find(p=>p.id===pause.by)?.name||'Spieler');
+  const mode=lobby.game_state?.music_playback;
+  const manual=mode!=='window'||!window.HitsterMusicSettings?.pauseHelperAvailable?.();
+  overlay.innerHTML=`<section><div class="board-pause-symbol">Ⅱ</div><h2>Spiel pausiert</h2><p>${name} hat das Spiel pausiert.</p><small>${manual?'Musik bei Bedarf manuell pausieren und vor dem Fortsetzen wieder starten.':'Musik wird über den Windows Audio Helper angehalten.'}</small></section>`;
+}
+async function activateBoardPause(lobby){
+  if(boardPauseBusy||!lobby.game_state?.pause||lobby.game_state.pause.active||(lobby.current_card?.revealed&&!voteOpen(lobby)))return;
+  boardPauseBusy=true;
+  try{
+    const {data:latest,error}=await db.from('game_lobbies').select('*').eq('id',lobby.id).single();if(error)throw error;
+    if(!sameGame(lobby,latest)||getBoardTurnKey(latest)!==getBoardTurnKey(lobby)||(latest.current_card?.revealed&&!voteOpen(latest))||!latest.game_state?.pause||latest.game_state.pause.active)return;
+    const result=await guardedWrite(latest,{game_state:{...latest.game_state,pause:{...latest.game_state.pause,active:true}}});
+    if(result&&currentView==='tablet-game'&&sameGame(currentLobby,result)){currentLobby=result;renderTabletGame();}
+  }catch(e){console.error('Pause:',e);}
+  finally{boardPauseBusy=false;}
+}
+async function waitForTokenVote(board,key,session){
+  const alive=()=>board.isConnected&&currentView==='tablet-game'&&resultSession(currentLobby)===session&&getBoardTurnKey(currentLobby)===key;
+  while(alive()&&(voteOpen(currentLobby)||pauseActive(currentLobby))){
+    if(voteOpen(currentLobby)&&pauseRequested(currentLobby)&&!pauseActive(currentLobby))void activateBoardPause(currentLobby);
+    await new Promise(r=>setTimeout(r,150));
+  }
+  if(!alive())return;
+  await window.HitsterMusicSettings?.waitForPauseCommand?.();
+  if(!alive())return;
+  const vote=currentLobby.current_card?.token_vote;
+  if(vote?.status==='accepted'&&board.dataset.awardKey!==key){
+    board.dataset.awardKey=key;
+    const player=currentLobby.current_player_index||0;
+    await window.playTokenAward?.(player,tokenBalance(currentLobby,currentLobby.players[player]?.id));
+  }
+}
 function renderTabletGame() {
   document.body.classList.add("board-active");
   ensureBoardFullscreenButton();
@@ -1081,6 +1133,7 @@ function renderTabletGame() {
   const currentCard = lobby.current_card;
   const turnKey = getBoardTurnKey(lobby);
   let threeBoard = document.querySelector("#three-board");
+  syncBoardPause(lobby);
 
   // Während einer Animation den neuesten Zustand in currentLobby behalten.
   // Erst nach dem Teleport wird der nächste Spielzug gezeichnet.
@@ -1110,6 +1163,7 @@ function renderTabletGame() {
     threeBoard = document.querySelector("#three-board");
   }
   if (!threeBoard.querySelector(".ntb-root")) window.init3DBoard(threeBoard);
+  syncBoardPause(lobby);
 
   const cardsForBoard = [];
   players.forEach((player, pIdx) => {
@@ -1130,7 +1184,7 @@ function renderTabletGame() {
     threeBoard.dataset.startDealDone = "0";
     const session=resultSession(lobby);
     const starters=cardsForBoard.filter(c=>c.timelineIndex===0);
-    const state={playerCount:players.length,activePlayerIndex:playerIndex,players:players.map(p=>({...p,score:1,cardsCount:1})),roundNumber:1,targetCards:lobby.game_state?.target_cards||10,phase:"normal",streaks:{},turnKey,modeLabel:GAME_MODES[getLobbyGameMode(lobby)].label};
+    const state={playerCount:players.length,activePlayerIndex:playerIndex,players:players.map(p=>({...p,score:1,cardsCount:1,tokens:tokensOn(lobby)?tokenBalance(lobby,p.id):null})),roundNumber:1,targetCards:lobby.game_state?.target_cards||10,phase:"normal",streaks:{},turnKey,modeLabel:GAME_MODES[getLobbyGameMode(lobby)].label};
     const ready=()=>currentView==="tablet-game" && threeBoard.isConnected && currentLobby?.status==="started" && resultSession(currentLobby)===session;
     async function releaseIntro(){
       if(!ready())return;
@@ -1166,7 +1220,7 @@ function renderTabletGame() {
     : cardsForBoard;
   const playersWithScore = players.map((player, pIdx) => {
     const count = displayCards.filter(c => c.playerIndex === pIdx).length;
-    return { ...player, name: player.name || "Spieler", score: count, cardsCount: count };
+    return { ...player, name: player.name || "Spieler", score: count, cardsCount: count, tokens:tokensOn(lobby)?tokenBalance(lobby,player.id):null };
   });
 
   let turnTiming = window.HitsterMusicSettings?.getTurnTiming?.(lobby.game_state?.music_playback, lobby);
@@ -1181,6 +1235,7 @@ function renderTabletGame() {
     !matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (turnChanged) {
     threeBoard.dataset.lastTurnKey = turnKey;
+    threeBoard.dataset.turnStartedAt=String(performance.now());
     delete threeBoard.dataset.lastThreeCardStateKey;
     window.clearBoardGuess(turnTiming);
   }
@@ -1217,6 +1272,12 @@ function renderTabletGame() {
     }, turnTiming?.centerDelay ?? TURN_CENTER_ENTRY_DELAY);
     return;
   }
+  if(!currentCard.revealed && lobby.game_state?.pause && !pauseActive(lobby)){
+    // Erst pausieren, wenn die nächste Titelanforderung nicht mehr im Übergang hängt.
+    const wait=Math.max(0,4000-(performance.now()-Number(threeBoard.dataset.turnStartedAt||0)));
+    if(wait>0){if(!threeBoard.pauseTimer)threeBoard.pauseTimer=setTimeout(()=>{threeBoard.pauseTimer=null;if(threeBoard.isConnected&&currentView==='tablet-game')renderTabletGame();},wait);}
+    else{void activateBoardPause(lobby); if(!threeBoard.pauseTimer)threeBoard.pauseTimer=setTimeout(()=>{threeBoard.pauseTimer=null;if(threeBoard.isConnected&&currentView==='tablet-game')renderTabletGame();},1000);}
+  }
   if (revealPending) {
     threeBoard.dataset.revealInProgress = "1";
     window.placeGuessCardInSlot(currentCard.position, currentCard.song);
@@ -1232,7 +1293,7 @@ function renderTabletGame() {
           const at = window.HitsterMusicSettings?.beginWindowRevealFade?.(currentLobby);
           if (Number.isFinite(at)) threeBoard.dataset.earlyFadeTurnKey = turnKey;
           return at;
-        } : null);
+        } : null, () => waitForTokenVote(threeBoard,turnKey,resultSession(lobby)));
     return;
   }
   if (currentCard.revealed) {
@@ -1347,7 +1408,7 @@ async function returnToSameLobby(code, session) {
       const choices = resultChoices(lobby);
       let players = (lobby.players || []).filter(p => choices[p.id] !== "leave");
       if (players.length && !players.some(p => p.isHost)) players = players.map((p,i) => ({...p,isHost:i===0}));
-      const {data,error} = await db.from("game_lobbies").update({status:"waiting",players,timelines:{},current_card:null,game_deck:[],round_number:1,current_player_index:0,game_state:{target_cards:lobby.game_state?.target_cards || 10,game_mode:getLobbyGameMode(lobby)}})
+      const {data,error} = await db.from("game_lobbies").update({status:"waiting",players,timelines:{},current_card:null,game_deck:[],round_number:1,current_player_index:0,game_state:{target_cards:lobby.game_state?.target_cards || 10,game_mode:getLobbyGameMode(lobby),tokens_enabled:lobby.game_state?.tokens_enabled!==false,start_tokens:lobby.game_state?.start_tokens??2}})
         .eq("id",lobby.id).eq("status","finished").eq("game_state",JSON.stringify(lobby.game_state)).eq("players",JSON.stringify(lobby.players)).select("*");
       if (error) throw error;
       if (data?.length) {
@@ -1454,6 +1515,79 @@ async function showPhoneGameScreen(code) {
 }
 
 
+// Alle konkurrierenden Spielaktionen verwenden einen Vergleich des bisherigen
+// Karten- und Spielzustands. Bei einem Konflikt wird neu gelesen und neu geprüft.
+function tokenBalance(lobby,id){return Math.max(0,Number(lobby.game_state?.token_balances?.[id])||0);}
+function tokensOn(lobby){return lobby.game_state?.tokens_enabled===true;}
+function voteOpen(lobby){return lobby?.current_card?.token_vote?.status==='pending';}
+function pauseActive(lobby){return Boolean(lobby?.game_state?.pause?.active);}
+function pauseRequested(lobby){return Boolean(lobby?.game_state?.pause);}
+function mayResume(lobby,player){return Boolean(player&&(lobby.game_state?.pause?.by===player.id||lobby.players?.some(p=>p.id===player.id&&p.isHost)));}
+function sameGame(a,b){return a&&b&&a.id===b.id&&resultSession(a)===resultSession(b);}
+async function guardedWrite(lobby,patch){
+  const {data,error}=await db.from('game_lobbies').update(patch).eq('id',lobby.id).eq('status','started')
+    .eq('current_card',JSON.stringify(lobby.current_card)).eq('game_state',JSON.stringify(lobby.game_state)).select('*');
+  if(error)throw error;
+  return data?.[0]||null;
+}
+let phoneActionBusy=false, lastPhoneFlash=null;
+async function phoneAction(action){
+  if(phoneActionBusy||!currentLobby||!currentPlayer)return;
+  phoneActionBusy=true;
+  const initial=currentLobby, turn=getBoardTurnKey(initial), id=currentPlayer.id;
+  try{
+    for(let i=0;i<6;i++){
+      const lobby=await loadLobby(initial.code);
+      if(!sameGame(initial,lobby)||lobby.status!=='started'||!lobby.players?.some(p=>p.id===id))return;
+      if(action!=='pause'&&action!=='resume'&&getBoardTurnKey(lobby)!==turn)return;
+      const card=lobby.current_card, state={...lobby.game_state}, active=lobby.players[lobby.current_player_index||0]?.id===id;
+      let patch;
+      if(action==='pause'){
+        if(state.pause)return;
+        state.pause={by:id,active:false};patch={game_state:state};
+      }else if(action==='resume'){
+        if(!state.pause||!mayResume(lobby,currentPlayer))return;
+        delete state.pause;patch={game_state:state};
+      }else if(pauseActive(lobby)||state.intro_pending||(pauseRequested(lobby)&&!['yes','no'].includes(action)))return;
+      else if(action==='request'&&active&&tokensOn(lobby)&&card&&!card.revealed){
+        patch={current_card:{...card,token_requested:!card.token_requested}};
+      }else if(action==='skip'&&active&&tokensOn(lobby)&&card&&!card.revealed&&tokenBalance(lobby,id)>0){
+        const deck=[...(lobby.game_deck||[])];if(!deck.length){alert('Keine weiteren Songs vorhanden.');return;}
+        state.token_balances={...state.token_balances,[id]:tokenBalance(lobby,id)-1};
+        patch={game_state:state,game_deck:deck,current_card:{song:deck.pop(),player_id:id,position:null,revealed:false,correct:null}};
+      }else if((action==='yes'||action==='no')&&voteOpen(lobby)&&card.token_vote.eligible.includes(id)&&!Object.prototype.hasOwnProperty.call(card.token_vote.votes,id)){
+        const vote={...card.token_vote,votes:{...card.token_vote.votes,[id]:action==='yes'}};
+        const need=Math.floor(vote.eligible.length/2)+1, yes=Object.values(vote.votes).filter(Boolean).length, remaining=vote.eligible.length-Object.keys(vote.votes).length;
+        if(yes>=need){vote.status='accepted';state.token_balances={...state.token_balances,[card.player_id]:tokenBalance(lobby,card.player_id)+1};}
+        else if(yes+remaining<need)vote.status='rejected';
+        patch={current_card:{...card,token_vote:vote},game_state:state};
+      }else return;
+      const result=await guardedWrite(lobby,patch);
+      if(result){if(sameGame(currentLobby,result)&&currentView==='phone-game'){currentLobby=result;renderPhoneGame();}return;}
+    }
+    alert('Spielstand hat sich geändert. Bitte erneut versuchen.');
+  }catch(e){console.error(e);alert('Aktion fehlgeschlagen: '+e.message);}
+  finally{phoneActionBusy=false;}
+}
+function phoneTokenUI(lobby,isMyTurn,revealed){
+  const card=lobby.current_card, id=currentPlayer.id, vote=card?.token_vote;
+  if(!tokensOn(lobby))return '';
+  if(vote?.status==='pending'){
+    const eligible=vote.eligible.includes(id), voted=Object.prototype.hasOwnProperty.call(vote.votes,id);
+    const yes=Object.values(vote.votes).filter(Boolean).length, no=Object.keys(vote.votes).length-yes;
+    return `<section class="hp-token-vote"><strong>♫ Token-Abstimmung</strong><small>${escapeHtml(lobby.players.find(p=>p.id===card.player_id)?.name||'Spieler')} hat einen Token angefordert.</small><small>Waren Titel und Interpret richtig?</small>${eligible&&!voted?'<div class="hp-token-actions"><button data-game-action="yes">✓ Ja</button><button data-game-action="no">✕ Nein</button></div>':`<small>${voted?'Stimme abgegeben.':'Warte auf die anderen Spieler.'}</small>`}<small>${yes} Ja · ${no} Nein · ${vote.eligible.length-yes-no} offen</small></section>`;
+  }
+  if(vote?.status==='accepted'||vote?.status==='rejected')return `<div class="hp-token-result">${vote.status==='accepted'?'♫ +1 Token':'Kein Token'}</div>`;
+  if(!isMyTurn||revealed)return '';
+  return `<div class="hp-token-actions"><button data-game-action="request" aria-pressed="${Boolean(card?.token_requested)}" class="${card?.token_requested?'requested':''}">${card?.token_requested?'✓ Token angefordert':'♫ Token anfordern'}</button><button data-game-action="skip" title="Kostet 1 Token" ${tokenBalance(lobby,id)>0&&lobby.game_deck?.length?'':'disabled'}>⏭ Song überspringen</button></div>`;
+}
+function phonePauseUI(lobby){
+  const pause=lobby.game_state?.pause;if(!pause)return '';
+  const name=escapeHtml(lobby.players.find(p=>p.id===pause.by)?.name||'Spieler');
+  const resume=mayResume(lobby,currentPlayer);
+  if(!pause.active&&voteOpen(lobby))return `<div class="hp-pause-pending">Pause wird vorbereitet ${resume?'<button data-game-action="resume">Abbrechen</button>':''}</div>`;
+  return `<div class="hp-pause-overlay"><section><div class="hp-pause-symbol">Ⅱ</div><h2>${pause.active?'Spiel pausiert':'Pause angefordert'}</h2><p>${name} ${pause.active?'hat das Spiel pausiert.':'möchte pausieren.'}</p><small>${pause.active?'Dein Spielstand bleibt erhalten.':'Der aktuelle Übergang wird noch abgeschlossen.'}</small>${resume?`<button class="hp-action" data-game-action="resume">${pause.active?'▶ Spiel fortsetzen':'Pause zurücknehmen'}</button>`:''}</section></div>`;
+}
 function renderPhoneGame() {
   const lobby = currentLobby;
   if (!lobby || !currentPlayer) return;
@@ -1492,16 +1626,19 @@ function renderPhoneGame() {
   const tie=lobby.game_state?.phase==='tiebreak';
   const tag=tie?'STECHRUNDE '+(lobby.game_state?.tiebreak_round||1):'RUNDE '+(lobby.round_number||1);
   const statusClass=revealed?(currentCard.correct?'good':'bad'):canPlace?'':'wait';
-  const title=revealed?(currentCard.correct?'Richtig eingeordnet!':'Leider falsch eingeordnet'):canPlace?'Wo gehört der Song hin?':escapeHtml(activePlayer.name)+' ist am Zug';
-  const detail=revealed?`${escapeHtml(currentCard.song.artist)} – ${escapeHtml(currentCard.song.title)} (${escapeHtml(currentCard.song.year)})`:canPlace?'Höre zu und tippe auf eine passende Lücke.':'Deine Karten bleiben sichtbar.';
+  const title=revealed?escapeHtml(currentCard.song.artist):canPlace?'Du bist dran':escapeHtml(activePlayer.name)+' ist am Zug';
+  const detail=revealed?escapeHtml(currentCard.song.title):'';
   const help=selected?(timeline.length===0?'Erste Karte':position===0?'Vor '+timeline[0].year:position===timeline.length?'Nach '+timeline[position-1].year:'Zwischen '+timeline[position-1].year+' und '+timeline[position].year):'Wähle eine Lücke in deiner Zeitleiste.';
-  const phoneSignature=JSON.stringify([key,tag,canPlace,selected,position,statusClass,title,detail,help,target,timeline]);
+  const phoneSignature=JSON.stringify([currentPlayer.id,key,tag,canPlace,selected,position,statusClass,title,detail,help,target,timeline,currentCard?.token_requested,currentCard?.token_vote,lobby.game_state?.token_balances,lobby.game_state?.pause]);
   if(oldStrip && oldStrip.dataset.phoneSignature===phoneSignature){window.HitsterMusicSettings?.syncGame(lobby,currentPlayer);return;}
-  app.innerHTML=`<div class="hp hp-playing">${phoneHeader(tag,tie)}<div class="hp-content">
-    <div class="hp-status ${statusClass}" role="status"><div class="hp-disc" aria-hidden="true">♫</div><div><div class="hp-kicker">${revealed?'Aufgelöst':canPlace?'Du bist dran':'Warte auf deinen Zug'}</div><h2>${title}</h2><p>${detail}</p></div></div>
+  app.innerHTML=`<div class="hp hp-playing">${phoneHeader(tag,tie).replace('</header>',`${tokensOn(lobby)?`<span class="hp-token-count" aria-label="Tokens">♫ ${tokenBalance(lobby,currentPlayer.id)}</span>`:''}<button type="button" class="hp-pause-button" data-game-action="pause" aria-label="Spiel pausieren" ${pauseRequested(lobby)?'disabled':''}>Ⅱ</button></header>`)}<div class="hp-content">
+    <div class="hp-status ${statusClass} compact" role="status"><div><h2>${title}</h2>${detail?`<p>${detail}</p>`:''}</div></div>
+    ${phoneTokenUI(lobby,isMyTurn,revealed)}
     <div class="hp-score"><strong>Dein Zeitstrahl</strong><span>${timeline.length} / ${target} Karten</span></div><div class="hp-bar"><i style="width:${Math.min(100,timeline.length/target*100)}%"></i></div>
     <div class="hp-timeline ${canPlace?'':'hp-waitlist'}" data-turn-key="${escapeHtml(key)}" data-position="${selected?position:''}" aria-label="Dein Zeitstrahl">${timeline.map((song,index)=>(canPlace?renderTimelineSlot(index,position,timeline):'')+renderTimelineCard(song,index)).join('')}${canPlace?renderTimelineSlot(timeline.length,position,timeline):''}</div></div>
-    <footer class="hp-foot">${canPlace?`<p>${escapeHtml(help)}</p><button id="resolve-card" class="hp-action" ${selected?'':'disabled'}>Auflösen ${selected?'→':''}</button>`:`<p><span class="hp-pulse"></span> &nbsp; ${revealed?'Der nächste Spielzug startet automatisch.':'Warte auf deinen nächsten Zug'}</p>`}</footer></div>`;
+    <footer class="hp-foot">${canPlace?`<p>${escapeHtml(help)}</p><button id="resolve-card" class="hp-action" ${selected?'':'disabled'}>Auflösen ${selected?'→':''}</button>`:`<p><span class="hp-pulse"></span> &nbsp; ${voteOpen(lobby)?'Warte auf die Token-Abstimmung.':revealed?'Der nächste Spielzug startet automatisch.':'Warte auf deinen nächsten Zug'}</p>`}</footer>${phonePauseUI(lobby)}</div>`;
+  const flashKey=resultSession(lobby)+'|'+key;
+  if(revealed&&isMyTurn&&lastPhoneFlash!==flashKey){lastPhoneFlash=flashKey;app.querySelector('.hp').classList.add(currentCard.correct?'hp-flash-good':'hp-flash-bad');}
   const strip=app.querySelector('.hp-timeline');
   strip.dataset.phoneSignature=phoneSignature;
   if(oldKey===key){strip.scrollLeft=oldLeft;strip.scrollTop=oldTop;}
@@ -1525,7 +1662,7 @@ function renderTimelineCard(song,index){
   const id=Number(song.id);let hash=0;
   for(const ch of String(song.spotifyId||`${song.artist||""}|${song.title||""}`)) hash=(Math.imul(hash,31)+ch.charCodeAt(0))|0;
   const [base,accent,light]=palettes[Math.abs(song.id!=null&&Number.isSafeInteger(id)?id:hash)%5];
-  return `<article class="hp-song" style="--c:${light};border-color:${accent}99;background:linear-gradient(115deg,${base},#181d2b)"><div class="hp-year">${escapeHtml(song.year)}</div><div class="hp-cover" aria-hidden="true"><i></i>${cover}</div><div class="hp-details"><div class="hp-artist">${escapeHtml(song.artist)}</div><div class="hp-title">${escapeHtml(song.title)}</div></div></article>`;
+  return `<article class="hp-song" style="--c:${light};border-color:${accent};background:linear-gradient(155deg,${base},#101827 54%,#0d1526)"><div class="hp-year">${escapeHtml(song.year)}</div><div class="hp-cover" aria-hidden="true"><i></i>${cover}</div><div class="hp-details"><div class="hp-artist">${escapeHtml(song.artist)}</div><div class="hp-title">${escapeHtml(song.title)}</div></div></article>`;
 }
 function renderTimelineSlot(position,selectedPosition,timeline){
   const placed=selectedPosition===position;
@@ -1540,6 +1677,7 @@ function renderTimelineSlot(position,selectedPosition,timeline){
 // ==========================================
 
 function attachPhoneGameEvents(lobby) {
+  app.querySelectorAll('[data-game-action]').forEach(button=>button.onclick=()=>phoneAction(button.dataset.gameAction));
   // Gewünschte Lücke direkt auswählen
   document.querySelectorAll(".timeline-slot").forEach(slot => {
     slot.addEventListener("click", () => {
@@ -1557,38 +1695,19 @@ function attachPhoneGameEvents(lobby) {
 }
 
 async function placeCardAt(position) {
-  if (!currentLobby || !currentPlayer || currentLobby.game_state?.intro_pending) return;
-
-  const lobby = currentLobby;
-  const players = lobby.players || [];
-  const activePlayer = players[lobby.current_player_index || 0];
-
-  // Nur der aktive Spieler darf eine Position auswählen
-  if (!activePlayer || activePlayer.id !== currentPlayer.id) return;
-
-  const card = lobby.current_card;
-
-  if (!card || card.revealed) return;
-
-  const updatedCard = {
-    ...card,
-    position: position
-  };
-
-  const { error } = await db
-    .from("game_lobbies")
-    .update({ current_card: updatedCard })
-    .eq("code", lobby.code);
-
-  if (error) {
-    console.error(error);
-    alert("Die Position konnte nicht gespeichert werden.");
-    return;
-  }
-
-  // Lokale Anzeige aktualisieren
-  currentLobby.current_card = updatedCard;
-  renderPhoneGame();
+  if(phoneActionBusy||!currentLobby||!currentPlayer||pauseRequested(currentLobby))return;
+  phoneActionBusy=true;
+  const initial=currentLobby, key=getBoardTurnKey(initial);
+  try{
+    for(let i=0;i<5;i++){
+      const lobby=await loadLobby(initial.code),card=lobby.current_card;
+      if(!sameGame(initial,lobby)||lobby.status!=='started'||pauseRequested(lobby)||lobby.game_state?.intro_pending||getBoardTurnKey(lobby)!==key||lobby.players[lobby.current_player_index||0]?.id!==currentPlayer.id||!card||card.revealed)return;
+      if(!Number.isInteger(position)||position<0||position>(lobby.timelines?.[currentPlayer.id]||[]).length)return;
+      const updated=await guardedWrite(lobby,{current_card:{...card,position}});
+      if(updated){currentLobby=updated;renderPhoneGame();return;}
+    }
+  }catch(e){console.error(e);alert('Die Position konnte nicht gespeichert werden.');}
+  finally{phoneActionBusy=false;}
 }
 
 // ==========================================
@@ -1597,11 +1716,12 @@ async function placeCardAt(position) {
 
 
 async function resolveCard() {
-  if (!currentPlayer || !currentLobby) return;
-
+  if (!currentPlayer || !currentLobby || phoneActionBusy || pauseRequested(currentLobby)) return;
+  phoneActionBusy=true;
+  const expected=getBoardTurnKey(currentLobby), initial=currentLobby;
   try {
     const lobby = await loadLobby(currentLobby.code);
-    if (lobby.game_state?.intro_pending) return;
+    if (!sameGame(initial,lobby)||lobby.status!=='started'||getBoardTurnKey(lobby)!==expected||lobby.game_state?.intro_pending||pauseRequested(lobby)) return;
     const players = lobby.players || [];
     const playerIndex = lobby.current_player_index || 0;
     const activePlayer = players[playerIndex];
@@ -1655,6 +1775,10 @@ async function resolveCard() {
     const previousStreak = Math.max(0,Number(gameState.correct_streaks?.[currentPlayer.id]) || 0);
     gameState.correct_streaks = { ...(gameState.correct_streaks || {}), [currentPlayer.id]: correct ? previousStreak+1 : 0 };
     updatedCard.previous_streak = previousStreak;
+    if(correct&&tokensOn(lobby)&&card.token_requested){
+      const eligible=players.filter(p=>p.id!==currentPlayer.id).map(p=>p.id);
+      updatedCard.token_vote={eligible,votes:{},status:eligible.length?'pending':'rejected'};
+    }
     const targetCards = Number(gameState.target_cards || 10);
 
     // ------------------------------------------
@@ -1686,16 +1810,7 @@ async function resolveCard() {
         gameState.tiebreak_players = [];
         gameState.tiebreak_round = 0;
 
-        const { error } = await db
-          .from("game_lobbies")
-          .update({
-            timelines,
-            current_card: updatedCard,
-            game_state: gameState
-          })
-          .eq("code", lobby.code);
-
-        if (error) throw error;
+        if(!await guardedWrite(lobby,{timelines,current_card:updatedCard,game_state:gameState}))throw new Error('Spielstand geändert. Bitte erneut auflösen.');
 
         return;
       }
@@ -1718,23 +1833,11 @@ async function resolveCard() {
         .filter(player => player.cards === highestScore)
         .map(player => player.player_id);
 
-      gameState.phase = "finished";
-      gameState.ranking = ranking;
-      gameState.winners = winners;
+      gameState.phase = "finishing";
+      gameState.finish_after_reveal = true;
       gameState.finishing_players = [];
       gameState.tiebreak_players = [];
-
-      const { error } = await db
-        .from("game_lobbies")
-        .update({
-          timelines,
-          current_card: updatedCard,
-          status: "finished",
-          game_state: gameState
-        })
-        .eq("code", lobby.code);
-
-      if (error) throw error;
+      if(!await guardedWrite(lobby,{timelines,current_card:updatedCard,game_state:gameState}))throw new Error('Spielstand geändert. Bitte erneut auflösen.');
 
       return;
     }
@@ -1743,21 +1846,12 @@ async function resolveCard() {
     // NORMALE AUFLÖSUNG
     // ------------------------------------------
 
-    const { error } = await db
-      .from("game_lobbies")
-      .update({
-        timelines,
-        current_card: updatedCard,
-        game_state: gameState
-      })
-      .eq("code", lobby.code);
-
-    if (error) throw error;
+    if(!await guardedWrite(lobby,{timelines,current_card:updatedCard,game_state:gameState}))throw new Error('Spielstand geändert. Bitte erneut auflösen.');
 
   } catch (error) {
     console.error(error);
     alert("Die Karte konnte nicht aufgelöst werden: " + error.message);
-  }
+  } finally {phoneActionBusy=false;}
 }
 
 
@@ -1781,7 +1875,7 @@ async function holdIPadRevealUntilTrackRequest(board, oldKey, session) {
   const isLive = () => currentView === "tablet-game" && !currentPlayer &&
     board.isConnected && document.querySelector("#three-board") === board &&
     currentLobby && resultSession(currentLobby) === session;
-  if (!isLive() || currentLobby.status !== "started" ||
+  if (!isLive() || voteOpen(currentLobby) || pauseRequested(currentLobby) || currentLobby.status !== "started" ||
       !currentLobby.current_card?.revealed || getBoardTurnKey(currentLobby) !== oldKey) return;
   let failed = false;
   // Nicht blockierend: ein langsamer DB-Aufruf darf die Animation nicht festhalten.
@@ -1803,7 +1897,7 @@ async function holdIPadRevealUntilTrackRequest(board, oldKey, session) {
 
 // Nur die Spielzentrale startet den nächsten Zug – regulär nach vollständiger Animation.
 function scheduleAutomaticNextTurn(board, turnKey) {
-  if (currentLobby?.status !== "started" || !currentLobby?.current_card?.revealed ||
+  if (currentLobby?.status !== "started" || voteOpen(currentLobby) || pauseActive(currentLobby) || !currentLobby?.current_card?.revealed ||
       board.dataset.lastRevealKey !== turnKey || board.dataset.autoNextTurnKey === turnKey) return;
   board.dataset.autoNextTurnKey = turnKey;
 
@@ -1832,7 +1926,7 @@ function scheduleAutomaticNextTurn(board, turnKey) {
 async function nextTurn(expectedTurnKey) {
   if (currentView !== "tablet-game" || currentPlayer || !currentLobby ||
       currentLobby.status !== "started" || !currentLobby.current_card?.revealed ||
-      getBoardTurnKey(currentLobby) !== expectedTurnKey) return;
+      getBoardTurnKey(currentLobby) !== expectedTurnKey || voteOpen(currentLobby) || pauseActive(currentLobby)) return;
 
   try {
     const code = currentLobby.code;
@@ -1841,7 +1935,7 @@ async function nextTurn(expectedTurnKey) {
     if (loadError) throw loadError;
     if (!lobby || lobby.status !== "started" || !lobby.current_card?.revealed ||
         getBoardTurnKey(lobby) !== expectedTurnKey || currentView !== "tablet-game" ||
-        currentPlayer || getBoardTurnKey(currentLobby) !== expectedTurnKey) return;
+        currentPlayer || getBoardTurnKey(currentLobby) !== expectedTurnKey || voteOpen(lobby) || pauseActive(lobby)) return;
     const players = lobby.players || [];
     const deck = [...(lobby.game_deck || [])];
     const timelines = lobby.timelines || {};
@@ -1875,12 +1969,13 @@ async function nextTurn(expectedTurnKey) {
         .map(player => player.player_id);
 
       gameState.phase = "finished";
+      delete gameState.pause;
       gameState.ranking = ranking;
       gameState.winners = winners;
       gameState.finishing_players = [];
       gameState.tiebreak_players = [];
 
-      const { error } = await db
+      const { data,error } = await db
         .from("game_lobbies")
         .update({
           status: "finished",
@@ -1889,10 +1984,13 @@ async function nextTurn(expectedTurnKey) {
         })
         .eq("code", lobby.code)
         .eq("status", "started")
-        .eq("current_card", JSON.stringify(lobby.current_card));
+        .eq("current_card", JSON.stringify(lobby.current_card)).eq("game_state",JSON.stringify(lobby.game_state)).select("id");
 
       if (error) throw error;
+      if(!data?.length)throw new Error("Spielstand wurde gleichzeitig geändert.");
     }
+
+    if(gameState.finish_after_reveal){await finishGame();return;}
 
     // Spieler in Zugreihenfolge sortieren
     function orderPlayersAfter(index, eligibleIds) {
@@ -2034,7 +2132,7 @@ async function nextTurn(expectedTurnKey) {
       correct: null
     };
 
-    const { error } = await db
+    const { data,error } = await db
       .from("game_lobbies")
       .update({
         current_player_index: nextIndex,
@@ -2045,9 +2143,10 @@ async function nextTurn(expectedTurnKey) {
       })
       .eq("code", lobby.code)
         .eq("status", "started")
-        .eq("current_card", JSON.stringify(lobby.current_card));
+        .eq("current_card", JSON.stringify(lobby.current_card)).eq("game_state",JSON.stringify(lobby.game_state)).select("id");
 
     if (error) throw error;
+      if(!data?.length)throw new Error("Spielstand wurde gleichzeitig geändert.");
 
   } catch (error) {
     console.error(error);

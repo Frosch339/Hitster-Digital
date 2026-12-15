@@ -1171,7 +1171,7 @@ window.init3DBoard = function (container) {
           <div class="ntb-player-info">
             <div class="ntb-player-head">
               <span class="ntb-turn-indicator" aria-hidden="true"></span><span class="ntb-player-name">${escapeHtml(name)}</span>
-              <span class="ntb-player-pts">${points} Pkt.</span>
+              <span class="ntb-player-pts">${points} Pkt.</span>${profile.tokens!=null?`<span class="ntb-token-balance" style="font-size:11px;color:#ffca9e;white-space:nowrap" aria-label="${profile.tokens} Tokens">♫ ${profile.tokens}</span>`:""}
             </div>
             <div class="ntb-mini-slots">${miniSlotsHtml}</div>
           </div>
@@ -1808,8 +1808,25 @@ window.init3DBoard = function (container) {
 
   // 750 ms Drehung, 3500 ms Ergebnis, 850 ms Teleport.
   // Die endgültige Kartenliste wird erst beim Teleport übernommen.
+  window.playTokenAward = async function(playerIndex,balance){
+    if(!root.isConnected)return;
+    const host=root.getBoundingClientRect(), target=playersStripEl.children[playerIndex]?.querySelector('.ntb-token-balance')||playersStripEl.children[playerIndex];
+    const tr=target?.getBoundingClientRect();
+    const x=host.width/2,y=host.height*.43;
+    const token=document.createElement('div');token.setAttribute('aria-hidden','true');token.style.cssText=`position:absolute;z-index:200;pointer-events:none;left:${x}px;top:${y}px;width:76px;height:76px;display:grid;place-items:center;transform:translate(-50%,-50%);border-radius:50%;border:5px double #ffca9e;background:radial-gradient(circle at 30% 20%,#ffddb7,#c78959 50%,#784b32);box-shadow:0 0 35px #dc8c59aa;color:#38251e;font-size:36px;font-weight:bold`;token.textContent='♫';
+    const label=document.createElement('div');label.textContent='+1 Token';label.style.cssText=`position:absolute;z-index:201;pointer-events:none;left:0;right:0;top:${y+45}px;text-align:center;color:#ffca9e;text-shadow:0 0 18px #dc8c59;font:900 23px Arial`;
+    root.append(token,label);
+    try{
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches){await new Promise(r=>setTimeout(r,550));return;}
+      const dx=tr?tr.left+tr.width/2-host.left-x:0,dy=tr?tr.top+tr.height/2-host.top-y:-100;
+      label.animate([{opacity:0},{opacity:1,offset:.25},{opacity:1,offset:.65},{opacity:0}],{duration:1600,fill:'both'});
+      await token.animate([{opacity:0,transform:'translate(-50%,-50%) scale(.25) rotateY(90deg)'},{opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:.28},{opacity:1,transform:'translate(-50%,-50%) scale(1)',offset:.60},{opacity:0,transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.22)`}],{duration:1600,easing:'ease-in-out',fill:'both'}).finished;
+      if(target?.isConnected){if(Number.isFinite(balance)&&target.classList.contains('ntb-token-balance'))target.textContent='♫ '+balance;target.animate([{filter:'brightness(2)'},{filter:'none'}],{duration:450});}
+    }catch(e){console.warn('Tokenanimation',e);}finally{token.remove();label.remove();}
+  };
+
   window.resolvePlacedCard = function (
-    isCorrect = true, revealedCardData = null, onComplete = null, finalCards = null, beforeTeleport = null, beginEarlyFade = null
+    isCorrect = true, revealedCardData = null, onComplete = null, finalCards = null, beforeTeleport = null, beginEarlyFade = null, beforeFade = null
   ) {
     if (isResolving) return;
     finishTimelineTransition();
@@ -1898,6 +1915,7 @@ window.init3DBoard = function (container) {
       resultRight.textContent=newLeader?"NEUE FÜHRUNG":isCorrect && currentPhase!=="tiebreak" && remaining===0?"ZIEL ERREICHT":isCorrect && currentPhase!=="tiebreak" && remaining>0?`${remaining} bis zum Ziel`:"";
       showResult.hidden=false;
       await wait(1900);
+      if(typeof beforeFade === "function")await beforeFade();
       let earlyFadeAt = null;
       if (typeof beginEarlyFade === "function") {
         try { earlyFadeAt = beginEarlyFade(); } catch (error) { console.warn("Fade-out:", error); }
@@ -2087,7 +2105,7 @@ window.init3DBoard = function (container) {
     const dt = Math.max(0, Math.min(64, now - eqLastFrame));
     eqLastFrame = now;
     const t = (now - startTime) * .001;
-    eqEnvelope = equalizerIntensity(now);
+    eqEnvelope = root.closest("#three-board")?.classList.contains("game-paused") ? 0 : equalizerIntensity(now);
     const reduced = eqMotionPreference.matches;
     const hasLiveAudio = Boolean(analyser && freqData);
     if (hasLiveAudio) analyser.getByteFrequencyData(freqData);

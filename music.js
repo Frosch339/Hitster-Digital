@@ -609,6 +609,7 @@
     if(lobby.status!=='started'||!card?.song)return;
     const key=JSON.stringify([session,lobby.round_number||1,lobby.current_player_index||0,card.song.id??card.song.spotifyId??null]);
     h.latest={key,revealed:Boolean(card.revealed)};
+    if(lobby.game_state?.pause?.active){clearTimeout(h.timer);h.timer=null;if(h.turn===null)h.turn=key;return;}
     if(card.revealed){clearTimeout(h.timer);h.timer=null;return;}
     if(h.turn===key)return;
     const first=h.turn===null;h.turn=key;clearTimeout(h.timer);
@@ -637,7 +638,7 @@
 
   // Optionaler Windows-Helfer. Nur auf der Spielzentrale, kein Spotify-API-Zugriff.
   // Lokale Verbindung wird ausschliesslich durch den Nutzer in der Lobby aktiviert.
-  const audioHelper = { token:null, ready:false, fading:false, timer:null, attempt:0, busy:false, status:null };
+  const audioHelper = { token:null, ready:false, pauseSupported:false, fading:false, timer:null, attempt:0, busy:false, status:null };
   function audioLabel(text) {
     if (audioHelper.status?.isConnected) audioHelper.status.textContent = text;
   }
@@ -663,11 +664,11 @@
       const result=await audioRequest('status','GET',token,1500);
       if(audioHelper.token!==token) return;
       if(result?.ok){
-        audioHelper.ready=true;audioHelper.attempt=0;
-        audioLabel('Audio Helper verbunden – Fade-out aktiv.');
+        audioHelper.ready=true;audioHelper.pauseSupported=result.pauseSupported===true;audioHelper.attempt=0;
+        audioLabel(audioHelper.pauseSupported?'Audio Helper verbunden – Fade-out und Pause aktiv.':'Audio Helper verbunden – Fade-out aktiv.');
         audioMonitor(20000);
       }else{
-        audioHelper.ready=false;
+        audioHelper.ready=false;audioHelper.pauseSupported=false;
         if(++audioHelper.attempt>=20){
           audioLabel('Audio Helper nicht erreichbar. Musik funktioniert weiterhin normal. Erneut starten oder Browserfreigabe pruefen.');
           return;
@@ -708,13 +709,43 @@
   function audioStop() {
     const token=audioHelper.token;
     clearTimeout(audioHelper.timer);
-    audioHelper.token=null;audioHelper.ready=false;audioHelper.fading=false;audioHelper.attempt=0;
+    audioHelper.token=null;audioHelper.ready=false;audioHelper.pauseSupported=false;audioHelper.fading=false;audioHelper.attempt=0;
     if(token)void audioRequest('stop','POST',token);
     audioLabel('Audio Helper nicht verbunden.');
   }
   // Best effort; der lokale Helfer hat zusaetzlich ein eigenes kurzes Restore-Timeout.
   window.addEventListener('pagehide',audioStop);
 
+  // Serialisierte Medienbefehle: Resume kann auch während einer noch
+  // laufenden Pause-Anfrage eintreffen, darf sie aber nicht überholen.
+  let mediaPauseKey=null, mediaPauseSucceeded=false, mediaPauseQueue=Promise.resolve();
+  function pauseHelperAvailable(){return Boolean(audioHelper.ready&&audioHelper.pauseSupported&&audioHelper.token);}
+  function syncMediaPause(lobby,key){
+    const paused=Boolean(lobby.game_state?.pause?.active);
+    if(paused){
+      if(mediaPauseKey===key)return;
+      mediaPauseKey=key;
+      const token=audioHelper.token;
+      mediaPauseQueue=mediaPauseQueue.catch(()=>{}).then(async()=>{
+        mediaPauseSucceeded=false;
+        if(!pauseHelperAvailable()||audioHelper.token!==token){webNotice('Audio Helper mit Pause-Funktion nicht verbunden. Musik manuell pausieren und vor dem Fortsetzen wieder starten.');return;}
+        audioRestore();
+        const result=await audioRequest('pause','POST',token,13000);
+        mediaPauseSucceeded=result?.ok===true;
+        if(!mediaPauseSucceeded)webNotice('Musik konnte nicht automatisch pausiert werden. Bitte in Spotify manuell pausieren und fortsetzen.');
+      });
+    }else if(mediaPauseKey!==null){
+      mediaPauseKey=null;
+      const token=audioHelper.token;
+      mediaPauseQueue=mediaPauseQueue.catch(()=>{}).then(async()=>{
+        if(!mediaPauseSucceeded)return;
+        mediaPauseSucceeded=false;
+        const result=await audioRequest('resume','POST',token,9000);
+        if(!result?.ok)webNotice('Musik konnte nicht automatisch fortgesetzt werden. Bitte Spotify manuell starten.');
+        else document.getElementById('hm-window-notice')?.remove();
+      });
+    }
+  }
   let webWindow = null;
   let webCode = '';
   let webSession = null;
@@ -730,7 +761,7 @@
   }
   // Vor dem Teleport ausblenden, ohne den DB-Spielzug vorzeitig weiterzuschalten.
   function beginWindowRevealFade(lobby) {
-    if (lobby?.game_state?.music_playback !== 'window' || lobby.status !== 'started' || !lobby.current_card?.revealed || !audioHelper.ready || !audioHelper.token || !webAvailable()) return null;
+    if (lobby?.game_state?.pause?.active || lobby?.game_state?.music_playback !== 'window' || lobby.status !== 'started' || !lobby.current_card?.revealed || !audioHelper.ready || !audioHelper.token || !webAvailable()) return null;
     const key = windowTrackKey(lobby);
     if (webTurnKey !== key || webLatest?.key !== key || webFinished) return null;
     if (webEarlyFade?.key === key) return webEarlyFade.at;
@@ -808,8 +839,8 @@
     if (!remote.receiver && /Windows/i.test(navigator.userAgent)) {
       const audioPanel=document.createElement('div');
       audioPanel.style.cssText='margin-top:12px;padding-top:10px;border-top:1px solid #ffffff24;display:grid;gap:6px;';
-      audioPanel.innerHTML=`<strong>Sanfter Musik-Ausklang (optional)</strong>
-        <p style="font-size:12px;color:#aeb5c6;margin:0">Einmalig Windows-Hilfe installieren. Vor Spielstart hier aktivieren. Andere Chrome-Tabs koennen ebenfalls leiser werden.</p>
+      audioPanel.innerHTML=`<strong>Sanfter Musik-Ausklang &amp; Pause (optional)</strong>
+        <p style="font-size:12px;color:#aeb5c6;margin:0">Windows-Hilfe installieren oder auf die neue Version aktualisieren. Vor Spielstart hier aktivieren. Andere Chrome-Tabs koennen ebenfalls leiser werden.</p>
         <details data-audio-install>
           <summary style="cursor:pointer;color:#b8f36b;font-size:14px;font-weight:700;padding:8px 0">Erstinstallation auf diesem Laptop</summary>
           <a class="hm-link" href="Hitster-Audio-Helper.ps1" download>1. Audio Helper herunterladen</a>
@@ -825,7 +856,7 @@
         <p role="status" class="hm-feedback" data-audio-status>Audio Helper nicht verbunden.</p>`;
       status.closest('section').appendChild(audioPanel);
       audioHelper.status=audioPanel.querySelector('[data-audio-status]');
-      if(audioHelper.ready)audioLabel('Audio Helper verbunden – Fade-out aktiv.');
+      if(audioHelper.ready)audioLabel(audioHelper.pauseSupported?'Audio Helper verbunden – Fade-out und Pause aktiv.':'Audio Helper verbunden – Fade-out aktiv.');
       const installCommand=audioPanel.querySelector('[data-audio-install-command]');
       const copyStatus=audioPanel.querySelector('[data-audio-copy-status]');
       installCommand.value=String.raw`powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\Downloads\Hitster-Audio-Helper.ps1"`;
@@ -939,6 +970,14 @@
     if (lobby.status !== 'started' || !card?.song) return;
     const key = JSON.stringify([session, lobby.round_number || 1, lobby.current_player_index || 0, card.song.id ?? card.song.spotifyId ?? null]);
     webLatest = { key, revealed: Boolean(card.revealed) };
+    syncMediaPause(lobby,key);
+    if(lobby.game_state?.pause?.active){
+      // Kein neuer Songlink während der Pause. Bei Neuladen den alten Song
+      // nicht neu starten; im Zweifel die bestehende Wiedergabe manuell bedienen.
+      clearTimeout(webTimer);webTimer=null;
+      if(webTurnKey===null)webTurnKey=key;
+      return;
+    }
     if (card.revealed) { clearTimeout(webTimer); webTimer = null; if (webEarlyFade?.key !== key) audioRestore(); return; }
     if (key === webTurnKey) return;
     const first = webTurnKey === null;
@@ -963,5 +1002,5 @@
     }, delay);
   }
   function stopReceiver() { resetWebTurn(); webSession = null; parkWebWindow(); audioStop(); }
-  window.HitsterMusicSettings = { stopReceiver, mount, syncGame, getTurnTiming, beginWindowRevealFade, helperTrackRequested, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };
+  window.HitsterMusicSettings = { waitForPauseCommand:()=>mediaPauseQueue, pauseHelperAvailable, stopReceiver, mount, syncGame, getTurnTiming, beginWindowRevealFade, helperTrackRequested, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };
 })();
