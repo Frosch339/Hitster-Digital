@@ -9,7 +9,10 @@
   const NEXT_TRACK_DELAY = 3150;
   const IPAD_TRACK_DELAY = 600;
   const IPAD_CENTER_DELAY = 1400;
-  function getTurnTiming(playbackMode) {
+  function getTurnTiming(playbackMode, lobby) {
+    if (playbackMode === "window" && lobby && webNextTiming?.key === windowTrackKey(lobby)) {
+      return { directSwitch:false, centerDelay:0, earlySongAt:webNextTiming.songAt };
+    }
     return playbackMode === "helper"
       ? { directSwitch:true, trackDelay:IPAD_TRACK_DELAY, centerDelay:IPAD_CENTER_DELAY }
       : { directSwitch:false, trackDelay:NEXT_TRACK_DELAY, centerDelay:900 };
@@ -720,6 +723,23 @@
   let webLatest = null;
   let webFinished = false;
   let webParked = false;
+  let webEarlyFade = null, webNextTiming = null;
+  function windowTrackKey(lobby) {
+    const song = lobby?.current_card?.song;
+    return JSON.stringify([String(lobby?.game_state?.round_session || lobby?.id || lobby?.code || ''), lobby?.round_number || 1, lobby?.current_player_index || 0, song?.id ?? song?.spotifyId ?? null]);
+  }
+  // Vor dem Teleport ausblenden, ohne den DB-Spielzug vorzeitig weiterzuschalten.
+  function beginWindowRevealFade(lobby) {
+    if (lobby?.game_state?.music_playback !== 'window' || lobby.status !== 'started' || !lobby.current_card?.revealed || !audioHelper.ready || !audioHelper.token || !webAvailable()) return null;
+    const key = windowTrackKey(lobby);
+    if (webTurnKey !== key || webLatest?.key !== key || webFinished) return null;
+    if (webEarlyFade?.key === key) return webEarlyFade.at;
+    if (audioHelper.fading) return null;
+    const at = performance.now();
+    webEarlyFade = { key, at };
+    audioFade();
+    return at;
+  }
 
   function webAvailable() {
     try { return Boolean(webWindow && !webWindow.closed); }
@@ -741,7 +761,7 @@
   function resetWebTurn() {
     audioRestore();
     clearTimeout(webTimer);
-    webTimer = null; webTurnKey = null; webLatest = null; webFinished = false;
+    webTimer = null; webTurnKey = null; webLatest = null; webFinished = false; webEarlyFade = null; webNextTiming = null;
   }
   // Nur die von Hitster geöffnete Fensterreferenz behalten. Nicht neu öffnen
   // oder fokussieren, solange sie erreichbar ist. Eine leere Seite entlädt
@@ -903,6 +923,7 @@
       if (webFinished) return; // Realtime-Duplikate dürfen den Stopp-Timer nicht löschen.
       clearTimeout(webTimer); webTimer = null;
       webFinished = true;
+      webEarlyFade = null; webNextTiming = null;
       const park = () => {
         webTimer = null;
         if (webCode !== code || webSession !== session || !webFinished) return;
@@ -918,12 +939,16 @@
     if (lobby.status !== 'started' || !card?.song) return;
     const key = JSON.stringify([session, lobby.round_number || 1, lobby.current_player_index || 0, card.song.id ?? card.song.spotifyId ?? null]);
     webLatest = { key, revealed: Boolean(card.revealed) };
-    if (card.revealed) { clearTimeout(webTimer); webTimer = null; audioRestore(); return; }
+    if (card.revealed) { clearTimeout(webTimer); webTimer = null; if (webEarlyFade?.key !== key) audioRestore(); return; }
     if (key === webTurnKey) return;
     const first = webTurnKey === null;
+    const early = !first && webEarlyFade?.key === webTurnKey ? webEarlyFade : null;
+    webEarlyFade = null;
     webTurnKey = key;
     clearTimeout(webTimer);
-    if(!first && webAvailable()) audioFade();
+    const delay = first ? 1500 : early ? Math.max(0, NEXT_TRACK_DELAY - (performance.now() - early.at)) : NEXT_TRACK_DELAY;
+    webNextTiming = early ? { key, songAt:performance.now() + delay } : null;
+    if(!first && !early && webAvailable()) audioFade();
     webTimer = setTimeout(() => {
       webTimer = null;
       if (webCode !== code || webSession !== session || webLatest?.key !== key || webLatest.revealed || webFinished) return;
@@ -935,8 +960,8 @@
         document.getElementById('hm-window-notice')?.remove();
       } catch (error) { webNotice(error.message || String(error)); }
       finally { audioRestore(); } // Neuer Song: sofort alte Lautstaerke, kein Fade-in.
-    }, first ? 1500 : NEXT_TRACK_DELAY);
+    }, delay);
   }
   function stopReceiver() { resetWebTurn(); webSession = null; parkWebWindow(); audioStop(); }
-  window.HitsterMusicSettings = { stopReceiver, mount, syncGame, getTurnTiming, helperTrackRequested, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };
+  window.HitsterMusicSettings = { stopReceiver, mount, syncGame, getTurnTiming, beginWindowRevealFade, helperTrackRequested, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };
 })();

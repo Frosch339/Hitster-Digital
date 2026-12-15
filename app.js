@@ -1106,7 +1106,7 @@ function renderTabletGame() {
     return { ...player, name: player.name || "Spieler", score: count, cardsCount: count };
   });
 
-  let turnTiming = window.HitsterMusicSettings?.getTurnTiming?.(lobby.game_state?.music_playback);
+  let turnTiming = window.HitsterMusicSettings?.getTurnTiming?.(lobby.game_state?.music_playback, lobby);
   if (turnTiming?.directSwitch && threeBoard.dataset.earlyMusicTurnKey === turnKey) {
     // Der nächste Titel wurde während der Auflösung angefordert. Keine zweite Wartezeit.
     turnTiming = { ...turnTiming, centerDelay: 0, songAlreadyRequested: true };
@@ -1163,7 +1163,13 @@ function renderTabletGame() {
       renderTabletGame();
     }, cardsForBoard, turnTiming?.directSwitch && lobby.status === "started"
       ? () => holdIPadRevealUntilTrackRequest(threeBoard, turnKey, resultSession(lobby))
-      : null);
+      : null, lobby.game_state?.music_playback === "window" && lobby.status === "started"
+      ? () => {
+          if (!threeBoard.isConnected || getBoardTurnKey(currentLobby) !== turnKey) return null;
+          const at = window.HitsterMusicSettings?.beginWindowRevealFade?.(currentLobby);
+          if (Number.isFinite(at)) threeBoard.dataset.earlyFadeTurnKey = turnKey;
+          return at;
+        } : null);
     return;
   }
   if (currentCard.revealed) {
@@ -1739,7 +1745,7 @@ function scheduleAutomaticNextTurn(board, turnKey) {
     }
   }
 
-  setTimeout(advance, AUTO_NEXT_TURN_DELAY);
+  setTimeout(advance, board.dataset.earlyFadeTurnKey === turnKey ? 0 : AUTO_NEXT_TURN_DELAY);
 }
 
 async function nextTurn(expectedTurnKey) {

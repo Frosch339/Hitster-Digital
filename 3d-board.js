@@ -775,20 +775,24 @@ window.init3DBoard = function (container) {
 
 /* Spielerfokus: Variante 3. Nur visuelle Ebene, keine neuen Wartezeiten. */
 .ntb-root:not(.start-dealing) .ntb-player-pill:not(.active){opacity:.72;background:rgba(12,21,34,.76);transform:none;box-shadow:none}
-.ntb-root:not(.start-dealing) .ntb-player-pill.active{border-color:var(--player-focus-color,#6df5c3);background:#17263a;background:linear-gradient(145deg,color-mix(in srgb,var(--player-focus-color,#6df5c3) 18%,#132034),#132034 85%);box-shadow:0 0 18px color-mix(in srgb,var(--player-focus-color,#6df5c3) 36%,transparent),inset 0 0 12px color-mix(in srgb,var(--player-focus-color,#6df5c3) 10%,transparent);transform:translateY(-2px)}
+.ntb-root:not(.start-dealing) .ntb-player-pill.active{border-color:var(--player-focus-color,#6df5c3);background:#17263a;background:linear-gradient(145deg,color-mix(in srgb,var(--player-focus-color,#6df5c3) 18%,#132034),#132034 85%);box-shadow:0 0 18px color-mix(in srgb,var(--player-focus-color,#6df5c3) 36%,transparent),inset 0 0 12px color-mix(in srgb,var(--player-focus-color,#6df5c3) 10%,transparent);transform:none}
 .ntb-root:not(.start-dealing) .ntb-player-pill.active .ntb-player-name{color:#fff;text-shadow:0 0 9px color-mix(in srgb,var(--player-focus-color,#6df5c3) 65%,transparent)}
 .ntb-root:not(.start-dealing) .ntb-player-pill.active .ntb-avatar{border-color:var(--player-focus-color,#6df5c3)}
 .ntb-root:not(.start-dealing) .ntb-player-pill.active .ntb-player-pts{color:#e1eaf3}
 .ntb-turn-indicator{display:none;width:7px;height:7px;border-radius:50%;background:var(--player-focus-color,#6df5c3);box-shadow:0 0 9px var(--player-focus-color,#6df5c3);flex:0 0 7px;align-self:center}
-.ntb-root:not(.start-dealing) .ntb-player-pill.active .ntb-turn-indicator{display:inline-block}
-.ntb-turn-focus{position:absolute;z-index:8;top:0;left:50%;transform:translateX(-50%);width:max-content;max-width:85%;max-height:var(--turn-focus-space,72px);overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:2px 18px 4px;gap:3px;pointer-events:none;color:#f8fafc;background:radial-gradient(ellipse,#09131eeb 25%,#09131e90 70%,transparent 100%);border-radius:16px;opacity:0}
-.ntb-turn-focus small{color:#e5edf5;font-size:clamp(10px,1vw,15px);font-weight:750;line-height:1;letter-spacing:.18em}
-.ntb-turn-focus strong{font-size:clamp(25px,3.8vw,52px);font-weight:900;line-height:1.04;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.025em;color:var(--turn-focus-color,#6df5c3);text-shadow:0 0 15px color-mix(in srgb,var(--turn-focus-color,#6df5c3) 50%,transparent),0 2px 8px #000}
-.ntb-turn-focus.compact{flex-direction:row;gap:10px;padding:2px 12px;max-width:90%;border-radius:8px}
+.ntb-root:not(.start-dealing) .ntb-turn-indicator{display:inline-block;opacity:0;transition:opacity .28s ease}
+.ntb-root:not(.start-dealing) .ntb-player-pill.active .ntb-turn-indicator{opacity:1}
+.ntb-root .ntb-player-head{align-items:center;line-height:1.25}
+.ntb-root .ntb-player-name{line-height:1.25;padding-block:2px}
+.ntb-root .ntb-player-pts{white-space:nowrap}
+.ntb-turn-focus{position:absolute;z-index:8;top:0;left:50%;transform:translateX(-50%);width:max-content;max-width:85%;overflow:visible;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4px 18px 8px;gap:2px;pointer-events:none;color:#f8fafc;background:radial-gradient(ellipse,#09131eeb 25%,#09131e90 70%,transparent 100%);border-radius:16px;opacity:0}
+.ntb-turn-focus small{color:#e5edf5;font-size:clamp(10px,1vw,15px);font-weight:750;line-height:1.25;letter-spacing:.18em;flex-shrink:0}
+.ntb-turn-focus strong{font-size:clamp(25px,3.8vw,52px);font-weight:900;line-height:1.25;flex-shrink:0;min-width:0;padding:0 3px 3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.025em;color:var(--turn-focus-color,#6df5c3);text-shadow:0 0 15px color-mix(in srgb,var(--turn-focus-color,#6df5c3) 50%,transparent),0 2px 8px #000}
+.ntb-turn-focus.compact{flex-direction:row;gap:10px;padding:3px 12px 5px;max-width:90%;border-radius:8px}
 .ntb-turn-focus.side{left:24%;top:3px;max-width:39%;padding:4px 10px 6px}
 .ntb-turn-focus.side strong{font-size:clamp(20px,3vw,34px)}
 .ntb-turn-focus.compact small{font-size:10px;flex-shrink:0;letter-spacing:.09em}
-.ntb-turn-focus.compact strong{font-size:clamp(17px,2.4vw,30px);line-height:1.08}
+.ntb-turn-focus.compact strong{font-size:clamp(17px,2.4vw,30px);line-height:1.25}
 .ntb-turn-focus-wave{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;opacity:0;border-radius:16px;background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--turn-focus-color,#6df5c3) 23%,transparent),transparent 58%)}
 .ntb-turn-focus-wave::before{content:"";position:absolute;inset:-22% 10%;border-radius:50%;border:2px solid color-mix(in srgb,var(--turn-focus-color,#6df5c3) 40%,transparent);box-shadow:0 0 45px color-mix(in srgb,var(--turn-focus-color,#6df5c3) 25%,transparent);opacity:0}
 .ntb-turn-focus[hidden],.ntb-turn-focus-wave[hidden]{display:none}
@@ -890,11 +894,15 @@ window.init3DBoard = function (container) {
   const centerWrap = centerCardEl.closest(".ntb-center-card-wrap");
   function fitTurnFocus() {
     if (turnFocus.hidden) return;
-    const free = Math.max(0, (centerStage.clientHeight - centerWrap.offsetHeight) / 2);
-    const side = free < 38;
-    turnFocus.classList.toggle("compact", free < 72 && !side);
-    turnFocus.classList.toggle("side", side);
-    turnFocus.style.setProperty("--turn-focus-space", `${side ? 76 : Math.max(24, free - 3)}px`);
+    const free = Math.max(0, centerWrap.getBoundingClientRect().top - centerStage.getBoundingClientRect().top);
+    turnFocus.classList.remove("compact", "side");
+    // Erst die echte Texthöhe messen, nicht abschneiden. Bei wenig Platz
+    // einzeilig oberhalb, sonst seitlich neben der Karte.
+    if (turnFocus.offsetHeight + 6 > free) turnFocus.classList.add("compact");
+    if (turnFocus.offsetHeight + 6 > free) {
+      turnFocus.classList.remove("compact");
+      turnFocus.classList.add("side");
+    }
   }
   function stopTurnFocus() {
     clearTimeout(turnFocusTimer); turnFocusTimer = null;
@@ -925,7 +933,7 @@ window.init3DBoard = function (container) {
   const EQ_ATTACK_MS = 350;
   let eqEnvelope = 0, eqPhase = "idle", eqPhaseAt = performance.now();
   let eqFadeFrom = 0, eqHasSong = false, eqFirstDelay = EQ_FIRST_SONG_DELAY_MS;
-  let eqDirectTiming = null;
+  let eqDirectTiming = null, eqEarlySongAt = 0;
   let eqLastFrame = performance.now();
   const eqMotionPreference = matchMedia("(prefers-reduced-motion: reduce)");
   const eqEase = value => {
@@ -939,6 +947,9 @@ window.init3DBoard = function (container) {
     if (isDealingStartCards) {
       eqPhase = "idle";
       eqHasSong = false;
+    } else if (Number.isFinite(timing?.earlySongAt) && eqHasSong) {
+      eqEarlySongAt = timing.earlySongAt;
+      eqPhase = "early-window-ready";
     } else if (timing?.songAlreadyRequested && eqHasSong) {
       // iPad: neuer Link wurde bereits während der alten Kartenanzeige gesendet.
       // Nach der Restbewegung beim Teleport wieder auf volle Dynamik.
@@ -962,6 +973,15 @@ window.init3DBoard = function (container) {
   }
   function equalizerIntensity(now) {
     const elapsed = Math.max(0, now - eqPhaseAt);
+    if (eqPhase === "early-window-fade") {
+      return eqFadeFrom + (EQ_REST - eqFadeFrom) * eqEase(elapsed / EQ_FADE_MS);
+    }
+    if (eqPhase === "early-window-ready") {
+      const remaining = Math.max(0, eqEarlySongAt - eqPhaseAt);
+      if (elapsed < remaining) return eqFadeFrom + (EQ_READY - eqFadeFrom) * eqEase(elapsed / Math.max(1, remaining));
+      const from = remaining > 0 ? EQ_READY : eqFadeFrom;
+      return from + (1 - from) * eqEase((elapsed - remaining) / EQ_ATTACK_MS);
+    }
     if (eqPhase === "direct-handoff") {
       // Nur iPad: nach Übergabe des neuen Links sanft auf Restbewegung absenken.
       // Bis zum neuen visuellen Zug halten; direct-ready hebt die Intensität wieder an.
@@ -1143,7 +1163,11 @@ window.init3DBoard = function (container) {
       `);
     }
 
-    playersStripEl.innerHTML = htmlParts.join("");
+    const markup = htmlParts.join("");
+    if (playersStripEl._ntbMarkup !== markup) {
+      playersStripEl._ntbMarkup = markup;
+      playersStripEl.innerHTML = markup;
+    }
   }
 
   function renderCenterCard() {
@@ -1764,7 +1788,7 @@ window.init3DBoard = function (container) {
   // 750 ms Drehung, 3500 ms Ergebnis, 850 ms Teleport.
   // Die endgültige Kartenliste wird erst beim Teleport übernommen.
   window.resolvePlacedCard = function (
-    isCorrect = true, revealedCardData = null, onComplete = null, finalCards = null, beforeTeleport = null
+    isCorrect = true, revealedCardData = null, onComplete = null, finalCards = null, beforeTeleport = null, beginEarlyFade = null
   ) {
     if (isResolving) return;
     finishTimelineTransition();
@@ -1852,7 +1876,17 @@ window.init3DBoard = function (container) {
       const remaining=maxGoalCards-beforeScore-(isCorrect?1:0);
       resultRight.textContent=newLeader?"NEUE FÜHRUNG":isCorrect && currentPhase!=="tiebreak" && remaining===0?"ZIEL ERREICHT":isCorrect && currentPhase!=="tiebreak" && remaining>0?`${remaining} bis zum Ziel`:"";
       showResult.hidden=false;
-      await wait(3500);
+      await wait(1900);
+      let earlyFadeAt = null;
+      if (typeof beginEarlyFade === "function") {
+        try { earlyFadeAt = beginEarlyFade(); } catch (error) { console.warn("Fade-out:", error); }
+      }
+      if (Number.isFinite(earlyFadeAt)) {
+        eqFadeFrom = eqEnvelope;
+        eqPhaseAt = earlyFadeAt;
+        eqPhase = "early-window-fade";
+      }
+      await wait(1600);
       showResult.hidden=true;
       // iPad: alte Karte stehen lassen, bis der nächste Songlink übergeben wurde.
       // Windows: kein Hook, der bisherige Fade-out bleibt unverändert.
@@ -1915,7 +1949,7 @@ window.init3DBoard = function (container) {
       if (vanish) vanish.cancel();
       centerCardEl.style.width = "";
       centerCardEl.style.height = "";
-      await wait(150);
+      if (!Number.isFinite(earlyFadeAt)) await wait(150);
     }
 
     reveal().catch(error => console.error("Auflösungsanimation:", error)).finally(() => {
