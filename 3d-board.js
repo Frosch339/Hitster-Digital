@@ -873,6 +873,10 @@ window.init3DBoard = function (container) {
     if (isDealingStartCards) {
       eqPhase = "idle";
       eqHasSong = false;
+    } else if (timing?.songAlreadyRequested && eqHasSong) {
+      // iPad: neuer Link wurde bereits während der alten Kartenanzeige gesendet.
+      // Kein zweites Absenken nach dem Teleport.
+      eqPhase = "direct-ready";
     } else if (eqHasSong) {
       eqPhase = eqDirectTiming ? "direct-switch" : "switch";
     } else {
@@ -892,6 +896,7 @@ window.init3DBoard = function (container) {
   }
   function equalizerIntensity(now) {
     const elapsed = Math.max(0, now - eqPhaseAt);
+    if (eqPhase === "direct-ready") return eqFadeFrom + (1 - eqFadeFrom) * eqEase(elapsed / EQ_ATTACK_MS);
     if (eqPhase === "direct-switch") {
       // Kein Windows-Fade: bis zum Titelbefehl weiterbewegen, dann kurzer
       // visueller Wechsel. Nur geschätztes Timing, keine Audiosignalanalyse.
@@ -1686,7 +1691,7 @@ window.init3DBoard = function (container) {
   // 750 ms Drehung, 3500 ms Ergebnis, 850 ms Teleport.
   // Die endgültige Kartenliste wird erst beim Teleport übernommen.
   window.resolvePlacedCard = function (
-    isCorrect = true, revealedCardData = null, onComplete = null, finalCards = null
+    isCorrect = true, revealedCardData = null, onComplete = null, finalCards = null, beforeTeleport = null
   ) {
     if (isResolving) return;
     finishTimelineTransition();
@@ -1775,7 +1780,11 @@ window.init3DBoard = function (container) {
       showResult.hidden=false;
       await wait(3500);
       showResult.hidden=true;
-      // Musik laeuft beim Teleport weiter. Fade erst beim naechsten Spielzug.
+      // iPad: alte Karte stehen lassen, bis der nächste Songlink übergeben wurde.
+      // Windows: kein Hook, der bisherige Fade-out bleibt unverändert.
+      if (typeof beforeTeleport === "function") {
+        try { await beforeTeleport(); } catch (error) { console.warn("Musikwechsel vor Teleport:", error); }
+      }
 
       // Beide Effekte beginnen im selben Bild: Mitte verschwindet,
       // und die Karte materialisiert sich an der gewählten Stelle.

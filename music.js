@@ -518,7 +518,7 @@
   // Lokaler Chrome-Kanal: nur normale Spotify-Links, keine API oder Zugangsdaten.
   const helperState = {channel:null, id:null, peer:null, ready:false, seen:0,
     lobby:null, timer:null, session:null, turn:null, latest:null, finished:false,
-    pending:null, ui:null, command:null, lastAck:null};
+    pending:null, ui:null, command:null, lastAck:null, lastTrackSent:null};
   function helperSend(type, extra={}) {
     helperState.channel?.postMessage({type, peer:helperState.peer, ...extra});
   }
@@ -594,7 +594,7 @@
     if(lobby?.game_state?.music_playback!=='helper')return;
     if(!helperChannel())return;
     const code=String(lobby.code||''),session=String(lobby.game_state?.round_session||lobby.id||code);
-    if(h.session!==session){clearTimeout(h.timer);h.timer=null;h.session=session;h.turn=null;h.latest=null;h.finished=false;}
+    if(h.session!==session){clearTimeout(h.timer);h.timer=null;h.session=session;h.turn=null;h.latest=null;h.finished=false;h.lastTrackSent=null;}
     h.lobby=code;
     if(lobby.status==='finished'){
       if(h.finished)return;
@@ -619,8 +619,17 @@
         const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36);
         h.pending={id,timeout:setTimeout(()=>{if(h.pending?.id===id){h.pending=null;webNotice('Keine Rückmeldung der Musik-Hilfsseite. Bitte Chrome-Fenster prüfen.');}},15000)};
         helperSend('track',{track:uri.slice(14),request:id});
+        h.lastTrackSent=key; // Nur Übergabe des Links, kein bestätigter Spotify-Audiostart.
       }catch(error){webNotice(error.message||String(error));}
     },first?1500:getTurnTiming("helper").trackDelay);
+  }
+
+  function helperTrackRequested(lobby) {
+    if(lobby?.status!=="started" || lobby.game_state?.music_playback!=="helper" || !lobby.current_card?.song)return false;
+    const code=String(lobby.code||''),session=String(lobby.game_state?.round_session||lobby.id||code);
+    const song=lobby.current_card.song;
+    const key=JSON.stringify([session,lobby.round_number||1,lobby.current_player_index||0,song.id??song.spotifyId??null]);
+    return helperState.lobby===code && helperState.session===session && helperState.lastTrackSent===key;
   }
 
   // Optionaler Windows-Helfer. Nur auf der Spielzentrale, kein Spotify-API-Zugriff.
@@ -929,5 +938,5 @@
     }, first ? 1500 : NEXT_TRACK_DELAY);
   }
   function stopReceiver() { resetWebTurn(); webSession = null; parkWebWindow(); audioStop(); }
-  window.HitsterMusicSettings = { stopReceiver, mount, syncGame, getTurnTiming, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };
+  window.HitsterMusicSettings = { stopReceiver, mount, syncGame, getTurnTiming, helperTrackRequested, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };
 })();
