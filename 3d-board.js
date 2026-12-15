@@ -824,6 +824,22 @@ window.init3DBoard = function (container) {
 @keyframes ntbTurnPill{0%{box-shadow:0 0 4px var(--player-focus-color,#6df5c3)}28%{box-shadow:0 0 30px color-mix(in srgb,var(--player-focus-color,#6df5c3) 65%,transparent)}100%{box-shadow:0 0 18px color-mix(in srgb,var(--player-focus-color,#6df5c3) 36%,transparent)}}
 @media(prefers-reduced-motion:reduce){.ntb-root.turn-focus-running .ntb-turn-focus,.ntb-root.turn-focus-running .ntb-turn-focus-wave,.ntb-root.turn-focus-running .ntb-turn-focus-wave::before,.ntb-root.turn-focus-running .ntb-player-pill.active{animation:none}}
 
+
+/* Schwarz-Kupfer-Test: nur die Hintergrundebenen, keine Karten oder Spiellogik. */
+.ntb-root{background:radial-gradient(ellipse at 50% 40%,#50302055,transparent 65%),#0b0c11}
+.ntb-root .ntb-bg-wave{background:radial-gradient(ellipse at 50% 62%,rgba(var(--show-rgb),.19),transparent 58%),linear-gradient(180deg,#100f15,#1c1517 75%,#0a0a10)}
+.ntb-root:not([data-show-tone="correct"]):not([data-show-tone="wrong"]):not([data-show-tone="tie"]) .ntb-bg-wave,
+.ntb-root:not([data-show-tone="correct"]):not([data-show-tone="wrong"]):not([data-show-tone="tie"]) .ntb-stage-lighting{--show-rgb:220,140,89;--show-alt:255,202,158;--show-color:#dc8c59;--show-bright:#ffca9e}
+#three-board .ntb-root.start-dealing .ntb-bg-wave{background:radial-gradient(ellipse at 50% 62%,#85533355,transparent 58%),linear-gradient(180deg,#100f15,#24191a 75%,#0a0a10)}
+.ntb-root .ntb-design-shards polygon{stroke:#dc8c59;fill:#dc8c5910}
+.ntb-root .ntb-design-shards polygon:nth-child(2n){stroke:#ffca9e;fill:#ffca9e0b}
+.ntb-root .ntb-timeline-dock{border-color:#9c735780;background:rgba(22,17,21,.84);box-shadow:0 10px 35px #0006,inset 0 1px 0 #ffe4cd0d,inset 0 0 24px #dc8c590b}
+.ntb-root .ntb-timeline-dock::before{background:linear-gradient(90deg,transparent,#dc8c59 50%,transparent);box-shadow:0 0 16px #dc8c59bb}
+.ntb-dock-atmosphere{background:radial-gradient(ellipse at 50% 100%,#b5774523,transparent 72%),linear-gradient(180deg,#39251d33,transparent 75%)}
+.ntb-dock-atmosphere::before{background:radial-gradient(ellipse at 32% 65%,#dc8c5929,transparent 54%)}
+.ntb-dock-atmosphere::after{background:radial-gradient(ellipse at 67% 30%,#ffca9e20,transparent 52%)}
+
+.ntb-root[data-show-tone="correct"] .ntb-bg-wave,.ntb-root[data-show-tone="wrong"] .ntb-bg-wave,.ntb-root[data-show-tone="tie"] .ntb-bg-wave{background:radial-gradient(ellipse at 50% 62%,rgba(var(--show-rgb),.19),transparent 58%),linear-gradient(180deg,#07141e,#071c23 75%,#060d18)}
 `;
     document.head.appendChild(style);
   }
