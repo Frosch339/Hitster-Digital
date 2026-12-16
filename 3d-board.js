@@ -1,6 +1,7 @@
 // Neues 2D/Neon-Zeitstrahl-Spielfeld (kompatibel zu allen bisherigen Board-Aufrufen)
 let currentAnimFrameId = null;
 let currentResizeHandler = null;
+let currentArenaObserver = null;
 
 window.init3DBoard = function (container) {
   if (!container) return;
@@ -18,6 +19,24 @@ window.init3DBoard = function (container) {
     window.removeEventListener("resize", currentResizeHandler);
     currentResizeHandler = null;
   }
+
+  if (currentArenaObserver) { currentArenaObserver.disconnect(); currentArenaObserver = null; }
+  container.classList.add("copper", "decorated");
+  const viewport = container.parentElement;
+  let fixedArenaAspect = null;
+  function fitArenaFrame() {
+    if (!container.isConnected || !viewport) return false;
+    const w=viewport.clientWidth, h=viewport.clientHeight;
+    if (!w || !h) return false;
+    if (fixedArenaAspect === null) fixedArenaAspect=w/h;
+    const width=Math.min(w,h*fixedArenaAspect), height=width/fixedArenaAspect;
+    const widthCss=width.toFixed(3)+"px", heightCss=height.toFixed(3)+"px";
+    const changed=container.style.width!==widthCss || container.style.height!==heightCss;
+    container.style.width=widthCss; container.style.height=heightCss;
+    container.dataset.arenaAspect=String(fixedArenaAspect);
+    return changed;
+  }
+  fitArenaFrame();
 
   container.innerHTML = "";
 
@@ -842,6 +861,7 @@ window.init3DBoard = function (container) {
 .ntb-root[data-show-tone="correct"] .ntb-bg-wave,.ntb-root[data-show-tone="wrong"] .ntb-bg-wave,.ntb-root[data-show-tone="tie"] .ntb-bg-wave{background:radial-gradient(ellipse at 50% 62%,rgba(var(--show-rgb),.19),transparent 58%),linear-gradient(180deg,#07141e,#071c23 75%,#060d18)}
 `;
     document.head.appendChild(style);
+    window.HitsterCardQR.raiseTheme();
   }
 
   // Grundstruktur aufbauen
@@ -890,6 +910,7 @@ window.init3DBoard = function (container) {
       <div class="ntb-dock-wave" aria-hidden="true"></div>
       <div class="ntb-dock-energy" aria-hidden="true"></div>
       <div class="ntb-timeline-row" id="ntb-timeline-row"></div>
+      <div class="arena-markers" aria-hidden="true"></div>
       <div class="ntb-window-info" hidden><span></span><span></span><span></span></div>
     </div>
   `;
@@ -1083,12 +1104,16 @@ window.init3DBoard = function (container) {
   for (let i = 0; i < barsPerSide; i++) {
     const bL = document.createElement("div");
     bL.className = "ntb-eq-bar";
-    eqLeftEl.appendChild(bL);
+    const slotL=document.createElement("div");
+    slotL.className="ntb-wall-slot";
+    slotL.appendChild(bL); eqLeftEl.appendChild(slotL);
     leftBars.push(bL);
 
     const bR = document.createElement("div");
     bR.className = "ntb-eq-bar";
-    eqRightEl.appendChild(bR);
+    const slotR=document.createElement("div");
+    slotR.className="ntb-wall-slot";
+    slotR.appendChild(bR); eqRightEl.appendChild(slotR);
     rightBars.push(bR);
   }
 
@@ -1240,33 +1265,22 @@ window.init3DBoard = function (container) {
     return cardPalettes[Math.abs(hash) % cardPalettes.length];
   }
   function cardColorStyle(card) {
-    const [a,b,c] = getCardPalette(card);
-    return `--ntb-card-tint:${a};--ntb-card-accent:${b};--ntb-card-light:${c}`;
-  }
-  function cardFallback(card) {
-    const [a,b] = getCardPalette(card);
-    const grooves = [33,45,57,69,81,93].map(r => `<circle cx="150" cy="150" r="${r}"/>`).join("");
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="g" x2="100%" y2="100%"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="150" cy="150" r="105" fill="#101827" stroke="${b}" stroke-width="2"/><g fill="none" stroke="${b}" opacity=".55">${grooves}</g><circle cx="150" cy="150" r="26" fill="${b}"/><circle cx="150" cy="150" r="5" fill="#101827"/></svg>`;
-    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg).replace(/'/g, "%27");
+    const [a,b,c] = ["#5b3826","#e8a36f","#ffcf9f"];
+    return `--ntb-card-tint:${a};--ntb-card-accent:${b};--ntb-card-light:${c};--texture-hue:0deg`;
   }
   function cardCoverHtml(card, className) {
-    const fallback = cardFallback(card);
-    let image = "";
-    // Nur HTTPS-Cover; bei fehlendem oder nicht erreichbarem Bild bleibt der lokale Ersatz sichtbar.
-    if (typeof card.coverUrl === "string" && /^https:\/\//i.test(card.coverUrl)) {
-      image = `<img src="${escapeHtml(card.coverUrl)}" alt="Albumcover" onerror="this.style.display='none'">`;
-    }
-    return `<div class="${className}" style="background-image:url('${escapeHtml(fallback)}')">${image}</div>`;
+    return window.HitsterCardQR.markup(card, className);
   }
 
   function renderRevealedCenter(card) {
     centerCardEl.classList.remove("ntb-copper-back");
-    centerCardEl.style.setProperty("--ntb-revealed-accent", getCardPalette(card)[1]);
+    centerCardEl.style.setProperty("--ntb-revealed-accent", "#e8a36f");
     centerCardEl.innerHTML = `
       <div class="ntb-center-revealed" style="${cardColorStyle(card)}">
         <div class="ntb-rev-year">${escapeHtml(card.year || "")}</div>
         <div class="ntb-rev-artist"><span>${escapeHtml(card.artist || "")}</span></div>
         ${cardCoverHtml(card,"ntb-rev-cover")}
+        <div class="ntb-qr-label">AUF SPOTIFY</div>
         <div class="ntb-rev-title"><span>${escapeHtml(card.title || "")}</span></div>
       </div>`;
   }
@@ -1339,6 +1353,7 @@ window.init3DBoard = function (container) {
     const copy = timelineRowEl.cloneNode(true);
     copy.removeAttribute("id");
     copy.setAttribute("aria-hidden", "true");
+    copy.querySelectorAll("button[data-hitster-track]").forEach(button=>button.tabIndex=-1);
     copy.classList.add("ntb-outgoing-timeline");
     Object.assign(copy.style, {
       position: "absolute",
@@ -1468,6 +1483,13 @@ window.init3DBoard = function (container) {
     const titleH = textH-artistH;
     const props = {"--ntb-card-width":w,"--ntb-cover-size":cover,"--ntb-row-size":rowH,"--ntb-gap":gap,"--ntb-pad":pad,"--ntb-inner-gap":innerGap,"--ntb-year-h":yearH,"--ntb-artist-h":artistH,"--ntb-title-h":titleH,"--ntb-year-font":Math.max(15,Math.min(30,w*.25)),"--ntb-artist-font":Math.max(9,Math.min(13,w*.12)),"--ntb-title-font":Math.max(9,Math.min(14,w*.13))};
     for (const [k,v] of Object.entries(props)) root.style.setProperty(k,`${v}px`);
+    const markers=dock.querySelector(".arena-markers");
+    if (markers) {
+      markers.style.gridTemplateColumns=`repeat(${n}, ${w}px)`;
+      markers.style.gap=gap+"px";
+      if (markers.children.length!==n) markers.innerHTML="<i></i>".repeat(n);
+      markers.hidden=count===0;
+    }
     timelineRowEl.dataset.windowed = String(count>10);
     timelineRowEl.style.width = count>10 ? `${10*w+9*gap}px` : "100%";
     const start = Math.max(0, Math.min(count-10, Math.max(0,focus-4)));
@@ -1484,7 +1506,7 @@ window.init3DBoard = function (container) {
       if (!span) continue;
       span.style.fontSize = "";
       let font = parseFloat(getComputedStyle(span).fontSize);
-      while (span.offsetHeight > el.clientHeight + 1 && font > 7.5) {
+      while ((span.offsetHeight > el.clientHeight + 1 || span.scrollWidth > el.clientWidth + 1) && font > 7.5) {
         font -= .5;
         span.style.fontSize = `${font}px`;
       }
@@ -1626,10 +1648,57 @@ window.init3DBoard = function (container) {
     });
   }
 
+
+  function positionWallEqualizers() {
+    // All coordinates refer to the real 1672×941 arena graphic, including its cover crop.
+    const r=root.getBoundingClientRect(), stage=centerStage.getBoundingClientRect();
+    // Keep the initial crop even when "Fläche füllen" stretches the frame.
+    // In fixed mode scaleX === scaleY, in fill mode each axis maps independently.
+    const refAspect=Number(container.dataset.arenaAspect)||r.width/r.height;
+    const refScale=Math.max(refAspect/1672,1/941);
+    const scaleX=r.width/refAspect*refScale;
+    const scaleY=r.height*refScale;
+    const ox=(r.width-1672*scaleX)/2-(stage.left-r.left);
+    const oy=(r.height-941*scaleY)/2-(stage.top-r.top);
+    const leftSlots=[...eqLeftEl.children], rightSlots=[...eqRightEl.children];
+    // The safe wall panel is x=.167… .43 on the left and its mirror on the right.
+    // Uniform angular spacing projected onto a curved wall, not a straight row.
+    const thetaOuter=.825, thetaInner=.154, radius=.454;
+    const project=u=>.5-radius*Math.sin(thetaOuter+(thetaInner-thetaOuter)*u);
+    for(let i=0;i<barsPerSide;i++){
+      const u=i/(barsPerSide-1), x=project(u);
+      const nearOuter=1-u;
+      const previous=project(Math.max(0,u-1/(barsPerSide-1)));
+      const next=project(Math.min(1,u+1/(barsPerSide-1)));
+      const pitch=1672*(next-previous)/((i===0||i===barsPerSide-1)?1:2);
+      const slotWidth=Math.min(13,pitch*.76)*scaleX;
+      // The top edge of the copper floor trim is curved in the image.
+      // Keep every column safely above that edge; never cross a side pillar.
+      const wallEdge=348+80*Math.pow(x-.5,2);
+      const baseline=wallEdge-(14+3*u);
+      const height=(109+21*nearOuter)*scaleY;
+      const segment=(9.5+1.3*nearOuter)*scaleY;
+      const opacity=Math.min(1,.15+Math.min(i,barsPerSide-1-i)/3);
+      for(const [slot,normX] of [[leftSlots[i],x],[rightSlots[barsPerSide-1-i],1-x]]){
+        if(!slot)continue;
+        slot.style.left=(ox+1672*scaleX*normX)+"px";
+        slot.style.top=(oy+baseline*scaleY)+"px";
+        slot.style.width=slotWidth+"px";
+        slot.style.height=height+"px";
+        slot.style.opacity=opacity;
+        slot.style.setProperty("--segment",segment+"px");
+        slot.style.setProperty("--lit",(segment*.76)+"px");
+        // Prevent crop-induced leakage at the visible margins on narrower screens.
+        const localX=ox+1672*scaleX*normX;
+        slot.style.visibility=localX-slotWidth/2<5||localX+slotWidth/2>stage.width-5?"hidden":"visible";
+      }
+    }
+  }
   function renderAll() {
     renderTopBar();
     renderCenterCard();
     renderTimeline();
+    positionWallEqualizers();
   }
 
   // Öffentliche API (kompatibel zu bestehenden Aufrufen)
@@ -1732,6 +1801,7 @@ window.init3DBoard = function (container) {
     );
 
     const innerCard = cardEl.firstElementChild;
+    cardEl.querySelectorAll("button[data-hitster-track]").forEach(button=>button.tabIndex=-1);
 
     // Tatsächliche Kartengröße im Zeitstrahl ermitteln
     const testCard = innerCard.cloneNode(true);
@@ -1851,9 +1921,10 @@ window.init3DBoard = function (container) {
     const slot = placedInsertIndex;
     const stage = centerCardEl.closest(".ntb-center-stage");
     entryAnimation?.cancel();
-    const startSize = centerCardEl.offsetWidth;
+    const startSize = centerCardEl.offsetHeight;
+    const startWidth = centerCardEl.offsetWidth;
     const availableWidth = stage.clientWidth - 2 * Math.min(120, stage.clientWidth * .12) - 2 * parseFloat(getComputedStyle(stage).columnGap || "0");
-    const availableHeight = stage.clientHeight - 58;
+    const availableHeight = stage.clientHeight - 24;
     const targetSize = Math.max(startSize, Math.min(startSize * 1.85, availableWidth, availableHeight));
     const preview = timelineRowEl.querySelector(".ntb-tcard.mystery");
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -1876,10 +1947,10 @@ window.init3DBoard = function (container) {
     const nextStreak=isCorrect ? Number(streakByPlayer[playerKey()] || 0)+1 : 0;
     centerCardEl.classList.add("ntb-resolving");
     // Startgröße fixieren, dann den echten Layout-Platz vergrößern.
-    centerCardEl.style.width = `${startSize}px`;
+    centerCardEl.style.width = `${startWidth}px`;
     centerCardEl.style.height = `${startSize}px`;
     centerCardEl.getBoundingClientRect();
-    centerCardEl.style.width = `${targetSize}px`;
+    centerCardEl.style.width = `${Math.round(targetSize * .77)}px`;
     centerCardEl.style.height = `${targetSize}px`;
 
     function particles(el, parent) {
@@ -2072,18 +2143,20 @@ window.init3DBoard = function (container) {
         const stage=root.querySelector(".ntb-center-stage").getBoundingClientRect(), br=root.getBoundingClientRect();
         const size=Math.max(80,Math.floor(Math.min(560,stage.height-112,stage.width*.57,stage.height-owner.offsetHeight-44)));
         root.style.setProperty("--start-size",size+"px");
-        const x=(br.width-size)/2, y=stage.top-br.top+(stage.height-size-72)/2+72;
+        const flyWidth=Math.round(size*.77);
+        const x=(br.width-flyWidth)/2, y=stage.top-br.top+(stage.height-size-72)/2+72;
         owner.style.top=Math.max(stage.top-br.top,y-owner.offsetHeight-16)+"px";
         flyer=document.createElement("div");flyer.className="start-flying start-feature";flyer.style.setProperty("--owner",color);
-        Object.assign(flyer.style,{width:size+"px",height:size+"px",left:"0",top:"0"});
-        flyer.innerHTML=`<div class="ntb-center-revealed" style="${cardColorStyle(card)}"><div class="ntb-rev-year">${escapeHtml(card.year||"")}</div><div class="ntb-rev-artist"><span>${escapeHtml(card.artist||"")}</span></div>${cardCoverHtml(card,"ntb-rev-cover")}<div class="ntb-rev-title"><span>${escapeHtml(card.title||"")}</span></div></div>`;
+        Object.assign(flyer.style,{width:flyWidth+"px",height:size+"px",left:"0",top:"0"});
+        flyer.innerHTML=`<div class="ntb-center-revealed" style="${cardColorStyle(card)}"><div class="ntb-rev-year">${escapeHtml(card.year||"")}</div><div class="ntb-rev-artist"><span>${escapeHtml(card.artist||"")}</span></div>${cardCoverHtml(card,"ntb-rev-cover")}<div class="ntb-qr-label">AUF SPOTIFY</div><div class="ntb-rev-title"><span>${escapeHtml(card.title||"")}</span></div></div>`;
         root.appendChild(flyer);
+        flyer.querySelectorAll("button[data-hitster-track]").forEach(button=>button.tabIndex=-1);
         for(const el of flyer.querySelectorAll(".ntb-rev-artist,.ntb-rev-title")){const span=el.firstElementChild;let f=parseFloat(getComputedStyle(span).fontSize);while(f>8&&(span.scrollHeight>el.clientHeight+1||span.scrollWidth>el.clientWidth+1)){f-=.5;span.style.fontSize=f+"px";}}
         const center=`translate(${x}px,${y}px) scale(1)`; flyer.style.transform=center;
         if(!reduced && flyer.animate) await flyer.animate([{opacity:0,transform:`translate(${x+size*.05}px,${y+size*.07}px) scale(.9)`},{opacity:1,transform:center}],{duration:480,easing:"cubic-bezier(.2,.8,.2,1)"}).finished;
         await sceneWait(reduced?350:1600); if(!sceneAlive())return;
         const slot=root.querySelector(".ntb-player-pill.active .ntb-mini-slot"),r=slot?.getBoundingClientRect();
-        if(r&&!reduced&&flyer.animate){const scale=.07,tx=r.left+r.width/2-br.left-size*scale/2,ty=r.top+r.height/2-br.top-size*scale/2;
+        if(r&&!reduced&&flyer.animate){const scale=.07,tx=r.left+r.width/2-br.left-flyWidth*scale/2,ty=r.top+r.height/2-br.top-size*scale/2;
           await flyer.animate([{transform:center,opacity:1,offset:0},{transform:`translate(${(x+tx)/2}px,${(y+ty)/2-12}px) scale(.48)`,opacity:1,offset:.55},{transform:`translate(${tx}px,${ty}px) scale(${scale})`,opacity:1,offset:.94},{transform:`translate(${tx}px,${ty}px) scale(.025)`,opacity:0,offset:1}],{duration:1100,easing:"cubic-bezier(.45,0,.2,1)",fill:"forwards"}).finished;}
         if(!sceneAlive())return;
         received.push(card);root.classList.add("start-received");update(idx);flyer.remove();flyer=null;
@@ -2150,25 +2223,34 @@ window.init3DBoard = function (container) {
       const desired = eqEnvelope * level;
       const smooth = desired > eqLevels[i] ? 65 : 145;
       eqLevels[i] += (desired - eqLevels[i]) * (1 - Math.exp(-dt / smooth));
-      const heightPx = Math.round(14 + eqLevels[i] * 145);
-      leftBars[i].style.height = `${heightPx}px`;
-      rightBars[barsPerSide - 1 - i].style.height = `${heightPx}px`;
+      const heightPercent=2.5+Math.pow(Math.min(1,Math.max(0,eqLevels[i])),.66)*97.5;
+      leftBars[i].style.height=`${heightPercent}%`;
+      rightBars[barsPerSide - 1 - i].style.height=`${heightPercent}%`;
     }
   }
   currentAnimFrameId = requestAnimationFrame(animateEqualizer);
 
   currentResizeHandler = function () {
+    if (!container.isConnected) return;
+    fitArenaFrame();
     finishTimelineTransition();
     renderAll();
     fitTurnFocus();
     if (isResolving) fitRevealedCenterText();
   };
   window.addEventListener("resize", currentResizeHandler);
-
+  if (typeof ResizeObserver === "function" && viewport) {
+    currentArenaObserver = new ResizeObserver(() => {
+      if (!container.isConnected) { currentArenaObserver?.disconnect(); return; }
+      if (fitArenaFrame()) currentResizeHandler();
+    });
+    currentArenaObserver.observe(viewport);
+  }
+  fitArenaFrame();
   renderAll();
 
   container._boardInstance = {
     isConnected: () => container.isConnected && container.contains(root),
-    resize: () => renderAll()
+    resize: () => { fitArenaFrame(); renderAll(); fitTurnFocus(); }
   };
 };

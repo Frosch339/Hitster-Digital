@@ -482,6 +482,7 @@ function ensureBoardFullscreenButton() {
       #board-fullscreen-status {position:fixed;z-index:10001;right:9px;bottom:50px;max-width:min(310px,85vw);background:#142333;border:1px solid #6b9b9d;color:#eefafa;font:12px/1.4 Arial;padding:9px;border-radius:8px}
     `;
     document.head.appendChild(style);
+  window.HitsterCardQR.raiseTheme();
     const button=document.createElement("button");button.id="board-fullscreen-toggle";button.type="button";
     button.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg><span>Vollbild</span>';
     button.addEventListener("click",toggleHostFullscreen);document.body.appendChild(button);
@@ -673,6 +674,7 @@ body:has(#app.lobby-screen) {padding:0; background:#0a0d15;}
 
 `;
   document.head.appendChild(style);
+  window.HitsterCardQR.raiseTheme();
 }
 
 async function showHostLobby(code) {
@@ -904,6 +906,7 @@ body:has(#app > .hp),#app:has(>.hp){background:#0d0b10;}
 
 `;
   document.head.appendChild(style);
+  window.HitsterCardQR.raiseTheme();
 }
 function phoneHeader(tag, gold=false){
   return `<div class="hp-ambient" aria-hidden="true"><i></i><i></i><i></i></div><header class="hp-header"><div class="hp-brand">♫ HITSTER <b>DIGITAL</b></div><span class="hp-tag ${gold?'gold':''}">${tag}</span></header>`;
@@ -1517,6 +1520,7 @@ function ensureResultStyles() {
     @media(prefers-reduced-motion:reduce){.hr-screen *{animation:none!important}}
   `;
   document.head.appendChild(style);
+  window.HitsterCardQR.raiseTheme();
 }
 function renderGameResults(lobby) {
   ensureResultStyles();
@@ -1836,12 +1840,7 @@ function renderPhoneGame() {
 }
 
 function renderTimelineCard(song,index){
-  const cover=typeof song.coverUrl==='string'&&/^https:\/\//i.test(song.coverUrl)?`<img src="${escapeHtml(song.coverUrl)}" alt="" loading="lazy" onerror="this.hidden=true">`:'';
-  const palettes=[["#163b57","#43b4ba","#a5eff2"],["#53334f","#ed9b69","#ffd0b6"],["#26365d","#9e94e9","#d8d0ff"],["#22483d","#80bd86","#c2f4c4"],["#574233","#e7c56e","#ffe7a7"]];
-  const id=Number(song.id);let hash=0;
-  for(const ch of String(song.spotifyId||`${song.artist||""}|${song.title||""}`)) hash=(Math.imul(hash,31)+ch.charCodeAt(0))|0;
-  const [base,accent,light]=palettes[Math.abs(song.id!=null&&Number.isSafeInteger(id)?id:hash)%5];
-  return `<article class="hp-song" style="--c:${light};border-color:${accent};background:linear-gradient(155deg,${base},#101827 54%,#0d1526)"><div class="hp-year">${escapeHtml(song.year)}</div><div class="hp-cover" aria-hidden="true"><i></i>${cover}</div><div class="hp-details"><div class="hp-artist">${escapeHtml(song.artist)}</div><div class="hp-title">${escapeHtml(song.title)}</div></div></article>`;
+  return `<article class="hp-song"><div class="hp-year">${escapeHtml(song.year)}</div>${window.HitsterCardQR.markup(song,"hp-cover")}<div class="hp-details"><div class="hp-artist">${escapeHtml(song.artist)}</div><div class="hp-title">${escapeHtml(song.title)}</div></div></article>`;
 }
 function renderTimelineSlot(position,selectedPosition,timeline){
   const placed=selectedPosition===position;
