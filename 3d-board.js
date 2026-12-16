@@ -29,11 +29,23 @@ window.init3DBoard = function (container) {
     const w=viewport.clientWidth, h=viewport.clientHeight;
     if (!w || !h) return false;
     if (fixedArenaAspect === null) fixedArenaAspect=w/h;
+    // A compact room is needed on 4:3 / 3:2 surfaces. An iPad can initially
+    // report a wider browser viewport because its browser controls occupy height.
+    // Include the device's panel ratio so this mode stays stable in fullscreen.
+    const screenWidth=Number(window.screen?.width)||0;
+    const screenHeight=Number(window.screen?.height)||0;
+    const screenAspect=Math.min(screenWidth,screenHeight)>0
+      ? Math.max(screenWidth,screenHeight)/Math.min(screenWidth,screenHeight) : Infinity;
+    const compactTouchPanel=Number(navigator.maxTouchPoints)>1 && screenAspect<=1.68;
+    container.dataset.arenaLayout = fixedArenaAspect>=1 &&
+      (fixedArenaAspect<=1.68 || (compactTouchPanel && fixedArenaAspect<=1.90))
+      ? "compact" : "wide";
     const width=Math.min(w,h*fixedArenaAspect), height=width/fixedArenaAspect;
     const widthCss=width.toFixed(3)+"px", heightCss=height.toFixed(3)+"px";
     const changed=container.style.width!==widthCss || container.style.height!==heightCss;
     container.style.width=widthCss; container.style.height=heightCss;
     container.dataset.arenaAspect=String(fixedArenaAspect);
+    container.style.setProperty("--arena-h",heightCss);
     return changed;
   }
   fitArenaFrame();
@@ -1391,8 +1403,6 @@ window.init3DBoard = function (container) {
   function playTimelinePlayerChange(outgoing) {
     const { copy, dock, oldHeight, oldInfo } = outgoing;
     const newHeight = dock.offsetHeight;
-    const normal = getComputedStyle(dock);
-    const baseBorder = normal.borderColor;
     const wave = dock.querySelector(".ntb-dock-wave");
     const energy = dock.querySelector(".ntb-dock-energy");
     const running = [];
@@ -1433,14 +1443,7 @@ window.init3DBoard = function (container) {
       ], total);
     }
 
-    // Rahmen und Hintergrund nutzen feste Lichttexturen. Nur Transparenz und
-    // Transformation werden animiert; keine wechselnden box-shadow-Listen.
-    animate(dock, [
-      { borderColor: baseBorder },
-      { borderColor: "rgba(82,115,109,.26)", offset: .30 },
-      { borderColor: baseBorder, offset: .85 },
-      { borderColor: baseBorder }
-    ], total);
+    // Nur frei schwebende Lichtwellen, kein sichtbarer Rahmen am Zeitstrahl.
     if (wave) animate(wave, [
       { opacity: 0, transform: "scaleX(.22)" },
       { opacity: .20, transform: "scaleX(.36)", offset: .24 },
@@ -1471,17 +1474,23 @@ window.init3DBoard = function (container) {
     const gap = 6;
     const topH = root.querySelector(".ntb-top-bar").offsetHeight;
     const vertical = root.clientHeight - topH - parseFloat(rs.paddingTop) - parseFloat(rs.paddingBottom) - 205 - 42;
-    const maxH = Math.max(150,Math.min(340,vertical));
-    const w = Math.max(20,Math.floor(Math.min(180,(available-(n-1)*gap)/n, maxH-135)));
-    const pad = w < 105 ? 4 : 8;
-    const innerGap = w < 105 ? 3 : 4;
-    const cover = Math.max(12,w-2*pad-4);
-    const yearH = w < 105 ? 26 : 34;
-    const rowH = Math.min(maxH,Math.max(190,cover+175));
+    const compact = container.dataset.arenaLayout === "compact";
+    const maxH = compact
+      ? Math.max(138,Math.floor(Math.min(268,root.clientHeight*.31,vertical)))
+      : Math.max(150,Math.min(340,vertical));
+    const maxW = compact ? Math.min(148,Math.floor(maxH*.59)) : Math.min(180,maxH-135);
+    const w = Math.max(20,Math.floor(Math.min(maxW,(available-(n-1)*gap)/n)));
+    const pad = compact ? (w < 105 ? 4 : 6) : (w < 105 ? 4 : 8);
+    const innerGap = compact ? 3 : (w < 105 ? 3 : 4);
+    // Preserve the full square QR, but leave more height for long artist/title
+    // names instead of letting the QR dominate a small tablet card.
+    const cover = Math.max(12,Math.min(w-2*pad-4,compact ? Math.floor(maxH*.45) : Infinity));
+    const yearH = compact ? Math.max(20,Math.min(30,Math.floor(maxH*.13))) : (w < 105 ? 26 : 34);
+    const rowH = compact ? maxH : Math.min(maxH,Math.max(190,cover+175));
     const textH = Math.max(24,rowH-cover-yearH-2*pad-3*innerGap-6);
     const artistH = Math.floor(textH/2);
     const titleH = textH-artistH;
-    const props = {"--ntb-card-width":w,"--ntb-cover-size":cover,"--ntb-row-size":rowH,"--ntb-gap":gap,"--ntb-pad":pad,"--ntb-inner-gap":innerGap,"--ntb-year-h":yearH,"--ntb-artist-h":artistH,"--ntb-title-h":titleH,"--ntb-year-font":Math.max(15,Math.min(30,w*.25)),"--ntb-artist-font":Math.max(9,Math.min(13,w*.12)),"--ntb-title-font":Math.max(9,Math.min(14,w*.13))};
+    const props = {"--ntb-card-width":w,"--ntb-cover-size":cover,"--ntb-row-size":rowH,"--ntb-gap":gap,"--ntb-pad":pad,"--ntb-inner-gap":innerGap,"--ntb-year-h":yearH,"--ntb-artist-h":artistH,"--ntb-title-h":titleH,"--ntb-year-font":Math.max(15,Math.min(compact?27:30,w*.25)),"--ntb-artist-font":Math.max(9,Math.min(compact?12:13,w*.12)),"--ntb-title-font":Math.max(9,Math.min(compact?13:14,w*.13))};
     for (const [k,v] of Object.entries(props)) root.style.setProperty(k,`${v}px`);
     const markers=dock.querySelector(".arena-markers");
     if (markers) {
@@ -1650,14 +1659,16 @@ window.init3DBoard = function (container) {
 
 
   function positionWallEqualizers() {
-    // All coordinates refer to the real 1672×941 arena graphic, including its cover crop.
+    // All coordinates refer to the real 1672×941 arena graphic.
     const r=root.getBoundingClientRect(), stage=centerStage.getBoundingClientRect();
-    // Keep the initial crop even when "Fläche füllen" stretches the frame.
-    // In fixed mode scaleX === scaleY, in fill mode each axis maps independently.
+    if (!r.width || !r.height) return;
+    const compact = container.dataset.arenaLayout === "compact";
     const refAspect=Number(container.dataset.arenaAspect)||r.width/r.height;
     const refScale=Math.max(refAspect/1672,1/941);
-    const scaleX=r.width/refAspect*refScale;
-    const scaleY=r.height*refScale;
+    // On wide screens retain the original cover crop. On tablets keep the
+    // whole image visible: the wall, floor and props use the same projection.
+    const scaleX=compact ? r.width/1672 : r.width/refAspect*refScale;
+    const scaleY=compact ? r.height/941 : r.height*refScale;
     const ox=(r.width-1672*scaleX)/2-(stage.left-r.left);
     const oy=(r.height-941*scaleY)/2-(stage.top-r.top);
     const leftSlots=[...eqLeftEl.children], rightSlots=[...eqRightEl.children];

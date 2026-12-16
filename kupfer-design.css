@@ -221,7 +221,7 @@
 #three-board .ntb-tcard.mystery .ntb-preview-frame,#three-board .ntb-tcard.mystery .ntb-preview-disc,#three-board .ntb-tcard.mystery .ntb-preview-icon{display:none}
 /* A timeline on the reflected table rather than a heavy interface container. */
 #three-board .ntb-timeline-dock{
- background:linear-gradient(180deg,#100b0800,#100b086e 44%,#100b08a8);
+ background:transparent;
  border:0;box-shadow:none;padding:9px 10px 24px;border-radius:0;
 }
 #three-board .ntb-timeline-dock::before{display:none}
@@ -229,7 +229,7 @@
  bottom:10px;left:2%;right:2%;height:2px;background:linear-gradient(90deg,transparent,#b87645 8%,#ffb77a 47%,#ffe4b9 50%,#ffb77a 53%,#b87645 92%,transparent);
  box-shadow:0 0 15px #dc8c59bb;
 }
-#three-board .ntb-dock-atmosphere{opacity:.4;background:radial-gradient(ellipse at 50% 100%,#e1955d29,transparent 65%)}
+#three-board .ntb-dock-atmosphere{display:none}
 #three-board .ntb-tcard:not(.mystery){box-shadow:0 9px 16px #000a,0 0 8px color-mix(in srgb,var(--ntb-card-accent) 32%,transparent)}
 #three-board .ntb-window-info{color:#d8b295}
 @media(max-width:1100px){
@@ -411,3 +411,50 @@ body:has(#app>.hp),#app:has(>.hp){background:#100a07}
 #three-board .ntb-rev-cover.hitster-track-qr{justify-self:center;align-self:center}
 #three-board .ntb-tcard-cover.hitster-track-qr{justify-self:center}
 #three-board .ntb-outgoing-timeline .hitster-track-qr,#three-board .start-flying .hitster-track-qr,#three-board .ntb-slide-from-left .hitster-track-qr{pointer-events:none}
+
+/* iPad / 4:3 and 3:2 arena: the original backdrop is framed as one picture,
+   with equalizer geometry mapped to exactly the same background dimensions. */
+#three-board[data-arena-layout="compact"] .ntb-root{
+ background-size:100% 100%;
+ padding:clamp(10px,1.5vh,16px) clamp(10px,1.6vw,22px) 18px;
+}
+#three-board[data-arena-layout="compact"] .ntb-timeline-dock{
+ padding:8px 8px 23px;
+}
+#three-board[data-arena-layout="compact"] .ntb-center-stage{
+ --tablet-center-height:clamp(130px,calc(var(--arena-h,100vh) * .32),280px);
+}
+#three-board[data-arena-layout="compact"] .ntb-center-card.ntb-copper-back:not(.ntb-resolving){
+ height:min(var(--tablet-center-height),75cqh);
+ width:auto;aspect-ratio:.77;
+}
+#three-board[data-arena-layout="compact"] .ntb-show-stat{
+ bottom:4%;padding:7px 12px;
+}
+#three-board[data-arena-layout="compact"] .ntb-root .ntb-top-bar{
+ gap:10px;padding-bottom:7px;
+}
+#three-board[data-arena-layout="compact"] .ntb-badge-box{
+ padding:8px 12px;gap:8px;
+}
+#three-board[data-arena-layout="compact"] .ntb-player-pill{
+ padding:7px 10px;gap:8px;
+}
+#three-board[data-arena-layout="compact"] .ntb-root .ntb-show-halo{
+ opacity:.22;
+}
+/* No dark panel, rim or clipped atmospheric rectangle on ANY device.
+   The timeline stroke, card markers and the brief materialization remain. */
+#three-board .ntb-root .ntb-timeline-dock{
+ background:none;border:0;box-shadow:none;backdrop-filter:none;
+}
+#three-board .ntb-root .ntb-dock-atmosphere{
+ display:none;
+}
+#three-board .ntb-root .ntb-dock-wave{
+ background:radial-gradient(ellipse 42% 34% at 50% 55%,#ffd1a638,transparent 100%);
+}
+#three-board .ntb-root .ntb-dock-energy{
+ background:radial-gradient(ellipse 44% 34% at 50% 60%,#ffe8cf32,transparent 100%);
+ border:0;box-shadow:none;
+}
