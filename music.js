@@ -3,15 +3,19 @@
   'use strict';
   const CLIENT_ID = 'fc0ca59e363f454ca125c7dcdf6b723c';
   const TOKEN_MARGIN_MS = 60_000;
-  // Windows: bisheriger Fade-out und Titelwechsel unverändert.
-  // iPad: direkter Titelwechsel mit Puffer vor der neuen Mittelkarte.
-  // Die Zeit betrifft den Startbefehl, nicht den tatsächlichen Spotify-Wiedergabestart.
+  // Regulärer Spielerwechsel: separate Ruhephase nach dem Beenden des alten Titels.
+  // Die Zeiten betreffen Browserbefehle, nicht den tatsächlichen Spotify-Audiostart.
+  const QUIET_TRACK_DELAY = 2450;
+  const QUIET_CENTER_DELAY = 1250;
   const NEXT_TRACK_DELAY = 3150;
   const IPAD_TRACK_DELAY = 600;
   const IPAD_CENTER_DELAY = 1400;
   function getTurnTiming(playbackMode, lobby) {
     if (playbackMode === "window" && lobby && webNextTiming?.key === windowTrackKey(lobby)) {
-      return { directSwitch:false, centerDelay:0, earlySongAt:webNextTiming.songAt };
+      return { directSwitch:false, centerDelay:webNextTiming.centerDelay ?? 0, earlySongAt:webNextTiming.songAt };
+    }
+    if (playbackMode === "helper" && lobby && helperState.nextTiming?.key === windowTrackKey(lobby)) {
+      return { directSwitch:true, trackDelay:QUIET_TRACK_DELAY, centerDelay:QUIET_CENTER_DELAY, earlySongAt:helperState.nextTiming.songAt };
     }
     return playbackMode === "helper"
       ? { directSwitch:true, trackDelay:IPAD_TRACK_DELAY, centerDelay:IPAD_CENTER_DELAY }
@@ -521,7 +525,7 @@
   // Lokaler Chrome-Kanal: nur normale Spotify-Links, keine API oder Zugangsdaten.
   const helperState = {channel:null, id:null, peer:null, ready:false, seen:0,
     lobby:null, timer:null, session:null, turn:null, latest:null, finished:false,
-    pending:null, ui:null, command:null, lastAck:null, lastTrackSent:null};
+    pending:null, ui:null, command:null, lastAck:null, lastTrackSent:null, interludePending:null, stoppedKey:null, nextTiming:null};
   function helperSend(type, extra={}) {
     helperState.channel?.postMessage({type, peer:helperState.peer, ...extra});
   }
@@ -550,6 +554,11 @@
         if(h.peer&&h.peer!==m.peer&&Date.now()-h.seen<15000)return;
         h.peer=m.peer;h.seen=Date.now();h.ready=Boolean(m.opened&&m.prepared);
         helperStatus();
+      }else if(m.type==='interlude-ack'&&m.peer===h.peer&&h.interludePending?.id===m.request){
+        const pending=h.interludePending;
+        const ok=m.ok===true&&h.turn===pending.key&&h.latest?.key===pending.key&&!h.finished;
+        if(ok)h.stoppedKey=pending.key;
+        finishHelperInterlude(ok);
       }else if(m.type==='ack'&&m.peer===h.peer&&h.pending?.id===m.request){
         clearTimeout(h.pending.timeout);h.pending=null;
         if(!m.ok)webNotice('Musik-Hilfsseite: '+(m.reason||'Songlink konnte nicht übergeben werden.'));
@@ -563,11 +572,11 @@
     if(h.ui) {clearInterval(h.ui.monitor);h.ui=null;}
     if(!helperChannel())return;
     if(h.lobby!==code){h.lobby=code;h.command=null;h.lastAck=null;}
-    clearTimeout(h.timer);h.timer=null;h.session=null;h.turn=null;h.latest=null;h.finished=false;
+    clearTimeout(h.timer);h.timer=null;h.session=null;h.turn=null;h.latest=null;h.finished=false;finishHelperInterlude(false);h.stoppedKey=null;h.nextTiming=null;
     const panel=document.createElement('section');panel.className='hm-panel';panel.hidden=true;
     panel.innerHTML=`<h2>♫ iPad – Musik-Hilfsseite</h2><p class="hm-note">Link gedrückt halten, „In neuem Fenster öffnen“ auswählen. Dort Musik-Tab vorbereiten. Danach zurück zur Lobby und Vollbild aktivieren.</p><a class="hm-link" data-helper-link target="_blank" rel="noopener">Musik-Hilfsseite öffnen</a><p class="hm-feedback" data-helper-status role="status">Noch nicht verbunden.</p><button class="hm-link" type="button" data-helper-ping>Verbindung prüfen</button>`;
     container.appendChild(panel);
-    const url=new URL('musik-hilfsseite.html',location.href);url.searchParams.set('helper',h.id);
+    const url=new URL('musik-hilfsseite.html?v=2',location.href);url.searchParams.set('helper',h.id);
     panel.querySelector('[data-helper-link]').href=url.href;
     const ping=()=>{helperSend('ping',{prepare:true});helperStatus();};
     panel.querySelector('[data-helper-ping]').onclick=ping;
@@ -597,11 +606,11 @@
     if(lobby?.game_state?.music_playback!=='helper')return;
     if(!helperChannel())return;
     const code=String(lobby.code||''),session=String(lobby.game_state?.round_session||lobby.id||code);
-    if(h.session!==session){clearTimeout(h.timer);h.timer=null;h.session=session;h.turn=null;h.latest=null;h.finished=false;h.lastTrackSent=null;}
+    if(h.session!==session){clearTimeout(h.timer);h.timer=null;h.session=session;h.turn=null;h.latest=null;h.finished=false;h.lastTrackSent=null;finishHelperInterlude(false);h.stoppedKey=null;h.nextTiming=null;}
     h.lobby=code;
     if(lobby.status==='finished'){
       if(h.finished)return;
-      h.finished=true;clearTimeout(h.timer);
+      h.finished=true;clearTimeout(h.timer);finishHelperInterlude(false);h.stoppedKey=null;h.nextTiming=null;
       h.timer=setTimeout(()=>{if(h.session===session&&h.finished){helperSend('park');h.ready=false;}},lobby.current_card?.revealed?4250:0);
       return;
     }
@@ -612,7 +621,10 @@
     if(lobby.game_state?.pause?.active){clearTimeout(h.timer);h.timer=null;if(h.turn===null)h.turn=key;return;}
     if(card.revealed){clearTimeout(h.timer);h.timer=null;return;}
     if(h.turn===key)return;
-    const first=h.turn===null;h.turn=key;clearTimeout(h.timer);
+    const first=h.turn===null, quiet=!first&&h.stoppedKey===h.turn;
+    finishHelperInterlude(false);h.stoppedKey=null;h.turn=key;clearTimeout(h.timer);
+    const delay=first?1500:quiet?QUIET_TRACK_DELAY:IPAD_TRACK_DELAY;
+    h.nextTiming=quiet?{key,songAt:performance.now()+delay}:null;
     h.timer=setTimeout(()=>{
       h.timer=null;
       if(h.session!==session||h.finished||h.latest?.key!==key||h.latest.revealed)return;
@@ -625,7 +637,31 @@
         helperSend('track',{track:uri.slice(14),request:id});
         h.lastTrackSent=key; // Nur Übergabe des Links, kein bestätigter Spotify-Audiostart.
       }catch(error){webNotice(error.message||String(error));}
-    },first?1500:getTurnTiming("helper").trackDelay);
+    },delay);
+  }
+
+  function finishHelperInterlude(ok) {
+    const pending=helperState.interludePending;
+    if(!pending)return;
+    clearTimeout(pending.timeout);helperState.interludePending=null;pending.resolve(ok);
+  }
+  function endTurnPlayback(lobby) {
+    if(lobby?.status!=="started"||!lobby.current_card?.revealed||lobby.game_state?.pause?.active)return false;
+    const key=windowTrackKey(lobby), playback=lobby.game_state?.music_playback;
+    if(playback==="window"){
+      if(webTurnKey!==key||webLatest?.key!==key||webFinished)return false;
+      return parkWebWindow();
+    }
+    if(playback!=="helper")return false;
+    const h=helperState;
+    if(h.turn!==key||h.latest?.key!==key||!h.peer||!h.ready||h.finished)return false;
+    if(h.stoppedKey===key)return true;
+    if(h.interludePending)return false;
+    return new Promise(resolve=>{
+      const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36);
+      h.interludePending={id,key,resolve,timeout:setTimeout(()=>finishHelperInterlude(false),1250)};
+      try{helperSend("interlude",{request:id});}catch(_){finishHelperInterlude(false);}
+    });
   }
 
   function helperTrackRequested(lobby) {
@@ -982,12 +1018,13 @@
     if (key === webTurnKey) return;
     const first = webTurnKey === null;
     const early = !first && webEarlyFade?.key === webTurnKey ? webEarlyFade : null;
+    const quiet = !first && webParked;
     webEarlyFade = null;
     webTurnKey = key;
     clearTimeout(webTimer);
-    const delay = first ? 1500 : early ? Math.max(0, NEXT_TRACK_DELAY - (performance.now() - early.at)) : NEXT_TRACK_DELAY;
-    webNextTiming = early ? { key, songAt:performance.now() + delay } : null;
-    if(!first && !early && webAvailable()) audioFade();
+    const delay = first ? 1500 : quiet ? QUIET_TRACK_DELAY : early ? Math.max(0, NEXT_TRACK_DELAY - (performance.now() - early.at)) : NEXT_TRACK_DELAY;
+    webNextTiming = (early||quiet) ? { key, songAt:performance.now() + delay, centerDelay:quiet?QUIET_CENTER_DELAY:0 } : null;
+    if(!first && !early && !quiet && webAvailable()) audioFade();
     webTimer = setTimeout(() => {
       webTimer = null;
       if (webCode !== code || webSession !== session || webLatest?.key !== key || webLatest.revealed || webFinished) return;
@@ -1002,5 +1039,5 @@
     }, delay);
   }
   function stopReceiver() { resetWebTurn(); webSession = null; parkWebWindow(); audioStop(); }
-  window.HitsterMusicSettings = { waitForPauseCommand:()=>mediaPauseQueue, pauseHelperAvailable, stopReceiver, mount, syncGame, getTurnTiming, beginWindowRevealFade, helperTrackRequested, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };
+  window.HitsterMusicSettings = { waitForPauseCommand:()=>mediaPauseQueue, pauseHelperAvailable, stopReceiver, mount, syncGame, getTurnTiming, beginWindowRevealFade, endTurnPlayback, helperTrackRequested, getPlaybackMode: mode, mountWindowLobby, syncWindowGame, syncWindowLobby, getWindowRequestId: () => mount.getRequestId?.() };
 })();

@@ -13,7 +13,7 @@ let currentLobby = null;
 let currentPlayer = null;
 let currentView = "home";
 let selectedCard = false;
-const AUTO_NEXT_TURN_DELAY = 250;
+const AUTO_NEXT_TURN_DELAY = 500;
 // 2.7 s Hologramm; die 820 ms Kartenanimation überlappt den Zeitstrahlwechsel.
 const TURN_CENTER_ENTRY_DELAY = 900;
 const RESULTS_MIN_MS = 10000;
@@ -1402,11 +1402,7 @@ function renderTabletGame() {
     return { ...player, name: player.name || "Spieler", score: count, cardsCount: count, tokens:tokensOn(lobby)?tokenBalance(lobby,player.id):null };
   });
 
-  let turnTiming = window.HitsterMusicSettings?.getTurnTiming?.(lobby.game_state?.music_playback, lobby);
-  if (turnTiming?.directSwitch && threeBoard.dataset.earlyMusicTurnKey === turnKey) {
-    // Der nächste Titel wurde während der Auflösung angefordert. Keine zweite Wartezeit.
-    turnTiming = { ...turnTiming, centerDelay: 0, songAlreadyRequested: true };
-  }
+  const turnTiming = window.HitsterMusicSettings?.getTurnTiming?.(lobby.game_state?.music_playback, lobby);
   const previousTurnKey = threeBoard.dataset.lastTurnKey;
   const turnChanged = previousTurnKey !== turnKey;
   const animateTurn = turnChanged && Boolean(previousTurnKey) &&
@@ -1464,14 +1460,17 @@ function renderTabletGame() {
       threeBoard.dataset.lastRevealKey = turnKey;
       delete threeBoard.dataset.revealInProgress;
       renderTabletGame();
-    }, cardsForBoard, turnTiming?.directSwitch && lobby.status === "started"
-      ? () => holdIPadRevealUntilTrackRequest(threeBoard, turnKey, resultSession(lobby))
+    }, cardsForBoard, ["window","helper"].includes(lobby.game_state?.music_playback) && lobby.status === "started"
+      ? () => {
+          if (!threeBoard.isConnected || getBoardTurnKey(currentLobby) !== turnKey ||
+              currentLobby?.status !== "started" || !currentLobby.current_card?.revealed ||
+              voteOpen(currentLobby) || pauseActive(currentLobby)) return false;
+          return window.HitsterMusicSettings?.endTurnPlayback?.(currentLobby);
+        }
       : null, lobby.game_state?.music_playback === "window" && lobby.status === "started"
       ? () => {
           if (!threeBoard.isConnected || getBoardTurnKey(currentLobby) !== turnKey) return null;
-          const at = window.HitsterMusicSettings?.beginWindowRevealFade?.(currentLobby);
-          if (Number.isFinite(at)) threeBoard.dataset.earlyFadeTurnKey = turnKey;
-          return at;
+          return window.HitsterMusicSettings?.beginWindowRevealFade?.(currentLobby);
         } : null, () => waitForTokenVote(threeBoard,turnKey,resultSession(lobby)));
     return;
   }
@@ -2045,35 +2044,6 @@ function getBoardTurnKey(lobby) {
     lobby?.current_player_index || 0, song?.id ?? song?.spotifyId ?? song?.title ?? null]);
 }
 
-// Nur iPad: den folgenden Zug anfordern, während die alte Karte noch sichtbar ist.
-// Die normale Realtime-Musiksteuerung sendet den Songlink; renderTabletGame hält
-// den bisherigen visuellen Zustand während revealInProgress weiterhin fest.
-async function holdIPadRevealUntilTrackRequest(board, oldKey, session) {
-  const music = window.HitsterMusicSettings;
-  if (typeof music?.helperTrackRequested !== "function") return;
-  const isLive = () => currentView === "tablet-game" && !currentPlayer &&
-    board.isConnected && document.querySelector("#three-board") === board &&
-    currentLobby && resultSession(currentLobby) === session;
-  if (!isLive() || voteOpen(currentLobby) || pauseRequested(currentLobby) || currentLobby.status !== "started" ||
-      !currentLobby.current_card?.revealed || getBoardTurnKey(currentLobby) !== oldKey) return;
-  let failed = false;
-  // Nicht blockierend: ein langsamer DB-Aufruf darf die Animation nicht festhalten.
-  Promise.resolve(nextTurn(oldKey)).then(result => { failed = result === false; }, () => { failed = true; });
-  const deadline = performance.now() + 3500;
-  while (isLive() && performance.now() < deadline) {
-    if (currentLobby.status !== "started") return;
-    const nextKey = getBoardTurnKey(currentLobby);
-    if (nextKey !== oldKey && music.helperTrackRequested(currentLobby)) {
-      board.dataset.earlyMusicTurnKey = nextKey;
-      return true; // Equalizer-Absenkung während des Teleports auslösen.
-    }
-    if (failed && nextKey === oldKey) return;
-    await new Promise(resolve => setTimeout(resolve, 50));
-  }
-  // Bei einer fehlenden Rückmeldung normal fortfahren; der bestehende
-  // Auto-Next-Turn samt DB-Schutz und Wiederholungen bleibt als Rückfall erhalten.
-}
-
 // Nur die Spielzentrale startet den nächsten Zug – regulär nach vollständiger Animation.
 function scheduleAutomaticNextTurn(board, turnKey) {
   if (currentLobby?.status !== "started" || voteOpen(currentLobby) || pauseActive(currentLobby) || !currentLobby?.current_card?.revealed ||
@@ -2089,6 +2059,7 @@ function scheduleAutomaticNextTurn(board, turnKey) {
 
   async function advance(attempt = 1) {
     if (!isStillCurrent()) return;
+    if(voteOpen(currentLobby)||pauseActive(currentLobby)){delete board.dataset.autoNextTurnKey;return;}
     const ok = await nextTurn(turnKey);
     if (ok === false && isStillCurrent()) {
       if (attempt < 3) {
@@ -2099,7 +2070,7 @@ function scheduleAutomaticNextTurn(board, turnKey) {
     }
   }
 
-  setTimeout(advance, board.dataset.earlyFadeTurnKey === turnKey ? 0 : AUTO_NEXT_TURN_DELAY);
+  setTimeout(advance, AUTO_NEXT_TURN_DELAY);
 }
 
 async function nextTurn(expectedTurnKey) {

@@ -2025,8 +2025,7 @@ window.init3DBoard = function (container) {
       }
       await wait(1600);
       showResult.hidden=true;
-      // iPad: alte Karte stehen lassen, bis der nächste Songlink übergeben wurde.
-      // Windows: kein Hook, der bisherige Fade-out bleibt unverändert.
+      // Den bisherigen Titel nach dem Ausklang beenden, bevor der nächste Zug beginnt.
       if (typeof beforeTeleport === "function") {
         try {
           if (await beforeTeleport() === true) {
@@ -2123,61 +2122,103 @@ window.init3DBoard = function (container) {
     sceneOverlay.innerHTML = `<div class="scene-copy"><div class="scene-kicker">${escapeHtml(kicker)}</div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(sub)}</p></div>`;
     sceneOverlay.hidden = false;
   }
+  // Alle Startkarten bleiben in der gemeinsamen Übersicht sichtbar.
   window.playBoardIntro = async function (starters, state) {
     if (isDealingStartCards) return;
     isDealingStartCards = true;
     const profiles = state.players || [];
-    const count = profiles.length;
     const first = state.activePlayerIndex || 0;
     const received = [];
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const owner = document.createElement("div"); owner.className="start-owner"; owner.hidden=true; root.appendChild(owner);
+    const name = i => profiles[i]?.name || `Spieler ${i+1}`;
+    const rows = starters.length > 4 ? 2 : 1;
+    const cols = Math.max(1, Math.ceil(starters.length / rows));
+    let observer, grid, exitAnimation;
     function update(index) {
       allCards = [...received];
       window.setBoardTurnState({...state,activePlayerIndex:index,players:profiles.map((p,i)=>({...p,score:received.filter(c=>c.playerIndex===i).length,cardsCount:received.filter(c=>c.playerIndex===i).length}))});
       renderAll();
     }
-    let flyer;
+    function layoutGallery() {
+      if (!grid || !sceneAlive()) return;
+      const style=getComputedStyle(grid), gapX=parseFloat(style.columnGap)||0, gapY=parseFloat(style.rowGap)||0;
+      const rowH=(grid.clientHeight-gapY*(rows-1))/rows;
+      const colW=(grid.clientWidth-gapX*(cols-1))/cols;
+      if(rowH<=0||colW<=0)return;
+      const h=Math.max(60,Math.floor(Math.min(rows===1?448:268,rowH-46,(colW-10)/.77)));
+      sceneOverlay.style.setProperty("--deal-card-h",h+"px");
+      sceneOverlay.style.setProperty("--deal-card-w",Math.floor(h*.77)+"px");
+      for(const el of grid.querySelectorAll(".ntb-rev-artist,.ntb-rev-title")){
+        const span=el.firstElementChild;if(!span)continue;
+        span.style.fontSize="";
+        let fs=parseFloat(getComputedStyle(span).fontSize);
+        while(fs>7&&(span.scrollHeight>el.clientHeight+1||span.scrollWidth>el.clientWidth+1)){
+          fs-=.5;span.style.fontSize=fs+"px";
+        }
+      }
+    }
     try {
-      root.classList.add("start-dealing","intro-build");
+      root.classList.add("start-dealing","start-gallery-running");
       window.clearBoardGuess(); update(first);
-      scene("intro","HITSTER DIGITAL","BEREIT?",`${state.modeLabel || "Klassischer Modus"} · ${count} Spieler`);
-      await sceneWait(reduced?300:1750); if (!sceneAlive()) return;
-      sceneOverlay.hidden=true; root.classList.remove("intro-build");
-      for (let i=0;i<starters.length;i++) {
-        if (!sceneAlive()) return;
-        const card=starters[i], idx=card.playerIndex, color=sceneColors[idx%sceneColors.length];
-        root.classList.remove("start-received");root.style.setProperty("--owner",color);owner.style.setProperty("--owner",color);
-        update(idx);
-        owner.innerHTML=`<small>STARTKARTE FÜR</small><strong>${escapeHtml(profiles[idx]?.name || `Spieler ${idx+1}`)}</strong><span>${i+1} / ${starters.length}</span>`;
-        owner.hidden=false;owner.classList.remove("pop");void owner.offsetWidth;owner.classList.add("pop");
-        const stage=root.querySelector(".ntb-center-stage").getBoundingClientRect(), br=root.getBoundingClientRect();
-        const size=Math.max(80,Math.floor(Math.min(560,stage.height-112,stage.width*.57,stage.height-owner.offsetHeight-44)));
-        root.style.setProperty("--start-size",size+"px");
-        const flyWidth=Math.round(size*.77);
-        const x=(br.width-flyWidth)/2, y=stage.top-br.top+(stage.height-size-72)/2+72;
-        owner.style.top=Math.max(stage.top-br.top,y-owner.offsetHeight-16)+"px";
-        flyer=document.createElement("div");flyer.className="start-flying start-feature";flyer.style.setProperty("--owner",color);
-        Object.assign(flyer.style,{width:flyWidth+"px",height:size+"px",left:"0",top:"0"});
-        flyer.innerHTML=`<div class="ntb-center-revealed" style="${cardColorStyle(card)}"><div class="ntb-rev-year">${escapeHtml(card.year||"")}</div><div class="ntb-rev-artist"><span>${escapeHtml(card.artist||"")}</span></div>${cardCoverHtml(card,"ntb-rev-cover")}<div class="ntb-qr-label">AUF SPOTIFY</div><div class="ntb-rev-title"><span>${escapeHtml(card.title||"")}</span></div></div>`;
-        root.appendChild(flyer);
-        flyer.querySelectorAll("button[data-hitster-track]").forEach(button=>button.tabIndex=-1);
-        for(const el of flyer.querySelectorAll(".ntb-rev-artist,.ntb-rev-title")){const span=el.firstElementChild;let f=parseFloat(getComputedStyle(span).fontSize);while(f>8&&(span.scrollHeight>el.clientHeight+1||span.scrollWidth>el.clientWidth+1)){f-=.5;span.style.fontSize=f+"px";}}
-        const center=`translate(${x}px,${y}px) scale(1)`; flyer.style.transform=center;
-        if(!reduced && flyer.animate) await flyer.animate([{opacity:0,transform:`translate(${x+size*.05}px,${y+size*.07}px) scale(.9)`},{opacity:1,transform:center}],{duration:480,easing:"cubic-bezier(.2,.8,.2,1)"}).finished;
-        await sceneWait(reduced?350:1600); if(!sceneAlive())return;
-        const slot=root.querySelector(".ntb-player-pill.active .ntb-mini-slot"),r=slot?.getBoundingClientRect();
-        if(r&&!reduced&&flyer.animate){const scale=.07,tx=r.left+r.width/2-br.left-flyWidth*scale/2,ty=r.top+r.height/2-br.top-size*scale/2;
-          await flyer.animate([{transform:center,opacity:1,offset:0},{transform:`translate(${(x+tx)/2}px,${(y+ty)/2-12}px) scale(.48)`,opacity:1,offset:.55},{transform:`translate(${tx}px,${ty}px) scale(${scale})`,opacity:1,offset:.94},{transform:`translate(${tx}px,${ty}px) scale(.025)`,opacity:0,offset:1}],{duration:1100,easing:"cubic-bezier(.45,0,.2,1)",fill:"forwards"}).finished;}
+      sceneOverlay.className="scene-overlay start-gallery";
+      sceneOverlay.style.setProperty("--deal-cols",cols);
+      sceneOverlay.style.setProperty("--deal-rows",rows);
+      sceneOverlay.innerHTML=`<header class="start-deal-header"><h1>Startkarten</h1><p class="start-deal-progress">0 / ${starters.length} verteilt</p></header>
+        <div class="start-deal-grid"></div><footer class="start-deal-footer" aria-live="polite">Die Karten werden verteilt</footer>`;
+      sceneOverlay.hidden=false;
+      grid=sceneOverlay.querySelector(".start-deal-grid");
+      const progress=sceneOverlay.querySelector(".start-deal-progress");
+      const footer=sceneOverlay.querySelector(".start-deal-footer");
+      const slots=starters.map(card=>{
+        const slot=document.createElement("div");
+        slot.className="start-deal-slot";
+        slot.innerHTML=`<div class="start-deal-name" title="${escapeHtml(name(card.playerIndex))}">${escapeHtml(name(card.playerIndex))}</div>
+          <div class="start-deal-card"><div class="start-deal-flip">
+            <div class="start-deal-back"></div>
+            <div class="start-deal-front" aria-hidden="true"><div class="ntb-center-revealed" style="${cardColorStyle(card)}">
+              <div class="ntb-rev-year">${escapeHtml(card.year||"")}</div><div class="ntb-rev-artist"><span>${escapeHtml(card.artist||"")}</span></div>
+              ${cardCoverHtml(card,"ntb-rev-cover")}<div class="ntb-qr-label">AUF SPOTIFY</div><div class="ntb-rev-title"><span>${escapeHtml(card.title||"")}</span></div>
+            </div></div></div></div>`;
+        slot.querySelectorAll("button[data-hitster-track]").forEach(button=>button.tabIndex=-1);
+        grid.appendChild(slot);return slot;
+      });
+      layoutGallery();
+      if(typeof ResizeObserver==="function"){observer=new ResizeObserver(layoutGallery);observer.observe(grid);}
+      window.addEventListener("resize",layoutGallery);
+      await sceneWait(reduced?400:1100);
+      for(let i=0;i<starters.length;i++){
         if(!sceneAlive())return;
-        received.push(card);root.classList.add("start-received");update(idx);flyer.remove();flyer=null;
-        root.querySelector(".ntb-player-pill.active")?.classList.add("start-receive-pulse");owner.querySelector("span").textContent="✓ Erhalten";await sceneWait(reduced?200:650);owner.hidden=true;
+        const card=starters[i], slot=slots[i];
+        footer.textContent=`Startkarte für ${name(card.playerIndex)}`;
+        slot.classList.add("dealing");
+        await sceneWait(reduced?120:320);if(!sceneAlive())return;
+        slot.classList.add("revealed");
+        await sceneWait(reduced?100:680);if(!sceneAlive())return;
+        slot.querySelector(".start-deal-front").setAttribute("aria-hidden","false");
+        received.push(card);update(card.playerIndex);
+        progress.textContent=`${received.length} / ${starters.length} verteilt`;
+        await sceneWait(reduced?650:1500);
+        slot.classList.remove("dealing");
       }
       if(!sceneAlive())return;
-      update(first); root.classList.add("start-dock-in");root.classList.remove("start-dealing");root.style.removeProperty("--owner");root.style.removeProperty("--start-size"); renderAll();
-      scene("start-call","RUNDE 1","LOS GEHT’S!",`${profiles[first]?.name || "Spieler"} beginnt`);await sceneWait(reduced?250:950);
+      slots[starters.findIndex(c=>c.playerIndex===first)]?.classList.add("next-player");
+      footer.textContent=`${name(first)} beginnt`;
+      await sceneWait(reduced?1000:2700);if(!sceneAlive())return;
+      update(first);
+      root.classList.add("start-dock-in");
+      root.classList.remove("start-dealing","start-gallery-running");
+      renderAll();
+      if(!reduced&&sceneOverlay.animate){
+        exitAnimation=sceneOverlay.animate([{opacity:1},{opacity:0}],{duration:700,easing:"ease-in-out",fill:"forwards"});
+        await exitAnimation.finished.catch(()=>{});
+      }
     } finally {
-      flyer?.remove();owner.remove();sceneOverlay.hidden=true;root.classList.remove("start-dealing","intro-build","start-received","start-dock-in");root.style.removeProperty("--owner");root.style.removeProperty("--start-size");isDealingStartCards=false;
+      observer?.disconnect();window.removeEventListener("resize",layoutGallery);
+      sceneOverlay.hidden=true;exitAnimation?.cancel();
+      sceneOverlay.className="scene-overlay";sceneOverlay.replaceChildren();
+      for(const prop of ["--deal-cols","--deal-rows","--deal-card-h","--deal-card-w"])sceneOverlay.style.removeProperty(prop);
+      root.classList.remove("start-dealing","start-gallery-running","start-dock-in");
+      isDealingStartCards=false;
       if(sceneAlive()){allCards=[...starters];window.setBoardTurnState({...state,activePlayerIndex:first});renderAll();}
     }
   };
