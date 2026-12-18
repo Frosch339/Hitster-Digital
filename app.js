@@ -1,5 +1,5 @@
 // ==========================================
-// HITSTER DIGITAL – SPIELVERBINDUNG
+// MUSIC MIX – SPIELVERBINDUNG
 // ==========================================
 
 const SUPABASE_URL = "https://emxuwtoysqizvazvylyb.supabase.co";
@@ -146,7 +146,7 @@ function escapeHtml(text) {
 function renderCardBackDesign(song) {
   const qrContent = song?.spotifyId
     ? `https://open.spotify.com/track/${song.spotifyId}`
-    : "HITSTER DIGITAL";
+    : "MUSIC MIX";
 
   return `
     <div class="hitster-card-rings">
@@ -344,11 +344,10 @@ function showStartseite() {
   app.innerHTML = `
     <div class="logo">♫</div>
     <p class="untertitel">DAS MUSIKSPIEL</p>
-    <h1>Hitster <span>Digital</span></h1>
+    <h1>Music <span>Mix</span></h1>
 
     <p class="beschreibung">
-      Erkenne die Songs, ordne sie auf deiner Zeitleiste ein
-      und finde heraus, wer die Musikgeschichte am besten kennt.
+      Teste dein Musikwissen und finde heraus, wer die Musikgeschichte am besten kennt.
     </p>
 
     <button id="create-game">Spiel erstellen</button>
@@ -689,7 +688,7 @@ async function showHostLobby(code) {
   app.innerHTML = `
     <div class="hl-scene" aria-hidden="true"><div class="hl-poly a"></div><div class="hl-poly b"></div><div class="hl-poly c"></div><div class="hl-orbit"></div><div class="hl-gridfloor"></div></div>
     <header class="hl-header">
-      <div class="hl-brand"><div class="hl-brand-disc" aria-hidden="true">♫</div><div><small>MUSIK · ZEIT · SPIEL</small><h1>Die Spielrunde</h1></div></div>
+      <div class="hl-brand"><div class="hl-brand-disc" aria-hidden="true">♫</div><div><small>DAS MUSIKSPIEL</small><h1>Music Mix</h1></div></div>
       <div class="hl-wait"><span class="hl-dot"></span> LOBBY GEÖFFNET</div>
     </header>
     <div class="lobby-layout">
@@ -909,7 +908,7 @@ body:has(#app > .hp),#app:has(>.hp){background:#0d0b10;}
   window.HitsterCardQR.raiseTheme();
 }
 function phoneHeader(tag, gold=false){
-  return `<div class="hp-ambient" aria-hidden="true"><i></i><i></i><i></i></div><header class="hp-header"><div class="hp-brand">♫ HITSTER <b>DIGITAL</b></div><span class="hp-tag ${gold?'gold':''}">${tag}</span></header>`;
+  return `<div class="hp-ambient" aria-hidden="true"><i></i><i></i><i></i></div><header class="hp-header"><div class="hp-brand">♫ MUSIC <b>MIX</b></div><span class="hp-tag ${gold?'gold':''}">${tag}</span></header>`;
 }
 function renderPhoneLobbyPlayers(players){
   const list=app.querySelector("#hp-players"); if(!list) return;

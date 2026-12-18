@@ -1,4 +1,4 @@
-/* Hitster Digital – Musikeinstellungen und optionaler automatischer Wiedergabetest */
+/* Music Mix – Musikeinstellungen und optionaler automatischer Wiedergabetest */
 (() => {
   'use strict';
   const CLIENT_ID = 'fc0ca59e363f454ca125c7dcdf6b723c';
@@ -213,7 +213,7 @@
           <p class="hm-feedback" data-hm="window-status" role="status" aria-live="polite">Noch kein Fenster angefordert.</p>
           <button type="button" class="hm-link" data-hm="window-reopen">Spotify-Fenster erneut öffnen</button>
           <p class="hm-note" data-hm="helper-note" hidden>Auf dem iPad in der Chrome-Lobby den Link „Musik-Hilfsseite öffnen“ gedrückt halten, „In neuem Fenster öffnen“ wählen und dort den Musik-Tab vorbereiten. Nach der Vorbereitung zur Lobby zurückkehren und Vollbild aktivieren. Beide Fenster und den Musik-Tab offen lassen.</p>
-          <p class="hm-note" data-hm="receiver-note" hidden>Am iPad Chrome separat öffnen: <strong>frosch339.github.io/Hitster-Digital/musikempfaenger.html</strong>. Dort den Lobby-Code eingeben, Spotify öffnen und in ein eigenes Chrome-Fenster verschieben. Danach zur Web-App wechseln. Beide Chrome-Fenster geöffnet lassen. Keine eigene Spotify-Web-API; Hintergrundbetrieb noch nicht garantiert.</p>
+          <p class="hm-note" data-hm="receiver-note" hidden>Am iPad Chrome separat öffnen: <strong>${new URL('musikempfaenger.html',location.href).href.replace(/^https?:\/\//,'')}</strong>. Dort den Lobby-Code eingeben, Spotify öffnen und in ein eigenes Chrome-Fenster verschieben. Danach zur Web-App wechseln. Beide Chrome-Fenster geöffnet lassen. Keine eigene Spotify-Web-API; Hintergrundbetrieb noch nicht garantiert.</p>
           <p class="hm-note" data-hm="board-note">Das Fenster wird auf der Spielzentrale (PC oder Tablet) angefordert. Falls der Browser es blockiert, dort einmal auf „Spotify-Fenster öffnen“ tippen. Bei Bedarf dort bei Spotify anmelden und zum Spiel zurückkehren. Die Anmeldung und tatsächliche Wiedergabe können wir nicht überprüfen. Autoplay ist nicht garantiert; die Spotify-Nutzungsbedingungen gelten weiterhin.</p>
         </div>
         <div data-hm="app">
@@ -576,7 +576,7 @@
     const panel=document.createElement('section');panel.className='hm-panel';panel.hidden=true;
     panel.innerHTML=`<h2>♫ iPad – Musik-Hilfsseite</h2><p class="hm-note">Link gedrückt halten, „In neuem Fenster öffnen“ auswählen. Dort Musik-Tab vorbereiten. Danach zurück zur Lobby und Vollbild aktivieren.</p><a class="hm-link" data-helper-link target="_blank" rel="noopener">Musik-Hilfsseite öffnen</a><p class="hm-feedback" data-helper-status role="status">Noch nicht verbunden.</p><button class="hm-link" type="button" data-helper-ping>Verbindung prüfen</button>`;
     container.appendChild(panel);
-    const url=new URL('musik-hilfsseite.html?v=2',location.href);url.searchParams.set('helper',h.id);
+    const url=new URL('musik-hilfsseite.html?v=3',location.href);url.searchParams.set('helper',h.id);
     panel.querySelector('[data-helper-link]').href=url.href;
     const ping=()=>{helperSend('ping',{prepare:true});helperStatus();};
     panel.querySelector('[data-helper-ping]').onclick=ping;
@@ -830,7 +830,7 @@
     clearTimeout(webTimer);
     webTimer = null; webTurnKey = null; webLatest = null; webFinished = false; webEarlyFade = null; webNextTiming = null;
   }
-  // Nur die von Hitster geöffnete Fensterreferenz behalten. Nicht neu öffnen
+  // Nur die von Music Mix geöffnete Fensterreferenz behalten. Nicht neu öffnen
   // oder fokussieren, solange sie erreichbar ist. Eine leere Seite entlädt
   // den Web Player bei Spielende, ohne das Browserfenster zu schließen.
   function parkWebWindow() {
