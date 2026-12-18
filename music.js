@@ -623,7 +623,7 @@
     if(h.turn===key)return;
     const first=h.turn===null, quiet=!first&&h.stoppedKey===h.turn;
     finishHelperInterlude(false);h.stoppedKey=null;h.turn=key;clearTimeout(h.timer);
-    const delay=first?1500:quiet?QUIET_TRACK_DELAY:IPAD_TRACK_DELAY;
+    const delay=lobby.game_state?.quiz?450:first?1500:quiet?QUIET_TRACK_DELAY:IPAD_TRACK_DELAY;
     h.nextTiming=quiet?{key,songAt:performance.now()+delay}:null;
     h.timer=setTimeout(()=>{
       h.timer=null;
@@ -1022,9 +1022,9 @@
     webEarlyFade = null;
     webTurnKey = key;
     clearTimeout(webTimer);
-    const delay = first ? 1500 : quiet ? QUIET_TRACK_DELAY : early ? Math.max(0, NEXT_TRACK_DELAY - (performance.now() - early.at)) : NEXT_TRACK_DELAY;
+    const delay = lobby.game_state?.quiz ? 450 : first ? 1500 : quiet ? QUIET_TRACK_DELAY : early ? Math.max(0, NEXT_TRACK_DELAY - (performance.now() - early.at)) : NEXT_TRACK_DELAY;
     webNextTiming = (early||quiet) ? { key, songAt:performance.now() + delay, centerDelay:quiet?QUIET_CENTER_DELAY:0 } : null;
-    if(!first && !early && !quiet && webAvailable()) audioFade();
+    if(!lobby.game_state?.quiz && !first && !early && !quiet && webAvailable()) audioFade();
     webTimer = setTimeout(() => {
       webTimer = null;
       if (webCode !== code || webSession !== session || webLatest?.key !== key || webLatest.revealed || webFinished) return;

@@ -31,7 +31,8 @@ const GAME_MODES = Object.freeze({
   classic: Object.freeze({
     label: "Klassisch – alle Songs",
     getSongs: songs => songs
-  })
+  }),
+  ...Object.fromEntries(Object.entries(window.MixModesCore.MODES).map(([id,m])=>[id,{label:m.label,getSongs:window.MixModesCore.pool}]))
 });
 
 function isKnownGameMode(mode) {
@@ -95,9 +96,9 @@ async function ensureProfile(){
 }
 function statsFor(lobby,id){return {correct:0,wrong:0,earned:0,skipped:0,...(lobby.game_state?.stats?.[id]||{})};}
 function bumpStat(state,id,key){const old=state.stats?.[id]||{};state.stats={...state.stats,[id]:{...old,[key]:(Number(old[key])||0)+1}};}
-function statTiles(s,overall=false){
+function statTiles(s,overall=false,quizMode=false){
   const c=Number(s.correct)||0,w=Number(s.wrong)||0;
-  const values=[...(overall?[[s.games||0,'Spiele'],[s.wins||0,'Siege']]:[]),[c+w?Math.round(c/(c+w)*100)+' %':'–','Trefferquote'],[c,'Richtig eingeordnet'],[w,'Falsch eingeordnet'],[s.earned||0,'Tokens verdient'],[s.skipped||0,'Songs übersprungen']];
+  const values=[...(overall?[[s.games||0,'Spiele'],[s.wins||0,'Siege']]:[]),[c+w?Math.round(c/(c+w)*100)+' %':'–','Trefferquote'],[c,overall||quizMode?'Richtige Antworten':'Richtig eingeordnet'],[w,overall||quizMode?'Falsche Antworten':'Falsch eingeordnet'],...(quizMode?[]:[[s.earned||0,'Tokens verdient'],[s.skipped||0,'Songs übersprungen']])];
   return `<div class="hp-stat-grid">${values.map(([v,label])=>`<div><strong>${escapeHtml(v)}</strong><small>${escapeHtml(label)}</small></div>`).join('')}</div>`;
 }
 function profilePanel(){return `<details class="hp-panel hp-profile"><summary>Mein Profil &amp; Gesamtstatistik</summary><div data-profile-total class="hp-note">Öffnen, um die Gesamtstatistik zu laden.</div><button type="button" class="hp-secondary" data-profile-code>Wiederherstellungscode anzeigen</button><div data-profile-secret hidden><p class="hp-note">Privat aufbewahren. Wer diesen Code kennt, kann dein Profil wiederherstellen.</p><input readonly aria-label="Wiederherstellungscode" data-profile-value><button type="button" class="hp-secondary" data-profile-copy>Code kopieren</button></div></details>`;}
@@ -218,6 +219,7 @@ function subscribeToLobby(code) {
       payload => {
         if (currentChannel !== channel) return;
         updatesSeen++;
+        if(payload.new?.game_state?.quiz && currentLobby?.game_state?.quiz && sameGame(currentLobby,payload.new) && payload.new.game_state.quiz.rev < currentLobby.game_state.quiz.rev)return;
         currentLobby = payload.new;
         handleLobbyUpdate(code, payload.new);
       }
@@ -808,7 +810,7 @@ function renderHostLobby(players, status) {
     list.dataset.signature = signature;
   }
   if (count) count.textContent = `${players.length} / 8`;
-  const settings=document.getElementById('hl-game-settings');if(settings){const gs=currentLobby?.game_state||{};settings.innerHTML=`<small>SPIELEINSTELLUNGEN</small><div>Ziel: <strong>${Number(gs.target_cards)||10} Karten</strong></div><div>Tokens: <strong>${gs.tokens_enabled===false?'Aus':'Aktiv · '+Number(gs.start_tokens??2)+' Starttokens'}</strong></div>`;}
+  const settings=document.getElementById('hl-game-settings');if(settings){const gs=currentLobby?.game_state||{};settings.innerHTML=window.MixModesCore.known(gs.game_mode)?`<small>SPIELEINSTELLUNGEN</small><div>Modus: <strong>${escapeHtml(GAME_MODES[gs.game_mode].label)}</strong></div><div>Runden: <strong>${Number(gs.target_cards)||10}</strong></div>`:`<small>SPIELEINSTELLUNGEN</small><div>Ziel: <strong>${Number(gs.target_cards)||10} Karten</strong></div><div>Tokens: <strong>${gs.tokens_enabled===false?'Aus':'Aktiv · '+Number(gs.start_tokens??2)+' Starttokens'}</strong></div>`;}
   if (statusText) statusText.textContent = players.length ? "Der Spielleiter startet die Runde am Smartphone." : "Sobald Spieler beitreten, erscheinen sie hier.";
 }
 
@@ -1048,7 +1050,7 @@ function showJoinedPage(code) {
   app.innerHTML = `<div class="hp hp-lobby">${phoneHeader('<span class="hp-pulse"></span> &nbsp; LOBBY '+escapeHtml(code))}
     <div class="hp-content"><div class="hp-hero"><div class="hp-kicker">${isHost?'Du bist Spielleiter':'Du bist verbunden'}</div><h1>Hallo, ${escapeHtml(currentPlayer.name)}!</h1><p>${isHost?'Mach die Runde startklar.':'Warte, bis der Spielleiter startet.'}</p></div>
     <div class="hp-panel"><div class="hp-heading"><h2>Mitspieler</h2><small id="hp-count"></small></div><div class="hp-avatars" id="hp-players" aria-live="polite"></div></div>
-    ${isHost?`<div class="hp-panel"><div class="hp-heading"><h2>Spieleinstellungen</h2></div><div class="hp-fields"><div class="hp-field"><label for="game-mode">Spielmodus</label><select id="game-mode" aria-describedby="game-mode-hint">${Object.entries(GAME_MODES).map(([id,mode])=>`<option value="${escapeHtml(id)}">${escapeHtml(id===DEFAULT_GAME_MODE?'Klassisch':mode.label)}</option>`).join('')}</select></div><div class="hp-field"><label for="target-cards">Karten zum Sieg</label><select id="target-cards">${[5,10,15,20].map(n=>`<option value="${n}">${n} Karten</option>`).join('')}</select></div></div><div class="hp-field" style="margin-top:12px"><label><input id="tokens-enabled" type="checkbox" checked style="width:auto;vertical-align:middle;margin-right:6px"> Tokensystem</label><label for="start-tokens">Starttokens pro Spieler</label><select id="start-tokens">${[0,1,2,3].map(n=>`<option value="${n}" ${n===2?'selected':''}>${n}</option>`).join('')}</select></div><p id="game-mode-hint" class="hp-note">Weitere Themen können später ergänzt werden.</p></div><div id="music-settings"></div>`:`<div class="hp-panel"><h2><span class="hp-pulse"></span> &nbsp; Gleich geht’s los</h2><p class="hp-note">Dein Spielleiter bereitet die Runde vor.</p></div>`}
+    ${isHost?`<div class="hp-panel"><div class="hp-heading"><h2>Spieleinstellungen</h2></div><div class="hp-fields"><div class="hp-field"><label for="game-mode">Spielmodus</label><select id="game-mode" aria-describedby="game-mode-hint">${Object.entries(GAME_MODES).map(([id,mode])=>`<option value="${escapeHtml(id)}">${escapeHtml(id===DEFAULT_GAME_MODE?'Klassisch':mode.label)}</option>`).join('')}</select></div><div class="hp-field"><label for="target-cards">Karten zum Sieg</label><select id="target-cards">${[5,10,15,20].map(n=>`<option value="${n}">${n} Karten</option>`).join('')}</select></div></div><div id="mm-token-options" class="hp-field" style="margin-top:12px"><label><input id="tokens-enabled" type="checkbox" checked style="width:auto;vertical-align:middle;margin-right:6px"> Tokensystem</label><label for="start-tokens">Starttokens pro Spieler</label><select id="start-tokens">${[0,1,2,3].map(n=>`<option value="${n}" ${n===2?'selected':''}>${n}</option>`).join('')}</select></div><p id="game-mode-hint" class="hp-note">Weitere Themen können später ergänzt werden.</p></div><div id="music-settings"></div>`:`<div class="hp-panel"><h2><span class="hp-pulse"></span> &nbsp; Gleich geht’s los</h2><p class="hp-note">Dein Spielleiter bereitet die Runde vor.</p></div>`}
     ${profilePanel()}<button id="leave-game" class="hp-secondary">Lobby verlassen</button></div><footer class="hp-foot">${isHost?'<button id="start-game" class="hp-action">Spiel starten →</button>':'<p><span class="hp-pulse"></span> &nbsp; Warte auf den Spielleiter</p>'}</footer></div>`;
   renderPhoneLobbyPlayers(currentLobby?.players || [currentPlayer]);
   bindProfilePanel(app);
@@ -1066,10 +1068,18 @@ function showJoinedPage(code) {
     const tokenToggle=document.querySelector('#tokens-enabled'), tokenStart=document.querySelector('#start-tokens');
     tokenToggle.checked=currentLobby?.game_state?.tokens_enabled!==false;
     tokenStart.value=String(currentLobby?.game_state?.start_tokens??2);
-    tokenStart.disabled=!tokenToggle.checked;
+    const refreshModeSettings=()=>{
+      const mode=document.querySelector('#game-mode').value, quizMode=window.MixModesCore.known(mode);
+      document.querySelector('label[for="target-cards"]').textContent=quizMode?'Runden':'Karten zum Sieg';
+      for(const option of document.querySelector('#target-cards').options)option.textContent=option.value+(quizMode?' Runden':' Karten');
+      document.querySelector('#mm-token-options').hidden=quizMode;
+      document.querySelector('#game-mode-hint').textContent=quizMode?window.MixModesCore.MODES[mode].hint:'Weitere Themen können später ergänzt werden.';
+      tokenStart.disabled=quizMode||!tokenToggle.checked;
+    };
+    refreshModeSettings();
     let settingsQueue=Promise.resolve();
     const syncSettings=()=>{
-      tokenStart.disabled=!tokenToggle.checked;
+      refreshModeSettings();
       const options={target_cards:Number(document.querySelector('#target-cards').value),game_mode:document.querySelector('#game-mode').value,tokens_enabled:tokenToggle.checked,start_tokens:Number(tokenStart.value)};
       const hostId=currentPlayer?.id;
       settingsQueue=settingsQueue.catch(()=>{}).then(async()=>{
@@ -1143,6 +1153,17 @@ async function startGame(code, targetCards = 10, gameMode = DEFAULT_GAME_MODE, t
     }
     if (["window", "receiver", "helper"].includes(playbackMode) && ((lobby.game_state?.music_window?.target || "window") !== playbackMode || lobby.game_state?.music_window?.action !== "open" || lobby.game_state.music_window.status !== "open" || lobby.game_state.music_window.request_id !== window.HitsterMusicSettings?.getWindowRequestId())) {
       throw new Error(playbackMode === "helper" ? "Bitte zuerst die Musik-Hilfsseite am iPad öffnen und den Musik-Tab vorbereiten. Auf die Rückmeldung am Handy warten." : playbackMode === "receiver" ? "Bitte zuerst den Chrome-Musikempfänger verbinden, Spotify öffnen und auf die Rückmeldung am Handy warten." : "Bitte zuerst das Spotify-Fenster auf der Spielzentrale öffnen und auf die Rückmeldung am Handy warten.");
+    }
+
+    if(window.MixModesCore.known(gameMode)){
+      if(!["window","helper"].includes(playbackMode))throw Error("Für diesen Modus bitte PC / Laptop oder die iPad-Musik-Hilfsseite verwenden.");
+      const patch=window.MixModesCore.create(gameMode,songPool,players,targetCards,playbackMode,createId());
+      patch.game_state.classic_tokens_enabled=Boolean(tokensEnabled);
+      patch.game_state.classic_start_tokens=Number(startTokens);
+      const {data,error}=await db.from("game_lobbies").update(patch).eq("id",lobby.id).eq("status","waiting").eq("players",JSON.stringify(players)).select("id");
+      if(error)throw error;
+      if(!data?.length)throw Error("Die Lobby hat sich verändert. Bitte erneut starten.");
+      return;
     }
 
     // Songs mischen
@@ -1301,6 +1322,7 @@ function renderTabletGame() {
   ensureBoardFullscreenButton();
   const lobby = currentLobby;
   if (!lobby) return;
+  if(window.MixModesUI.isQuiz(lobby)){window.MixModesUI.renderBoard(lobby);return;}
 
   if (!lobby.game_state?.intro_pending) window.HitsterMusicSettings?.syncWindowGame(lobby);
 
@@ -1534,8 +1556,8 @@ function renderGameResults(lobby) {
     const remaining=places.slice(3);
     app.innerHTML = `<section id="hitster-results" class="hr-screen hr-podium-screen" aria-label="Endergebnis">
       <div class="hr-halo" aria-hidden="true"></div><header class="hr-head"><p class="hr-kicker">SPIEL BEENDET</p><h1 class="hr-title">${winners.length>1?'Gleichstand':'SIEGER'}</h1><p class="hr-winner">${escapeHtml(winnerText)}</p></header>
-      <div class="hr-podium">${podium.map(p=>`<div class="hr-place hr-place-${Math.min(3,p.place)}" style="--delay:${p.place===1?1.8:p.place===2?1:.2}s"><div class="hr-person">${p.place===1?'<span class="hr-crown" aria-hidden="true">♛</span>':''}<strong>${escapeHtml(p.name)}</strong><small>${p.cards} Karten</small></div><div class="hr-block"><b>${p.place}</b></div></div>`).join('')}</div>
-      ${remaining.length?`<div class="hr-rest">${remaining.map(p=>`<div class="hr-rest-row"><b>${p.place}.</b><span>${escapeHtml(p.name)}</span><strong>${p.cards} Karten</strong></div>`).join('')}</div>`:''}
+      <div class="hr-podium">${podium.map(p=>`<div class="hr-place hr-place-${Math.min(3,p.place)}" style="--delay:${p.place===1?1.8:p.place===2?1:.2}s"><div class="hr-person">${p.place===1?'<span class="hr-crown" aria-hidden="true">♛</span>':''}<strong>${escapeHtml(p.name)}</strong><small>${p.cards} ${lobby.game_state?.quiz?"Punkte":"Karten"}</small></div><div class="hr-block"><b>${p.place}</b></div></div>`).join('')}</div>
+      ${remaining.length?`<div class="hr-rest">${remaining.map(p=>`<div class="hr-rest-row"><b>${p.place}.</b><span>${escapeHtml(p.name)}</span><strong>${p.cards} ${lobby.game_state?.quiz?"Punkte":"Karten"}</strong></div>`).join('')}</div>`:''}
       <p class="hr-footer" id="hr-footer" role="status"></p>
     </section>`;
     screen = document.querySelector("#hitster-results");
@@ -1586,7 +1608,7 @@ async function returnToSameLobby(code, session) {
       const choices = resultChoices(lobby);
       let players = (lobby.players || []).filter(p => choices[p.id] !== "leave");
       if (players.length && !players.some(p => p.isHost)) players = players.map((p,i) => ({...p,isHost:i===0}));
-      const {data,error} = await db.from("game_lobbies").update({status:"waiting",players,timelines:{},current_card:null,game_deck:[],round_number:1,current_player_index:0,game_state:{target_cards:lobby.game_state?.target_cards || 10,game_mode:getLobbyGameMode(lobby),tokens_enabled:lobby.game_state?.tokens_enabled!==false,start_tokens:lobby.game_state?.start_tokens??2}})
+      const {data,error} = await db.from("game_lobbies").update({status:"waiting",players,timelines:{},current_card:null,game_deck:[],round_number:1,current_player_index:0,game_state:{target_cards:lobby.game_state?.target_cards || 10,game_mode:getLobbyGameMode(lobby),tokens_enabled:lobby.game_state?.quiz?lobby.game_state.classic_tokens_enabled!==false:lobby.game_state?.tokens_enabled!==false,start_tokens:lobby.game_state?.quiz?(lobby.game_state.classic_start_tokens??2):(lobby.game_state?.start_tokens??2)}})
         .eq("id",lobby.id).eq("status","finished").eq("game_state",JSON.stringify(lobby.game_state)).eq("players",JSON.stringify(lobby.players)).select("*");
       if (error) throw error;
       if (data?.length) {
@@ -1618,7 +1640,7 @@ function renderPhoneResults(lobby) {
   let panel=document.querySelector("#hr-phone");
   if (!panel || panel.dataset.session!==session) {
     ensurePhoneDesign();
-    app.innerHTML=`<div class="hp hp-result" id="hr-phone">${phoneHeader('SPIEL BEENDET')}<div class="hp-content"><div class="hp-hero"><div class="hp-kicker">${rank===1?'Herzlichen Glückwunsch':'Endergebnis'}</div><h1>${rank!==null?rank+'. Platz':'Spiel beendet'}</h1><p>${myResult?.cards||0} Karten · ${escapeHtml(me.name)}</p></div><div class="hp-panel"><h2>Deine Spielstatistik</h2>${statTiles(statsFor(lobby,me.id))}</div>${profilePanel()}</div><footer class="hp-foot"><button id="hr-again" class="hp-action" type="button">Neue Runde</button><button id="hr-leave" class="hp-secondary" type="button">Lobby verlassen</button><p class="hr-phone-note hp-note" id="hr-phone-note" role="status"></p></footer></div>`;
+    app.innerHTML=`<div class="hp hp-result" id="hr-phone">${phoneHeader('SPIEL BEENDET')}<div class="hp-content"><div class="hp-hero"><div class="hp-kicker">${rank===1?'Herzlichen Glückwunsch':'Endergebnis'}</div><h1>${rank!==null?rank+'. Platz':'Spiel beendet'}</h1><p>${myResult?.cards||0} ${lobby.game_state?.quiz?"Punkte":"Karten"} · ${escapeHtml(me.name)}</p></div><div class="hp-panel"><h2>Deine Spielstatistik</h2>${statTiles(statsFor(lobby,me.id),false,Boolean(lobby.game_state?.quiz))}</div>${profilePanel()}</div><footer class="hp-foot"><button id="hr-again" class="hp-action" type="button">Neue Runde</button><button id="hr-leave" class="hp-secondary" type="button">Lobby verlassen</button><p class="hr-phone-note hp-note" id="hr-phone-note" role="status"></p></footer></div>`;
     bindProfilePanel(app);
     panel=document.querySelector("#hr-phone"); panel.dataset.session=session;
     panel.querySelector("#hr-again").onclick=()=>saveResultChoice(lobby.code,session,"again");
@@ -1772,6 +1794,7 @@ function phonePauseUI(lobby){
 function renderPhoneGame() {
   const lobby = currentLobby;
   if (!lobby || !currentPlayer) return;
+  if(window.MixModesUI.isQuiz(lobby)){window.MixModesUI.renderPhone(lobby);return;}
 
   const players = lobby.players || [];
   const timelines = lobby.timelines || {};
