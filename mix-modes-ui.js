@@ -14,10 +14,11 @@
   const onBoard=()=>currentView==="tablet-game"&&!currentPlayer;
   const session=lobby=>String(lobby.game_state.round_session);
   const trackKey=lobby=>JSON.stringify([session(lobby),lobby.round_number,lobby.current_card?.song?.spotifyId]);
-  const stageKey=lobby=>JSON.stringify([session(lobby),lobby.round_number,quiz(lobby).stage,quiz(lobby).buzzer]);
+  const displayStage=q=>q.stage==="reveal-fade"?"reveal":q.stage;
+  const stageKey=lobby=>JSON.stringify([session(lobby),lobby.round_number,displayStage(quiz(lobby)),quiz(lobby).buzzer]);
   const isPaused=lobby=>Boolean(lobby.game_state.pause);
   const left=lobby=>Math.max(0,isPaused(lobby)?Number(lobby.game_state.pause.remaining)||0:quiz(lobby).endsAt-Date.now());
-  const phaseLabel=q=>({intro:"Mach dich bereit",prepare:"Nächster Song",guess:"Schätzrunde",buzz:"Buzzer frei", "duel-answer":"Antwort läuft","clip-a":"Song A", "fade-a":"Song A endet",gap:"Kurze Pause","prepare-b":"Song B", "clip-b":"Song B","fade-b":"Song B endet",choose:"Entscheide dich","fade-result":"Auswertung",reveal:"Auflösung",finished:"Spiel beendet"}[q.stage]||"");
+  const phaseLabel=q=>({intro:"Mach dich bereit",prepare:"Nächster Song",guess:"Schätzrunde",buzz:"Buzzer frei", "duel-answer":"Antwort läuft","clip-a":"Song A", "fade-a":"Song A endet",gap:"Kurze Pause","prepare-b":"Song B", "clip-b":"Song B","fade-b":"Song B endet",choose:"Entscheide dich","fade-result":"Auswertung",reveal:"Auflösung","reveal-fade":"Auflösung",interlude:"Nächste Runde",finished:"Spiel beendet"}[q.stage]||"");
   const taskLabel=q=>q.question.task==="title"?"Titel":"Interpret";
   const taskObject=q=>q.question.task==="title"?"Titel":"Interpreten";
   const ids=lobby=>lobby.players.map(p=>p.id);
@@ -29,21 +30,22 @@
     if(audioSession!==session(lobby)){audioSession=session(lobby);audioStopKey="";audioFadeKey="";}
     if(q.stage==="intro")return;
     if(lobby.status==="finished"){m.syncWindowGame(lobby);return;}
-    // Bei einer Pause in der stillen Auswahlphase keine fremde Audio-Sitzung pausieren.
+    // In einer tatsächlich stillen Phase keine fremde Audio-Sitzung pausieren.
     const mutedPause=isPaused(lobby)&&!core.isPlaying(q);
     const audioLobby=mutedPause?{...lobby,game_state:{...lobby.game_state,pause:null}}:lobby;
     m.syncWindowGame(audioLobby);
     const key=trackKey(lobby);
-    if(["fade-a","fade-b","fade-result"].includes(q.stage)&&audioFadeKey!==key){
+    if(["fade-a","fade-b","fade-result","reveal-fade"].includes(q.stage)&&audioFadeKey!==key){
       audioFadeKey=key;m.beginWindowRevealFade?.(lobby);
     }
-    if(["gap","choose","reveal"].includes(q.stage)&&audioStopKey!==key){
+    const stopStage=state=>["gap","interlude"].includes(quiz(state).stage)||(["choose","reveal"].includes(quiz(state).stage)&&state.current_card?.revealed);
+    if(stopStage(lobby)&&audioStopKey!==key){
       audioStopKey=key;
       // Ende der Fade-Phase: eigenes Spotify-Fenster entladen, offen lassen.
       Promise.resolve(m.endTurnPlayback?.(audioLobby)).then(ok=>{
         if(ok)return;
         setTimeout(()=>{
-          if(!onBoard()||!isQuiz(currentLobby)||currentLobby.status!=="started"||trackKey(currentLobby)!==key||!["gap","choose","reveal"].includes(quiz(currentLobby).stage)||isPaused(currentLobby))return;
+          if(!onBoard()||!isQuiz(currentLobby)||currentLobby.status!=="started"||trackKey(currentLobby)!==key||!stopStage(currentLobby)||isPaused(currentLobby))return;
           Promise.resolve(m.endTurnPlayback?.(currentLobby)).catch(console.warn);
         },750);
       }).catch(console.warn);
@@ -151,8 +153,8 @@
     const q=quiz(lobby), top=Math.max(0,...Object.values(q.scores));
     return lobby.players.map((p,i)=>{
       const points=q.scores[p.id]||0,has=ownAnswer(lobby,p.id),locked=q.locked?.includes(p.id),buzz=q.buzzer===p.id;
-      const won=q.stage==="reveal"&&(q.summary?.answers[p.id]?.points||0)>0;
-      const status=q.stage==="reveal"?won?"+"+q.summary.answers[p.id].points:"":q.mode==="duel"?buzz?"Am Buzzer":locked?"Versuch vorbei":"":has?"Bereit":"";
+      const won=displayStage(q)==="reveal"&&(q.summary?.answers[p.id]?.points||0)>0;
+      const status=displayStage(q)==="reveal"?won?"+"+q.summary.answers[p.id].points:"":q.mode==="duel"?buzz?"Am Buzzer":locked?"Versuch vorbei":"":has?"Bereit":"";
       return `<div class="mm-score ${won?"won":""} ${buzz?"buzzed":""}" style="--player:${["#e2b27a","#87cee8","#d2b3f4","#9fdab7","#f2aaab","#c9c5eb","#e2d991","#8fc5ba"][i%8]}"><div class="mm-avatar">${esc(Array.from(p.name||"?")[0].toUpperCase())}</div><div class="mm-score-text"><strong>${esc(p.name)}</strong><small>${status||"&nbsp;"}</small></div><b>${points}</b></div>`;
     }).join("");
   }
@@ -160,7 +162,8 @@
     return `<article class="mm-compare-card ${active?"active":""} ${reveal?"open":""} ${correct?"older":""} ${letter.toLowerCase()}"><div class="mm-compare-inner">${reveal?`<span class="mm-compare-letter">Song ${letter}</span><strong class="mm-compare-year">${esc(song.year)}</strong>${songLine(song)}${correct?'<div class="mm-older">Älterer Song</div>':""}`:`<div class="mm-compare-side">${letter}</div><div class="mm-compare-caption">${active?"Läuft gerade":"Song "+letter}</div>`}</div></article>`;
   }
   function boardBody(lobby){
-    const q=quiz(lobby),s=q.stage,qu=q.question, r=s==="reveal";
+    const q=quiz(lobby),s=q.stage,qu=q.question, r=displayStage(q)==="reveal";
+    if(s==="interlude")return `<div class="mm-intro mm-enter"><div class="mm-intro-emblem">♫</div><h1>Nächste Runde</h1><p>Runde ${lobby.round_number+1} / ${q.total}</p></div>`;
     if(s==="intro"){
       return `<div class="mm-intro mm-enter"><div class="mm-intro-emblem">${q.mode==="nearest"?"19<span>··</span>":q.mode==="duel"?"♫":"A <small>vs</small> B"}</div><h1>${esc(core.MODES[q.mode].label)}</h1><p>${esc(core.MODES[q.mode].hint)}</p><p class="mm-intro-rounds">${q.total} Runden · ${lobby.players.length} Spieler</p></div>`;
     }
@@ -173,7 +176,7 @@
       const claimed=s==="duel-answer";
       return `<div class="mm-question mm-duel-question mm-enter"><h2>${s==="fade-result"?"Antwort wird aufgelöst":claimed?esc(name(lobby,q.buzzer))+" ist am Buzzer":s==="prepare"?"Bereit für den nächsten Song?":"Wer kennt den "+esc(taskObject(q))+"?"}</h2>${timerRing(`<div class="mm-buzzer-medal">${claimed?esc(Array.from(name(lobby,q.buzzer))[0]):"♫"}</div><div class="mm-time-number" data-mm-time>00</div><span class="mm-time-unit">${claimed?"Antwortzeit":s==="buzz"?"Buzzer offen":"Sekunden"}</span>`,"duel-ring")}${waveform()}<div class="mm-subtitle">${claimed?esc(taskLabel(q))+" am Smartphone auswählen":s==="buzz"?"Jetzt am Smartphone buzzern":s==="fade-result"?"Die Auflösung folgt":"Hör genau hin"}</div></div>`;
     }
-    const aActive=["prepare","clip-a","fade-a"].includes(s),bActive=["prepare-b","clip-b","fade-b"].includes(s);
+    const aActive=["prepare","clip-a","fade-a"].includes(s),bActive=["prepare-b","clip-b","fade-b","choose"].includes(s);
     return `<div class="mm-comparison mm-enter"><h2>${r?"Welcher Song erschien zuerst?":s==="choose"?"Welcher Song ist älter?":s==="gap"?"Gleich folgt Song B":aActive?"Hör dir Song A an":"Hör dir Song B an"}</h2><div class="mm-comparison-pair">${comparisonCard(qu.a,"A",aActive,r,r&&q.summary.correct==="a")}${r?'<span class="mm-versus">VS</span>':`<div class="mm-compare-clock" data-mm-progress><div><b data-mm-time>00</b><small>${s==="gap"?"Pause":"Sek."}</small></div></div>`}${comparisonCard(qu.b,"B",bActive,r,r&&q.summary.correct==="b")}</div>${r?resultTiles(lobby):s==="choose"?'<div class="mm-subtitle"><span data-mm-count>0</span> Antworten abgegeben</div>':waveform()}</div>`;
   }
   function renderBoard(lobby){
@@ -192,10 +195,10 @@
     const key=stageKey(lobby);
     if(boardPhase!==key){
       boardPhase=key;board.querySelector(".mm-stage").innerHTML=boardBody(lobby);
-      board.classList.toggle("mm-listening",core.isPlaying(q));
-      board.classList.toggle("mm-revealed",q.stage==="reveal");
+      board.classList.toggle("mm-revealed",displayStage(q)==="reveal");
       board.classList.toggle("mm-duel-claimed",q.stage==="duel-answer");
     }
+    board.classList.toggle("mm-listening",core.isPlaying(q));
     board.querySelector(".mm-round-number").innerHTML=`<small>RUNDE</small><strong>${lobby.round_number} / ${q.total}</strong>`;
     const footer=board.querySelector(".mm-scores"), scores=scoreStrip(lobby);
     if(footer.dataset.signature!==scores){footer.dataset.signature=scores;footer.innerHTML=scores;footer.style.setProperty("--score-cols",Math.min(4,lobby.players.length));}
@@ -211,7 +214,8 @@
   function phoneContent(lobby,id){
     const q=quiz(lobby),s=q.stage,qu=q.question,answered=ownAnswer(lobby,id),p=ids(lobby);
     if(s==="intro")return `<div class="mm-phone-message"><strong>${esc(core.MODES[q.mode].label)}</strong><p>${esc(core.MODES[q.mode].hint)}</p><p>Mach dich bereit.</p></div>`;
-    if(s==="reveal"){
+    if(s==="interlude")return `<div class="mm-phone-message"><div class="mm-phone-disc">♫</div><h2>Nächste Runde</h2><p>Gleich geht’s weiter.</p></div>`;
+    if(displayStage(q)==="reveal"){
       const a=q.summary.answers[id],points=a?.points||0;
       const subtitle=q.mode==="nearest"?(a?.value===null?"Keine Schätzung abgegeben":`Deine Schätzung: ${a.value} · ${a.diff===0?"exakt":a.diff+" Jahre daneben"}`):q.mode==="compare"?(a?.value?"Deine Wahl: Song "+a.value.toUpperCase():"Keine Antwort"):a?.result==="correct"?"Richtig erkannt!":a?.result==="wrong"?"Leider falsch.":a?.result==="timeout"?"Zeit abgelaufen.":"Kein Buzzer-Versuch.";
       return `<div class="mm-personal-result ${points?"good":"bad"}"><div class="mm-personal-points">${points?"+"+points:"0"}<small> ${points===1?"Punkt":"Punkte"}</small></div><h2>${q.mode==="compare"?"Song "+q.summary.correct.toUpperCase()+" ist älter":q.mode==="nearest"?qu.a.year:esc(qu.a[qu.task])}</h2><p>${esc(subtitle)}</p>${q.mode==="compare"?`<div class="mm-phone-songs"><p>A · ${esc(qu.a.artist)} – ${esc(qu.a.title)} (${esc(qu.a.year)})</p><p>B · ${esc(qu.b.artist)} – ${esc(qu.b.title)} (${esc(qu.b.year)})</p></div>`:songLine(qu.a)}</div>`;
@@ -243,7 +247,7 @@
     ensurePhoneDesign();
     const draftKey=session(lobby)+"|"+lobby.round_number;
     if(phoneDraftKey!==draftKey){phoneDraftKey=draftKey;phoneDraft="";phoneError="";}
-    const sig=JSON.stringify([draftKey,q.stage,q.buzzer,q.locked,q.attempts?.[id],q.answers?.[id],q.scores[id],q.summary?.answers?.[id],lobby.game_state.pause]);
+    const sig=JSON.stringify([draftKey,displayStage(q),q.buzzer,q.locked,q.attempts?.[id],q.answers?.[id],q.scores[id],q.summary?.answers?.[id],lobby.game_state.pause]);
     let phone=document.querySelector("#mm-phone");
     if(!phone||phoneSignature!==sig){
       phoneSignature=sig;
@@ -258,7 +262,10 @@
         form.onsubmit=e=>{e.preventDefault();const year=Number(field.value);if(!/^\d{4}$/.test(field.value)||year<1900||year>2100){phoneError="Bitte ein Jahr von 1900 bis 2100 eingeben.";updatePhoneBusy();return;}void action("year",year);};
       }
     }
-    updatePhoneBusy();startTick();
+    updatePhoneBusy();
+    const pauseButton=phone.querySelector('[data-mm-action="pause"]');
+    if(pauseButton)pauseButton.disabled=acting||!core.editable(q)||isPaused(lobby);
+    startTick();
   }
   window.MixModesUI={isQuiz,renderBoard,renderPhone};
 })();
